@@ -37,7 +37,29 @@ public final class StallService {
             p.sendOverlayMessage(Component.literal("Dieses Schild gehört zu keinem Stand.").withStyle(ChatFormatting.RED));
             return;
         }
+        // Seit 0.6.1: Besitzer und Helfer öffnen/schließen ihren Stand mit Schleichen + Rechtsklick aufs Schild
+        if (p.isSecondaryUseActive() && plot.member(p.getUUID().toString(), MarktRuntime.now())) {
+            String msg = setOpen(plot, !plot.shopOpen, p);
+            p.sendOverlayMessage(Component.literal(msg).withStyle(plot.shopOpen ? ChatFormatting.GREEN : ChatFormatting.GOLD));
+            p.level().playSound(null, pos, plot.shopOpen ? SoundEvents.WOODEN_DOOR_OPEN : SoundEvents.WOODEN_DOOR_CLOSE,
+                    SoundSource.BLOCKS, 0.6f, 1.1f);
+            refreshOpen();
+            return;
+        }
         open(p, plot.id);
+    }
+
+    /**
+     * Stand öffnen oder schließen (seit 0.6.1 „Stand geöffnet/geschlossen“, vorher „Theke auf/zu“). Geschlossen kauft
+     * niemand an der Theke; Besitzer und Helfer räumen weiter ein. Gespeichert im Stand ({@code shopOpen}), das
+     * Hologramm zeigt es sofort.
+     */
+    public static String setOpen(Plot plot, boolean open, ServerPlayer by) {
+        plot.shopOpen = open;
+        MarktRuntime.saveSoon();
+        Holograms.tick();
+        TwoggMarkt.LOGGER.info("Stand {} {} von {}", plot.id, open ? "geöffnet" : "geschlossen", by == null ? "?" : by.getGameProfile().name());
+        return open ? "Stand „" + plot.name + "“ geöffnet." : "Stand „" + plot.name + "“ geschlossen – niemand kann kaufen.";
     }
 
     public static Plot plotNear(String dim, BlockPos pos) {
@@ -230,7 +252,7 @@ public final class StallService {
         plot.rentedUntil = MarketMath.extend(mine ? plot.rentedUntil : 0, now, count, MarktRuntime.periodMs());
         plot.periodPaid = per;
         plot.warned = 0;
-        MarktRuntime.markDirty();
+        MarktRuntime.saveSoon();
         coin(p);
         TwoggMarkt.LOGGER.info("{} mietet {} für {} ({})", p.getGameProfile().name(), plot.id, MarktRuntime.periods(count), MarktRuntime.fmt(total));
         return new Result((mine ? "Verlängert: " : "Gemietet: ") + plot.name + " für " + MarktRuntime.periods(count) + " – "
@@ -263,7 +285,7 @@ public final class StallService {
         plot.rentedUntil = 0;
         plot.periodPaid = 0;
         plot.warned = 0;
-        MarktRuntime.markDirty();
+        MarktRuntime.saveSoon();
         coin(p);
         TwoggMarkt.LOGGER.info("{} kauft {} für {}", p.getGameProfile().name(), plot.id, MarktRuntime.fmt(price));
         return new Result("Gekauft: " + plot.name + " für " + MarktRuntime.fmt(price) + "."
@@ -324,9 +346,7 @@ public final class StallService {
 
     private static Result shopToggle(ServerPlayer p, Plot plot) {
         if (!plot.member(p.getUUID().toString(), MarktRuntime.now())) return Result.fail("Das ist nicht dein Stand.");
-        plot.shopOpen = !plot.shopOpen;
-        MarktRuntime.markDirty();
-        return Result.ok(plot.shopOpen ? "Die Theke ist geöffnet." : "Die Theke ist geschlossen.");
+        return Result.ok(setOpen(plot, !plot.shopOpen, p));
     }
 
     private static Result buyCounter(ServerPlayer p, Plot plot, boolean cash) {

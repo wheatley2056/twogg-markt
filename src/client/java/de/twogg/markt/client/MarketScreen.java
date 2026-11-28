@@ -101,7 +101,7 @@ public class MarketScreen extends MarktScreen {
         for (int i = 0; i < rows && offset + i < view.plots.size(); i++) {
             Views.PlotLine p = view.plots.get(offset + i);
             boolean sel = p.id.equals(selected);
-            KitButton b = new KitButton(x, y + 14 + i * ROW, lw, 20, Component.literal(KitDraw.fit(p.name, lw - 22)), null,
+            KitButton b = new KitButton(x, y + 14 + i * ROW, lw, 20, Component.literal(KitDraw.fit(p.name, active(p) ? lw - 60 : lw - 22)), null,
                     sel ? KitButton.Style.PRIMARY : KitButton.Style.SECOND, bt -> {
                 selected = p.id;
                 periods = 1;
@@ -190,7 +190,7 @@ public class MarketScreen extends MarktScreen {
                 send(a);
             }).accent(accent())).active = p.till > 0;
         }
-        addRenderableWidget(KitButton.second(x + bw + 4, by, bw, p.shopOpen ? "Theke zu" : "Theke auf", b -> {
+        addRenderableWidget(KitButton.second(x + bw + 4, by, bw, p.shopOpen ? "Stand schließen" : "Stand öffnen", b -> {
             Views.Action a = Views.Action.of("shop_toggle");
             a.plot = p.id;
             send(a);
@@ -292,7 +292,9 @@ public class MarketScreen extends MarktScreen {
         int ty = y + 2;
         KitDraw.drawTitle(g, KitDraw.fit(p.name, dw - 8), dx + 2, ty, KitColors.TEXT);
         ty += 20;
-        text(g, KitDraw.fit(statusText(p, view.periodName), dw - 8), dx + 2, ty, statusColor(p.status));
+        String open = active(p) ? (p.shopOpen ? "GEÖFFNET" : "GESCHLOSSEN") : "";
+        text(g, KitDraw.fit(statusText(p, view.periodName), dw - 12 - font.width(open)), dx + 2, ty, statusColor(p.status));
+        if (!open.isEmpty()) right(g, open, dx + dw - 6, ty, p.shopOpen ? KitColors.GREEN_TEXT : KitColors.DANGER);
         ty += 12;
         if (!p.note.isEmpty()) {
             ty += KitDraw.wrapped(g, Component.literal(p.note), dx + 2, ty, dw - 8, y + ch - 2 * PAD - 56, KitColors.TEXT_SOFT);
@@ -333,7 +335,17 @@ public class MarketScreen extends MarktScreen {
         for (int i = 0; i < rows && offset + i < view.plots.size(); i++) {
             Views.PlotLine p = view.plots.get(offset + i);
             KitDraw.dot(g, x + lw - 11, y + 14 + i * ROW + 8, statusColor(p.status));
+            // Seit 0.6.1: vergebene Stände zeigen in der Liste, ob sie offen haben
+            if (active(p)) {
+                String t = p.shopOpen ? "offen" : "zu";
+                int col = p.id.equals(selected) ? KitColors.TEXT : p.shopOpen ? KitColors.GREEN_TEXT : KitColors.DANGER;
+                g.text(font, t, x + lw - 16 - font.width(t), y + 14 + i * ROW + 6, col, false);
+            }
         }
+    }
+
+    static boolean active(Views.PlotLine p) {
+        return "RENTED".equals(p.status) || "OWNED".equals(p.status);
     }
 
     private void drawMine(GuiGraphicsExtractor g, int x, int y, int w) {
@@ -354,7 +366,8 @@ public class MarketScreen extends MarktScreen {
         String[][] rows = {
                 {"Kasse", money(p.till)},
                 {"Umsatz", money(p.salesTotal)},
-                {"Theke", p.offers + " Angebote · " + (p.shopOpen ? "offen" : "zu")},
+                {"Stand", p.shopOpen ? "geöffnet" : "geschlossen"},
+                {"Theke", p.offers + (p.offers == 1 ? " Angebot" : " Angebote")},
                 {p.mine && p.refund > 0 ? ("OWNED".equals(p.status) ? "Rückkauf" : "Erstattung") : "", p.mine && p.refund > 0 ? money(p.refund) : ""}};
         for (String[] r : rows) {
             if (r[0].isEmpty()) continue;

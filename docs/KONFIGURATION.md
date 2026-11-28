@@ -343,7 +343,7 @@ Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), 
 |---|---|
 | `version` | Stand der Weltdaten (2 seit 0.6.0) |
 | `laeden` | Server-Läden: ID → `name`, `subtitle`, `open`, `sells`/`buys` (feste Zeilen), `waren` (`id`, `item`, `name`, `unit`, `base` Zehntel bei Soll, `capacity`, `target`, `stock`, `sold`, `bought`, `managed` = aus `lager.items`), `spread`, `deliveryDay`/`deliveryTime`/`zone`, `lastDelivery`, `trimSurplus` |
-| `plots` | Stand-ID → Stand: `name`, `note`, `box` (`dim`, `minX`…`maxZ`, Grenzen einschließlich), `mode` (`RENT`, `BUY`, `BOTH`, `LOCKED`), `rentPrice`/`buyPrice` (€), `maxPeriods`, `owner` (UUID), `ownerName`, `bought`, `rentedUntil`, `periodPaid`, `boughtFor`, `since`, `warned`, `helpers` (UUID → Name), `shopOpen`, `offers`, `till` (Kasse), `salesTotal`, `nextOffer` |
+| `plots` | Stand-ID → Stand: `name`, `note`, `box` (`dim`, `minX`…`maxZ`, Grenzen einschließlich), `mode` (`RENT`, `BUY`, `BOTH`, `LOCKED`), `rentPrice`/`buyPrice` (€), `maxPeriods`, `owner` (UUID), `ownerName`, `bought`, `rentedUntil`, `periodPaid`, `boughtFor`, `since`, `warned`, `helpers` (UUID → Name), `shopOpen` (Stand geöffnet, Standard `true`), `offers`, `till` (Kasse), `salesTotal`, `nextOffer` |
 | `offers[]` | `id`, `item` (ItemStack als JSON mit allen Daten-Komponenten, Anzahl 1), `name`, `count`, `price` (Zehntel), `sold` |
 | `zones` | Räumzonen: ID → `name`, `box` |
 | `jobs` | Aufträge: `id` (`m…` Markt, `s…` Spieler), `system`, `title`, `item`, `count`, `reward`, `slots`, `doneBy` (UUIDs), `created`, `expires`, `poster`, `posterName` |

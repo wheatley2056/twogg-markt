@@ -204,7 +204,8 @@ public final class ActivityService {
         e.tickets.put(me, have + count);
         e.stats(me, p.getGameProfile().name());
         e.pot += price;
-        MarktRuntime.markDirty();
+        // Geld ist schon abgebucht: Lose sofort speichern (seit 0.6.1), sonst gingen sie bei einem Absturz verloren
+        MarktRuntime.saveSoon();
         p.level().playSound(null, p.blockPosition(), SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6f, 1.2f);
         return ok(count + (count == 1 ? " Los" : " Lose") + " gekauft (" + MarktRuntime.fmt(price) + "). Du hast jetzt " + (have + count) + ". Viel Glück!");
     }

@@ -59,7 +59,7 @@ de.twogg.markt
     ├── BuyerService      Fenster „buyer“, Ankauf mit fallendem Preis, Abklingen
     ├── BoardService      Fenster „board“, Marktaufträge ziehen, liefern, aushängen, Abholfach, Ablauf
     ├── SnowService       Räumdienst (Abbau-Event), gesetzter Schnee zählt nicht
-    ├── Protection        Bauschutz in Ständen über Fabric-Events
+    ├── Protection        Bauschutz in Ständen über Fabric-Events; abgelehnt → Inventar neu an den Client (seit 0.6.1)
     ├── Outlines          Umriss-Partikel, Hinweis beim Betreten
     ├── Selections        Planer-Auswahl pro Admin (im Speicher)
     ├── Snapshots         Leerzustand sichern/herstellen
@@ -103,7 +103,7 @@ stützen den Kurs, Nebenverdienste drücken ihn leicht.
 
 | Fenster | Aktionen `a` |
 |---|---|
-| market | `refresh`, `close`, `rent` (plot, count, cash), `buy`, `cancel`, `collect`, `helper_add`/`helper_remove` (name), `shop_toggle`, `buy_counter` |
+| market | `refresh`, `close`, `rent` (plot, count, cash), `buy`, `cancel`, `collect`, `helper_add`/`helper_remove` (name), `shop_toggle` (Stand öffnen/schließen), `buy_counter` |
 | shop | `refresh`, `close`, `buy` (id, count, cash), `offer_add` (amount, count; Ware aus der Hand), `offer_edit`, `offer_remove`, `toggle`, `collect` |
 | buyer | `refresh`, `close`, `sell` (id = Item-ID, flag = alle) |
 | board | `refresh`, `close`, `deliver` (id), `post` (count, amount, text, cash; Item aus der Hand), `cancel`, `pickup` |

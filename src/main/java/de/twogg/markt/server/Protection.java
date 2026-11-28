@@ -14,13 +14,16 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -68,10 +71,10 @@ public final class Protection {
             BlockPos pos = hit.getBlockPos();
             ItemStack stack = sp.getItemInHand(hand);
             if (level.getBlockState(pos).getBlock() instanceof MarktBlock && !sp.isSecondaryUseActive()) return InteractionResult.PASS;
-            BlockPos target = pos.relative(hit.getDirection());
+            BlockPos target = placeTarget(sp, hand, stack, hit);
             if (!canBuild(sp, level, pos) || (!stack.isEmpty() && !canBuild(sp, level, target))) {
                 deny(sp, pos);
-                return InteractionResult.FAIL;
+                return refuse(sp);
             }
             if (!stack.isEmpty()) {
                 SnowService.notePlacement(sp, stack, pos, target);
@@ -79,8 +82,8 @@ public final class Protection {
                 if (stack.is(ModContent.COUNTER_ITEM) && !AdminService.isAdmin(sp)) {
                     Plot plot = plotAt(level, target);
                     if (plot == null || !plot.member(sp.getUUID().toString(), MarktRuntime.now())) {
-                        hint(sp, "Die Verkaufstheke kannst du nur in deinen eigenen Stand stellen.");
-                        return InteractionResult.FAIL;
+                        hint(sp, "Die Theke geht nur in deinen eigenen Stand – sie bleibt im Inventar.");
+                        return refuse(sp);
                     }
                 }
             }
@@ -94,7 +97,7 @@ public final class Protection {
             if (hr instanceof BlockHitResult bh && hr.getType() == HitResult.Type.BLOCK) {
                 if (!canBuild(sp, level, bh.getBlockPos()) || !canBuild(sp, level, bh.getBlockPos().relative(bh.getDirection()))) {
                     deny(sp, bh.getBlockPos());
-                    return InteractionResult.FAIL;
+                    return refuse(sp);
                 }
             }
             return InteractionResult.PASS;
@@ -112,6 +115,26 @@ public final class Protection {
             return InteractionResult.FAIL;
         }
         return InteractionResult.PASS;
+    }
+
+    /**
+     * Wohin ein Block käme: bei ersetzbaren Blöcken (Schneedecke, Gras) an die angeklickte Stelle selbst, sonst davor.
+     */
+    static BlockPos placeTarget(ServerPlayer sp, InteractionHand hand, ItemStack stack, BlockHitResult hit) {
+        if (stack.getItem() instanceof BlockItem) {
+            return new BlockPlaceContext(sp, hand, stack, hit).getClickedPos();
+        }
+        return hit.getBlockPos().relative(hit.getDirection());
+    }
+
+    /**
+     * Abgelehnt (seit 0.6.1 mit Abgleich): Der Client hat das Aufstellen schon vorweggenommen und den Stapel verkleinert,
+     * der Server aber nichts genommen. Ohne Abgleich ist das Item am Client „weg“ (z. B. die Verkaufstheke nach dem
+     * Standkauf), bis man neu einloggt. Darum das Inventar sofort neu schicken.
+     */
+    private static InteractionResult refuse(ServerPlayer sp) {
+        sp.containerMenu.sendAllDataToRemote();
+        return InteractionResult.FAIL;
     }
 
     static Plot plotAt(Level level, BlockPos pos) {

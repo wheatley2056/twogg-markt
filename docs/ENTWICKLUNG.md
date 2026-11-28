@@ -62,6 +62,13 @@ taugen. Zum Schluss die **Abnahme der Modelle**: ein Schauraum mit allen Blöcke
 Bilder bei Tag und Nacht aus drei Blickwinkeln, Nahaufnahmen und die Items im Inventar (`abnahme-*`).
 Screenshots unter `build/run/clientGameTest/screenshots/`.
 
+`StandkaufClientTest` (seit 0.6.1) spielt einen normalen Spieler (Welt ohne Cheats, kein Admin): Stand über das
+Standschild kaufen, Verkaufstheke liegt danach auf Server **und** Client im Inventar (auch nach 6 Sekunden),
+Aufstellen außerhalb des Stands wird abgelehnt und die Theke bleibt am Client sichtbar, Welt verlassen und neu
+betreten (Relog), Theke im Stand auf die Schneedecke stellen. Dann Stand öffnen/schließen: Schleichen + Rechtsklick
+aufs Schild schließt, ein zweiter Spieler kann nicht kaufen, Hologramm zeigt GESCHLOSSEN, Übersicht „zu“, Besitzer
+legt am geschlossenen Stand ein Angebot an, „Stand öffnen“ an der Theke, Kauf klappt wieder (`standkauf-*`).
+
 Kit-Knöpfe sind `AbstractButton`; der Test drückt sie über eine eigene Hilfe (`press`), Eingabefelder findet er über
 den Hinweistext (`type`).
 

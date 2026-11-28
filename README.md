@@ -23,7 +23,8 @@ Aktuelle Version: **0.2.2+26.1.2**
   sind ebenfalls geschützt (abschaltbar). Außerhalb der Stände greift die Mod nicht ein.
 - **Verkaufstheke:** Ware in Kisten, Fässer oder Shulkerkisten im Stand legen, an der Theke Angebote aus der Hand anlegen
   (Stückzahl und Preis pro Kauf). Käufer zahlen vom Konto oder bar. Eine **Marktgebühr** (Standard 5 %) wird vernichtet,
-  der Rest landet in der **Standkasse**. Helfer dürfen mitverkaufen.
+  der Rest landet in der **Standkasse**. Helfer dürfen mitverkaufen. Seit 0.6.1 öffnen und schließen Besitzer und
+  Helfer ihren **Stand** selbst (Knopf oder Schleichen + Rechtsklick aufs Standschild); geschlossen kauft niemand.
 - **Ankauf:** Der Markt kauft Holz, Kohle, Gebäck, Fisch, Wolle … Der Preis fällt, je mehr heute schon verkauft wurde
   (alle Spieler zusammen), und erholt sich über den Tag. Dazu ein Tageslimit pro Spieler.
 - **Auftragsbrett:** Spieler hängen **eigene Aufträge** aus – die Belohnung wird hinterlegt, die Ware landet im
@@ -32,7 +33,8 @@ Aktuelle Version: **0.2.2+26.1.2**
 - **Brandts Lager** (seit 0.6.0): Server-Laden für den NPC Brandt mit begrenztem Wochenbestand (für 42 Spieler),
   Preis nach Bestand, Rückkauf bis zum Lagerplatz, Nachschub jeden Sonntag 06:00. Liste und Preise in der Config.
 - **Räumdienst:** In Räumzonen (Gassen, Plätze) zahlt der Markt fürs Schneeschippen, bis zum Tageslimit.
-- **Hologramme:** Über jedem Stand schwebt Name, Status und Preis (frei) bzw. Besitzer und Angebote (vergeben),
+- **Hologramme:** Über jedem Stand schwebt Name, Status und Preis (frei) bzw. Besitzer, GEÖFFNET/GESCHLOSSEN und
+  Angebote (vergeben),
   während des Events auch die Stimmen. Vanilla-Textanzeigen – sichtbar für alle, aktualisieren sich selbst.
 - **Weihnachtsmarkt-Event:** Öffnungszeiten oder Start per Befehl, Eröffnung mit Titel und Glocken, Bossbar mit
   Restzeit, Weihnachtslieder (Glockenspiel) und Atmos-Stimmung im Marktgelände, Schneefall. Mitmachen: **Losbude**
@@ -125,7 +127,7 @@ Alle Werte stehen in `config/twogg-markt/markt.json` bzw. pro Stand in der Markt
 ```
 cd ../twogg-kit && ./gradlew publishToMavenLocal
 cd ../twogg-markt
-./gradlew build      # → build/libs/twogg-markt-0.6.0+26.1.2.jar
+./gradlew build      # → build/libs/twogg-markt-0.6.1+26.1.2.jar
 ./gradlew test       # Logik-Kern (MarketMathTest, EventTest)
 xvfb-run -a ./gradlew runClientGameTest   # Durchgang im echten Spiel mit Screenshots
 ```

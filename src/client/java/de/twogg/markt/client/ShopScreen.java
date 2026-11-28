@@ -143,14 +143,14 @@ public class ShopScreen extends MarktScreen {
                 send(a);
             })).active = view.stall.till > 0;
         }
-        addHeaderButton(KitButton.second(0, 0, 70, view.stall.shopOpen ? "Schließen" : "Öffnen", b -> send("toggle")));
+        addHeaderButton(KitButton.second(0, 0, 90, view.stall.shopOpen ? "Stand schließen" : "Stand öffnen", b -> send("toggle")));
     }
 
     @Override
     protected void renderContent(GuiGraphicsExtractor g, int mx, int my, float d) {
         int x = cx + PAD, y = cy + PAD, w = cw - 2 * PAD;
-        String head = manage ? "Angebote verwalten · Kasse " + money(view.stall.till) + " · Gebühr " + num(view.feePercent) + " %"
-                : view.stall.shopOpen ? "Angebote" : "Angebote – die Theke ist gerade geschlossen";
+        String head = manage ? (view.stall.shopOpen ? "" : "Stand geschlossen · ") + "Angebote verwalten · Kasse " + money(view.stall.till) + " · Gebühr " + num(view.feePercent) + " %"
+                : view.stall.shopOpen ? "Angebote" : "Angebote – Stand geschlossen, gerade kein Verkauf";
         KitDraw.label(g, KitDraw.fit(head, w - 40), x, y);
         if (view.offers.isEmpty()) {
             String t = view.member ? "Noch keine Angebote. Ware in die Hand nehmen, Preis und Stückzahl eintragen, „Anbieten“. "

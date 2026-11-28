@@ -59,7 +59,8 @@ public final class ShopService {
         v.owner = plot.isOwner(me, now);
         v.member = plot.member(me, now);
         v.title = plot.name;
-        v.subtitle = (plot.ownerName.isEmpty() ? "" : "Stand von " + plot.ownerName) + (plot.shopOpen ? "" : " · geschlossen");
+        // Kein Öffnungszustand im Untertitel: der steht fest, solange das Fenster offen ist (Zustand in der Überschrift)
+        v.subtitle = plot.ownerName.isEmpty() ? "" : "Stand von " + plot.ownerName;
         v.feePercent = c.shop.feePercent;
         v.maxPrice = MarketMath.tenths(c.shop.maxPrice);
         v.maxOffers = c.shop.maxOffers;
@@ -167,9 +168,8 @@ public final class ShopService {
             }
             case "toggle" -> {
                 if (!member) { msg = "Das ist nicht dein Stand."; error = true; break; }
-                plot.shopOpen = !plot.shopOpen;
-                MarktRuntime.markDirty();
-                msg = plot.shopOpen ? "Theke geöffnet." : "Theke geschlossen.";
+                msg = StallService.setOpen(plot, !plot.shopOpen, p);
+                StallService.refreshOpen();
             }
             case "collect" -> {
                 if (!plot.isOwner(me, now)) { msg = "Nur der Besitzer leert die Kasse."; error = true; }
@@ -198,7 +198,7 @@ public final class ShopService {
      */
     private static String[] buy(ServerPlayer p, Plot plot, String offerId, int times, boolean cash, long shownPrice, double shownCount) {
         long now = MarktRuntime.now();
-        if (!plot.shopOpen) return new String[]{"Die Theke ist geschlossen.", "x"};
+        if (!plot.shopOpen) return new String[]{"Stand geschlossen – hier kann gerade nichts gekauft werden.", "x"};
         if (plot.member(p.getUUID().toString(), now)) return new String[]{"Am eigenen Stand kaufst du nicht.", "x"};
         Offer o = plot.offer(offerId);
         if (o == null) return new String[]{"Das Angebot gibt es nicht mehr.", "x"};

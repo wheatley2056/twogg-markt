@@ -22,7 +22,7 @@ Ein Stand ist eine eingezeichnete Bude vom Boden bis unters Dach. Rechtsklick au
 - Du darfst höchstens {maxStalls} gleichzeitig haben.
 - Preise stehen in €, bezahlt wird in Coins zum aktuellen Kurs der Bank.
 ## Beim ersten Mal
-Mit dem ersten Stand bekommst du eine Verkaufstheke ins Inventar. Weitere Theken gibt es unter „Mein Stand“ für {counterPrice} €.
+Mit dem ersten Stand bekommst du eine Verkaufstheke ins Inventar. Stell sie in deinen Stand – außerhalb geht es nicht, dann bleibt sie im Inventar. Weitere Theken gibt es unter „Mein Stand“ für {counterPrice} €.
 ## Kündigen und zurückgeben
 - Kündigen (Miete): {rentRefund} % der noch nicht angefangenen Zeiträume kommen zurück.
 - Zurückgeben (Kauf): Der Markt zahlt {buyback} % des Kaufpreises.
@@ -44,7 +44,9 @@ Die Theke verkauft Ware aus Truhen, Fässern und Shulkerkisten in deinem Stand �
 - „Vorrat“ zeigt, wie viele Käufe deine Kisten noch hergeben.
 - Von jedem Verkauf gehen {fee} % Marktgebühr ab, der Rest landet in der Standkasse.
 - „Kasse leeren“ zahlt dir die Einnahmen aus – aufs Konto oder bar.
-- Geschlossene Theken verkaufen nichts.
+- Geschlossene Stände verkaufen nichts.
+## Stand öffnen und schließen
+Du und deine Helfer öffnen und schließen den Stand: „Stand schließen“/„Stand öffnen“ unter „Mein Stand“ oder oben an der Theke – oder schleichen und mit leerer Hand rechtsklick aufs Standschild. Geschlossen kann niemand kaufen, du räumst aber weiter ein. Die Schrift über dem Stand zeigt GEÖFFNET oder GESCHLOSSEN, die Standübersicht „offen“ oder „zu“.
 ## Einkaufen
 Andere Spieler wählen ein Angebot, stellen die Menge ein und drücken „Kaufen“. Die Ware kommt direkt ins Inventar. Am eigenen Stand kann man nicht kaufen.
 ![theke_kaufen] So sehen Käufer deine Theke.

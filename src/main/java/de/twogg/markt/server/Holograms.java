@@ -161,9 +161,10 @@ public final class Holograms {
             case LOCKED -> t.append(line("nicht zu vergeben", ChatFormatting.RED));
             default -> {
                 t.append(line("Stand von " + p.ownerName, ChatFormatting.WHITE));
+                t.append(line(p.shopOpen ? "GEÖFFNET" : "GESCHLOSSEN", p.shopOpen ? ChatFormatting.GREEN : ChatFormatting.RED, ChatFormatting.BOLD));
                 if (!p.note.isEmpty()) t.append(line(p.note, ChatFormatting.GRAY));
-                t.append(line(p.offers.isEmpty() ? "noch keine Ware" : p.offers.size() + (p.offers.size() == 1 ? " Angebot" : " Angebote")
-                        + (p.shopOpen ? " · geöffnet" : " · geschlossen"), p.shopOpen ? ChatFormatting.AQUA : ChatFormatting.RED));
+                t.append(line(p.offers.isEmpty() ? "noch keine Ware" : p.offers.size() + (p.offers.size() == 1 ? " Angebot" : " Angebote"),
+                        ChatFormatting.AQUA));
             }
         }
         var ev = MarktRuntime.data().event;

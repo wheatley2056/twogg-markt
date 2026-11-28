@@ -42,8 +42,8 @@ Text: `src/main/resources/assets/twogg_markt/handbuch/de_de.txt` (Auszeichnung `
 
 | Seite | Inhalt |
 |---|---|
-| **Stände** | Liste aller Stände (Punkt = Status), rechts der gewählte: Beschreibung, Größe, Lage, Miete pro Zeitraum, Kaufpreis. Unten Zeiträume wählen (−/+), Konto/Bar, „Mieten …“ bzw. „Verlängern …“ und „Kaufen …“ (zweiter Klick bestätigt). |
-| **Mein Stand** | Status und Restzeit, Kasse, Umsatz, Angebote. Knöpfe: Kasse leeren, Theke auf/zu, Theke kaufen (weitere Theke), +1 Zeitraum, Kündigen bzw. Zurückgeben (zweiter Klick bestätigt). Rechts die Helfer: anklicken entfernt, Namen tippen + „+“ fügt hinzu (nur Spieler, die online sind). |
+| **Stände** | Liste aller Stände (Punkt = Status; vergebene Stände mit „offen“ bzw. „zu“), rechts der gewählte (vergeben: GEÖFFNET/GESCHLOSSEN): Beschreibung, Größe, Lage, Miete pro Zeitraum, Kaufpreis. Unten Zeiträume wählen (−/+), Konto/Bar, „Mieten …“ bzw. „Verlängern …“ und „Kaufen …“ (zweiter Klick bestätigt). |
+| **Mein Stand** | Status und Restzeit, Kasse, Umsatz, Angebote. Knöpfe: Kasse leeren, Stand schließen/öffnen, Theke kaufen (weitere Theke), +1 Zeitraum, Kündigen bzw. Zurückgeben (zweiter Klick bestätigt). Rechts die Helfer: anklicken entfernt, Namen tippen + „+“ fügt hinzu (nur Spieler, die online sind). |
 | **Verdienen** | Kurzübersicht über alle Verdienstmöglichkeiten auf dem Markt |
 
 Regeln beim Mieten und Kaufen:
@@ -62,7 +62,8 @@ Regeln beim Mieten und Kaufen:
 Besitzer und Helfer bauen und bauen ab wie überall. Für alle anderen sind Blöcke, Kisten, Türen, Rahmen und
 Rüstungsständer im Stand gesperrt („Das ist der Stand von …“). Tiere und Monster lassen sich weiter angreifen.
 Die Markt-Blöcke (Theke, Standschild, Ankauf, Auftragsbrett) kann jeder benutzen. Die Verkaufstheke lässt sich nur im
-eigenen Stand aufstellen.
+eigenen Stand aufstellen; daneben gibt es den Hinweis „… sie bleibt im Inventar“. Seit 0.6.1 bekommt der Client
+nach jedem abgelehnten Bauversuch das Inventar neu, vorher war das Item bis zum Neu-Einloggen unsichtbar.
 
 ### Verkaufstheke
 
@@ -70,8 +71,22 @@ eigenen Stand aufstellen.
 2. Rechtsklick auf die Theke → Seite **Verwalten**: die Ware in die Hand nehmen, **Preis** (Coins pro Kauf) und
    **Stück** (pro Kauf) eintragen, **Anbieten**. Bis zu 12 Angebote (`shop.maxOffers`).
 3. Ein Angebot anklicken füllt die Felder; **Ändern** übernimmt Preis und Stück, **Entfernen** löscht es.
-4. Kopfzeile: **Schließen/Öffnen** (geschlossene Theken verkaufen nicht), **Kasse leeren** (nur der Besitzer; mit „Bar“
-   als Bargeld).
+4. Kopfzeile: **Stand schließen/Stand öffnen**, **Kasse leeren** (nur der Besitzer; mit „Bar“ als Bargeld).
+
+### Stand öffnen und schließen (seit 0.6.1)
+
+Besitzer und Helfer schalten ihren Stand auf **geöffnet** oder **geschlossen**:
+
+- Knopf **Stand schließen/Stand öffnen** unter „Mein Stand“ (`/markt`) oder oben an der Theke,
+- oder **Schleichen + Rechtsklick mit leerer Hand aufs Standschild** (ohne Schleichen öffnet das Schild wie bisher die
+  Standübersicht; Fremde bekommen auch mit Schleichen nur die Übersicht).
+
+Geschlossen kann an keiner Theke des Stands gekauft werden („Stand geschlossen – hier kann gerade nichts gekauft
+werden.“). Besitzer und Helfer räumen weiter ein, legen Angebote an und leeren die Kasse. Das Hologramm über dem Stand
+zeigt **GEÖFFNET** (grün) bzw. **GESCHLOSSEN** (rot), die Standübersicht „offen“/„zu“ in der Liste. Der Zustand steht in
+den Weltdaten (`shopOpen` am Stand) und übersteht Neustarts; bestehende und neu vergebene Stände sind geöffnet. Das
+gilt unabhängig vom Markt-Event (Öffnungszeiten, Losbude, Siegerehrung); mit `event.onlyDuringEvent: true` verkaufen
+Theken zusätzlich nur während des Events.
 
 Angebote vergleichen Item **und alle Daten** (Name, Verzauberung …): Verkauft wird nur Ware, die genau der Vorlage
 entspricht. Die Spalte „Vorrat“ zeigt, wie viele Käufe die Kisten noch hergeben.
@@ -189,9 +204,9 @@ beim nächsten Login oder beim Öffnen eines Markt-Fensters aus. Die Fußzeile d
 
 ### Hologramme
 
-Über jedem Stand schwebt eine Schrift: Name, „frei“ mit Miete und Kaufpreis bzw. „Stand von …“, Beschreibung und
-Angebote (geöffnet/geschlossen). Während des Events steht dort auch die Zahl der Stimmen. Die Hologramme aktualisieren
-sich alle 5 Sekunden und sind für alle sichtbar, auch ohne Mod. Ausschalten: Regel „Hologramme“.
+Über jedem Stand schwebt eine Schrift: Name, „frei“ mit Miete und Kaufpreis bzw. „Stand von …“, **GEÖFFNET**/**GESCHLOSSEN**,
+Beschreibung und Zahl der Angebote. Während des Events steht dort auch die Zahl der Stimmen. Die Hologramme aktualisieren
+sich alle 5 Sekunden (Öffnen/Schließen sofort) und sind für alle sichtbar, auch ohne Mod. Ausschalten: Regel „Hologramme“.
 
 ## Weihnachtsmarkt-Event
 
@@ -217,6 +232,18 @@ Gestartet wird per `/markt event start [minuten]`, in der Marktverwaltung (Seite
 | **Geschenkesuche** | Admins verstecken „Versteckte Geschenke“. Rechtsklick: 0,5 WLC, einmal pro Geschenk und Spieler und Event. Zählt für die Bestenliste. |
 | **Adventskalender** | 1.–24. Dezember ein Türchen pro Tag und Spieler (Coins und/oder Items laut `event.adventDays`, Admins bearbeiten die Inhalte in der Marktverwaltung, Seite **Advent**). Läuft unabhängig vom Event. Verpasste Tage bleiben zu. |
 | **Abstimmen** | „★ Für diesen Stand stimmen“ in der Standübersicht oder „★ Abstimmen“ an der Theke. Eine Stimme pro Spieler, umentscheiden geht, nicht für den eigenen Stand. |
+
+**Losbude im Detail** (aus dem Code geprüft, 0.6.1): Lose gibt es nur, solange das Event läuft (Eröffnung und
+„geöffnet“), nicht davor und nicht während der Siegerehrung. Preis `event.ticketPrice` in € zum Kurs der Bank
+(aufgerundet auf 0,1 Coin), höchstens `event.maxTickets` pro Spieler und Event. Der Kaufpreis wandert in den Topf.
+Gezogen wird bei der Siegerehrung (automatisch am Ende der Öffnungszeit oder mit `/markt event stop`): bis zu so vielen
+verschiedenen Gewinnern, wie `event.lotteryShares` Plätze hat, gewichtet nach Losen; ausgeschüttet werden
+`event.potPayoutPercent` des Topfs, aufgeteilt nach `lotteryShares`. Gibt es weniger Teilnehmer als Plätze, verfallen
+die Anteile der leeren Plätze; der Rest des Topfs wird vernichtet. Gewinner offline → Gutschrift beim nächsten Login.
+`/markt event abbrechen` zieht nicht: Jeder bekommt seine Lose zum **aktuellen** Lospreis zurück (höchstens den Topf),
+Wichtelgeschenke gehen ins Abholfach. Ein Neustart ändert nichts: Lose, Topf und Phase stehen in den Weltdaten; ist die
+Öffnungszeit beim Start schon vorbei, läuft die Siegerehrung gleich nach dem Start (Gewinne für Offline-Spieler werden
+vorgemerkt). Lose werden seit 0.6.1 sofort gespeichert. Ein neues Event leert Lose und Topf.
 
 ### Bestenliste und Preise
 

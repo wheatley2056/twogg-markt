@@ -2,6 +2,27 @@
 
 
 
+## 0.6.1+26.1.2 – 28.11.2026 – Verkaufstheke verschwindet nicht mehr, Stand öffnen/schließen
+
+- **Fehler behoben: „Die Verkaufstheke verschwindet aus dem Inventar.“** Nach dem Standkauf lag die Theke richtig im
+  Inventar. Wer sie aber dort aufstellen wollte, wo es nicht erlaubt ist (außerhalb des eigenen Stands, im fremden
+  Stand), bekam vom Server ein „Nein“ – der Client hatte das Aufstellen aber schon vorweggenommen und die Theke aus der
+  Hotbar genommen. Auf dem Server war sie noch da, am Client unsichtbar bis zum Neu-Einloggen. Jetzt schickt der
+  Server nach jedem abgelehnten Bauversuch im Markt (Block setzen, Eimer) sofort das Inventar neu; die Theke bleibt
+  sichtbar, der Hinweis sagt „… sie bleibt im Inventar“. Betraf alle Blöcke, die man in fremden Ständen
+  setzen wollte.
+- Bauschutz prüft beim Setzen die echte Zielstelle: Wer auf eine Schneedecke oder Gras klickt, setzt den Block an
+  diese Stelle (nicht darüber) – geprüft wird jetzt genau dort.
+- **Stand öffnen/schließen:** Besitzer und Helfer schalten ihren Stand per Knopf („Stand schließen“/„Stand öffnen“
+  unter „Mein Stand“ und oben an der Theke) oder mit **Schleichen + Rechtsklick (leere Hand) aufs Standschild**.
+  Geschlossen kauft niemand („Stand geschlossen – hier kann gerade nichts gekauft werden.“), Besitzer und Helfer
+  räumen weiter ein. Hologramm über dem Stand: **GEÖFFNET**/**GESCHLOSSEN**; Standübersicht: „offen“/„zu“ in der Liste
+  und GEÖFFNET/GESCHLOSSEN im Detail. Gespeichert im Stand (`shopOpen`, gab es schon als „Theke auf/zu“), bestehende
+  Stände bleiben geöffnet. Unabhängig vom Markt-Event.
+- Lose, Miete und Standkauf werden sofort gespeichert (vorher spätestens nach 30 Sekunden): Das Geld ist in dem Moment
+  schon abgebucht, ein Absturz dazwischen hätte Lose bzw. den Stand gekostet.
+- Neuer Client-Test `StandkaufClientTest` (normaler Spieler ohne Adminrechte, Relog per Welt neu öffnen).
+
 ## 0.6.0+26.1.2 – 28.11.2026 – Brandts Lager mit Wochenbestand, leeres Auftragsbrett, Adventskalender bearbeiten
 
 - **Brandts Lager ohne unbegrenzten Vorrat.** Der Laden `materiallager` (Storyteller-NPC Brandt) wird jetzt aus der
