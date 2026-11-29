@@ -119,6 +119,7 @@ public final class MarktRuntime {
             BoardService.expirePlayerJobs();
             BuyerService.decay();
             de.twogg.markt.server.LadenService.deliveries();
+            de.twogg.markt.server.WerkstattService.tick();
             Holograms.tick();
         }
         if (saveSoon || (dirty && ticks % 600 == 0)) save();

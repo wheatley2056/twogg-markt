@@ -8,7 +8,7 @@ config/twogg-markt/
 └── markt.json.vor-0.6.0       Kopie der Datei vor der einmaligen Umstellung auf 0.6.0 (nur auf älteren Servern)
 
 <welt>/twogg-markt/
-├── markt.json                 Stände, Räumzonen, Aufträge, Zähler, vorgemerkte Beträge, Abholfächer
+├── markt.json                 Stände, Räumzonen, Aufträge, Zähler, vorgemerkte Beträge, Abholfächer, Werkstatt
 ├── markt.json.broken-<zeit>   nur, wenn die Datei einmal unlesbar war (siehe unten)
 ├── markt.json.vor-0.6.0       Kopie vor der einmaligen Umstellung auf 0.6.0 (nur auf älteren Servern)
 └── snapshots/<stand-id>.nbt   Leerzustand jedes Stands (Blöcke beim Einzeichnen)
@@ -319,6 +319,53 @@ Mod-Items: `autumnal_winterly` = Autumnal & Winterly (Rohes Platin, Winterbeeren
 Mod auf dem Server geprüft), `arts_and_crafts` = Arts & Crafts (Gips, Speckstein, Kork – **angenommene** IDs, bitte mit
 `/markt lager` prüfen; falsche IDs werden übersprungen und lassen sich in `items` korrigieren).
 
+### `werkstatt` – Brandts Werkstatt (seit 0.6.1.s1)
+
+Spieler geben Brandt ein beschädigtes Werkzeug, eine Waffe oder ein Rüstungsteil (alles mit Haltbarkeit), zahlen eine
+Gebühr oder lösen eine Werkstattmarke ein und holen es nach `minutes` Minuten echter Zeit mit voller Haltbarkeit ab.
+Verzauberungen, Name, Beschreibung und alle anderen Datenkomponenten bleiben exakt erhalten, die Amboss-Kosten
+(`repair_cost`) steigen nicht. Bedienung nur über Chat und Befehle (kein Client-Update nötig), siehe BEDIENUNG.md.
+Fehlt der Abschnitt in einer älteren Datei, gelten die Standardwerte und er wird beim Start ergänzt (Log
+„Abschnitt „werkstatt“ … ergänzt“).
+
+| Feld | Typ | Standard | Bedeutung |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Werkstatt an. `false`: Abgeben, Abholen und Marken gehen nicht; Aufträge bleiben gespeichert. |
+| `minutes` | int | `60` | Wartezeit in Minuten echter Zeit (1 … 10080), läuft auch, wenn der Server aus ist |
+| `maxOrders` | int | `3` | Höchstens so viele Aufträge je Spieler gleichzeitig (fertige, nicht abgeholte zählen mit; 1 … 27) |
+| `base` | Objekt | siehe unten | Grundgebühr in Coins je Material |
+| `items` | Objekt | siehe unten | Item-ID → Material für Teile ohne Material im Namen |
+| `wearFactor` | double | `2.0` | Abnutzungszuschlag: ganz abgenutzt kommt `wearFactor` × Grundgebühr dazu, anteilig |
+| `enchantedPercent` | double | `50.0` | Zuschlag für verzauberte Teile in Prozent |
+| `onlyAtNpc` | boolean | `true` | Abgeben und Abholen nur bei Brandt: nachdem `markt werkstatt oeffnen {player}` oder Brandts Laden (`lager.laden`) geöffnet wurde und höchstens 8 Blöcke davon entfernt (gilt bis zum Abmelden bzw. Neustart). `false`: überall per `/werkstatt`. |
+| `tokens` | boolean | `true` | Werkstattmarken annehmen und gutschreiben (TwoGG Icebreaker vergibt sie für geleistete Schichten) |
+| `tokenAuto` | boolean | `false` | `false`: Brandt fragt „Werkstattmarke einlösen? [Ja] [Nein, zahlen]“. `true`: Der Hauptknopf löst die Marke ein („Abgeben – mit Werkstattmarke (gratis)“), daneben „Lieber zahlen“. |
+| `npc` | String | `"Brandt"` | Name in den Meldungen („Brandt: …“, „Brandts Werkstatt“) |
+| `place` | String | `"im Materiallager"` | Wo abgeholt wird („hol sie im Materiallager ab“); leer = „bei Brandt“ |
+
+**Gebühr** = `base[Material]` × (1 + `wearFactor` × Abnutzung) × (verzaubert ? 1 + `enchantedPercent`/100 : 1), auf
+0,1 gerundet, mindestens 0,1. Abnutzung = Schaden / Höchstschaden. Unbeschädigte Teile werden abgelehnt.
+
+| Material | erkannt an | `base` |
+|---|---|---|
+| `holz` | `wooden_…`; `bow`, `crossbow`, `fishing_rod`, `shield`, `carrot_on_a_stick`, `warped_fungus_on_a_stick` | 1 |
+| `stein` | `stone_…` | 1 |
+| `leder` | `leather_…` | 1 |
+| `gold` | `golden_…` | 1 |
+| `kupfer` | `copper_…`; `brush` | 1,5 |
+| `eisen` | `iron_…`; `shears`, `flint_and_steel`, `turtle_helmet`, `wolf_armor` | 2 |
+| `kette` | `chainmail_…` | 2 |
+| `diamant` | `diamond_…`; `trident`, `mace`, `elytra` | 4 |
+| `netherit` | `netherite_…` | 6 |
+| `sonst` | alles andere (auch Mod-Werkzeuge) | 2 |
+
+Beispiele: Eisenspitzhacke zu 40 % abgenutzt 2 × 1,8 = **3,6 WLC**; Diamantspitzhacke 700/1561 abgenutzt mit
+Effizienz IV 4 × 1,9 × 1,5 = **11,4 WLC**; Netherit-Schwert ganz abgenutzt und verzaubert 6 × 3 × 1,5 = **27 WLC**;
+Lederstiefel 20/65 = **1,6 WLC**. Zum Vergleich: Stundenlohn an der Stechuhr 1,5 WLC.
+
+Eigene Zuordnung: `"items": {"somemod:platinum_pickaxe": "diamant"}`; neue Materialien einfach in `base` ergänzen. Fehlt
+ein Material in `base`, gilt `base.sonst` (sonst 2).
+
 ## Umstellung auf 0.6.0 (einmalig beim ersten Start)
 
 1. **Einstellungen** ohne `configVersion`: Kopie `config/twogg-markt/markt.json.vor-0.6.0`, dann bekommt die Datei
@@ -357,6 +404,13 @@ Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), 
 | `leaderboard`, `leaderboardHolo` | Ort und UUID der Bestenliste-Tafel |
 | `adventYear`, `advent` | Jahr und geöffnete Türchen pro Spieler (`/markt advent zuruecksetzen` leert sie) |
 | `plots.*.hologram` | UUID des Hologramms über dem Stand |
+| `werkstatt` | Brandts Werkstatt (seit 0.6.1.s1): UUID → `name`, `marken` (Werkstattmarken), `markenNeu` (gutgeschrieben, ohne dass der Spieler schon Bescheid bekam – Brandt meldet sie, sobald er online ist), `markenKeys` (Schlüssel der letzten 40 vergebenen Marken, z. B. `icebreaker:2026-11-29` – gegen doppelte Vergabe), `auftraege` |
+| `werkstatt.*.auftraege[]` | `id` (`r…`), `item` (ItemStack-JSON **wie abgegeben**, beschädigt – repariert wird erst beim Abholen), `itemId`, `material`, `damage`, `maxDamage`, `fee` (Zehntel, 0 mit Marke), `cash`, `marke`, `created`, `readyAt` (ms), `notified` (Fertigmeldung verschickt), `returned` (von der Marktleitung unrepariert zurückgegeben) |
+| `nextRepair` | nächste Auftragsnummer der Werkstatt |
+
+Nach jedem Abgeben und Abholen werden die Weltdaten **sofort** geschrieben und danach die Spielerdaten des Spielers
+(Inventar). Ein Absturz genau dazwischen kann ein Teil höchstens verdoppeln, aber nie verschwinden lassen. Aufträge,
+deren Item es auf dem Server nicht (mehr) gibt, bleiben gespeichert und werden nicht ausgegeben (Meldung an den Spieler).
 
 Ist die Datei unlesbar, wird sie als `markt.json.broken-<zeit>` weggesichert, der Markt startet leer und das Log zeigt
 einen deutlichen Fehlerblock. Dann: Server stoppen, Datei reparieren, als `markt.json` zurücklegen, neu starten.
@@ -386,6 +440,7 @@ Alle Buchungen laufen über die API von TwoGG Economy und stehen in deren Journa
 | `markt:event` | MINT | Lospreise, Siegerpreise |
 | `markt:geschenk`, `markt:advent` | MINT | Geschenkesuche, Adventskalender |
 | `markt:laden` | BURN / CASH_BURN beim Kauf, MINT / CASH_MINT beim Rückkauf | Server-Läden, auch Brandts Lager |
+| `markt:werkstatt` | BURN / CASH_BURN beim Abgeben, MINT bei Erstattung durch die Marktleitung | Brandts Werkstatt (seit 0.6.1.s1) |
 
 Die Marktgebühr erscheint nicht eigens: Der Käufer zahlt den vollen Preis (BURN), in die Kasse kommt der Betrag ohne
 Gebühr (später MINT). Die Differenz verlässt den Umlauf.

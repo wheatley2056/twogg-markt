@@ -62,6 +62,15 @@ taugen. Zum Schluss die **Abnahme der Modelle**: ein Schauraum mit allen Blöcke
 Bilder bei Tag und Nacht aus drei Blickwinkeln, Nahaufnahmen und die Items im Inventar (`abnahme-*`).
 Screenshots unter `build/run/clientGameTest/screenshots/`.
 
+`WerkstattClientTest` (seit 0.6.1.s1) spielt Brandts Werkstatt nur über Chat-Befehle und klickbare Texte (die Knöpfe
+werden aus den empfangenen Chat-Nachrichten gelesen und wie ein Mausklick geschickt): abseits von Brandt abgelehnt,
+`markt werkstatt oeffnen @p`, Preis 11,4 WLC für eine verzauberte Diamantspitzhacke, Abgeben bucht ab, Marke über
+`MarktWerkstatt.giveToken` (gleicher Schlüssel zählt nicht doppelt) macht den zweiten Auftrag gratis, der vierte
+scheitert am Limit, Unbeschädigtes wird abgelehnt, Welt neu öffnen mit offenen Aufträgen, Wartezeit verkürzt
+(`readyAt`) → Fertigmeldung einmal, volles Inventar → alles bleibt liegen, Abholen mit gleichen Komponenten (Name,
+Beschreibung, Verzauberungen, Amboss-Kosten 3) und Haltbarkeit 0, Admin gibt unrepariert zurück und erstattet,
+Admin „fertig“ (`werkstatt-*`). Unit-Test `WerkstattTest` (Material, Gebühr, Limit, Uhr, Marken, Speichern).
+
 `StandkaufClientTest` (seit 0.6.1) spielt einen normalen Spieler (Welt ohne Cheats, kein Admin): Stand über das
 Standschild kaufen, Verkaufstheke liegt danach auf Server **und** Client im Inventar (auch nach 6 Sekunden),
 Aufstellen außerhalb des Stands wird abgelehnt und die Theke bleibt am Client sichtbar, Welt verlassen und neu

@@ -2,6 +2,40 @@
 
 
 
+## 0.6.1+26.1.2.s1 – 29.11.2026 – Brandts Werkstatt (nur Server)
+
+Reines Server-Update (Kennung `.s1`): Die Clients behalten 0.6.1, der Kit-Updater bietet kein Client-Update an.
+
+- **Brandts Werkstatt:** Spieler geben Brandt ein beschädigtes Werkzeug, eine Waffe oder ein Rüstungsteil (alles mit
+  Haltbarkeit), zahlen eine Gebühr in WLC und holen es nach **einer Stunde echter Zeit** repariert ab – volle
+  Haltbarkeit, Verzauberungen und alle anderen Datenkomponenten exakt erhalten, keine höheren Amboss-Kosten.
+  Bedienung im **Chat mit klickbaren Texten** (das Laden-Fenster kann keinen eigenen Werkstatt-Reiter darstellen, ohne
+  Client-Code zu ändern): Brandt nennt den Preis, **[Abgeben – … zahlen]** / **[bar]** / **[Abbrechen]**, Fertigmeldung
+  „Brandt: Deine Spitzhacke ist fertig – hol sie im Materiallager ab. [Abholen]“ (offline: beim nächsten Login).
+  Befehle `/werkstatt` (`liste`), `/werkstatt abgeben`, `/werkstatt abgeben konto|bar|marke`, `/werkstatt abholen`.
+- **Gebühr** nach Material und Abnutzung: Holz/Stein/Leder/Gold 1, Kupfer 1,5, Eisen/Kette 2, Diamant 4, Netherit 6,
+  Sonstiges 2 WLC, plus bis zu 2 × Grundgebühr anteilig nach Abnutzung, verzaubert + 50 %, auf 0,1 gerundet.
+  Unbeschädigte Teile lehnt Brandt ab. Höchstens 3 Aufträge je Spieler gleichzeitig. Alles in `werkstatt` in
+  `config/twogg-markt/markt.json` (fehlt der Abschnitt, wird er mit den Standardwerten ergänzt).
+- **Bei Brandt:** Abgeben und Abholen nur, nachdem der Storyteller-NPC `markt werkstatt oeffnen {player}` ausgeführt hat
+  – oder wenn der Spieler Brandts Laden geöffnet hat – und höchstens 8 Blöcke davon (`werkstatt.onlyAtNpc`). Beim
+  Öffnen des Ladens erinnert Brandt an fertige Teile.
+- **Werkstattmarken:** Guthaben bei Brandt (kein Gegenstand – kann nicht verloren gehen, verdoppelt oder gestohlen
+  werden). Eine Marke macht einen Auftrag gratis (Wartezeit bleibt). Brandt fragt „Werkstattmarke einlösen? [Ja]
+  [Nein, zahlen]“ (`werkstatt.tokenAuto` = ohne Rückfrage). Vergeben werden sie von **TwoGG Icebreaker ab 1.41.10.s1**
+  für jede geleistete Schicht über die neue Schnittstelle `de.twogg.markt.api.MarktWerkstatt.giveToken(UUID, Name,
+  Schlüssel[, schon gemeldet])` – derselbe Schlüssel (Schichttag) zählt nur einmal; Marken, die der Aufrufer nicht
+  selbst melden konnte (Spieler offline ausgestempelt), meldet Brandt, sobald der Spieler online ist.
+- **Sicher gelagert:** Aufträge stehen in den Weltdaten (`werkstatt`, atomar gespeichert). Nach Abgeben und Abholen
+  werden Weltdaten **und** Spielerdaten sofort geschrieben – ein Absturz kann ein Teil höchstens verdoppeln, nie
+  verlieren. Volles Inventar beim Abholen: der Rest bleibt bei Brandt (nichts fällt auf den Boden). Items, die der
+  Server nicht mehr kennt, bleiben gespeichert.
+- **Verwaltung:** `/markt werkstatt admin liste` (alle offenen Aufträge mit Knöpfen), `admin fertig <name>`,
+  `admin zurueckgeben <name>` (unrepariert zurück, Gebühr und Marken erstattet), `admin marken <name> <anzahl>`.
+  Journal-Quelle `markt:werkstatt`.
+- Neu: `core/Werkstatt`, `server/WerkstattService`, `api/MarktWerkstatt`, Mixin `PlayerListAccessor`; Unit-Test
+  `WerkstattTest`, Client-Test `WerkstattClientTest`.
+
 ## 0.6.1+26.1.2 – 28.11.2026 – Verkaufstheke verschwindet nicht mehr, Stand öffnen/schließen
 
 - **Fehler behoben: „Die Verkaufstheke verschwindet aus dem Inventar.“** Nach dem Standkauf lag die Theke richtig im

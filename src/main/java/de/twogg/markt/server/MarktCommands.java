@@ -41,6 +41,7 @@ public final class MarktCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> d) {
         java.util.function.Predicate<CommandSourceStack> admin = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
+        d.register(werkstattPlayer());
         d.register(literal("markt")
                 .executes(c -> {
                     ServerPlayer p = player(c);
@@ -178,6 +179,7 @@ public final class MarktCommands {
                         .then(literal("neu").executes(c -> admin(c, Views.Action.of("jobs_reroll")))))
                 .then(laden().requires(admin))
                 .then(lager().requires(admin))
+                .then(werkstatt().requires(admin))
                 .then(advent().requires(admin))
                 .then(literal("reload").requires(admin).executes(c -> admin(c, Views.Action.of("reload"))))
                 .then(literal("speichern").requires(admin).executes(c -> {
@@ -185,6 +187,76 @@ public final class MarktCommands {
                     c.getSource().sendSuccess(() -> Component.literal("Marktdaten gespeichert."), true);
                     return 1;
                 })));
+    }
+
+    private static final SuggestionProvider<CommandSourceStack> KUNDEN =
+            (ctx, b) -> SharedSuggestionProvider.suggest(WerkstattService.names(), b);
+
+    /**
+     * {@code /werkstatt} für alle (seit 0.6.1.s1): Brandts Werkstatt über Chat mit klickbaren Texten – {@code liste},
+     * {@code abgeben} (Preis nennen), {@code abgeben konto|bar|marke [kennung]}, {@code abholen}.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> werkstattPlayer() {
+        return literal("werkstatt")
+                .executes(c -> werkstattAs(c, p -> WerkstattService.menu(p, false)))
+                .then(literal("liste").executes(c -> werkstattAs(c, p -> WerkstattService.menu(p, false))))
+                .then(literal("abholen").executes(c -> werkstattAs(c, WerkstattService::pickup)))
+                .then(literal("abgeben").executes(c -> werkstattAs(c, WerkstattService::quote))
+                        .then(submit("konto", WerkstattService.Mode.KONTO))
+                        .then(submit("bar", WerkstattService.Mode.BAR))
+                        .then(submit("marke", WerkstattService.Mode.MARKE)));
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> submit(String name, WerkstattService.Mode mode) {
+        return literal(name)
+                .executes(c -> werkstattAs(c, p -> WerkstattService.submit(p, mode, null)))
+                .then(argument("kennung", StringArgumentType.word()).executes(c ->
+                        werkstattAs(c, p -> WerkstattService.submit(p, mode, StringArgumentType.getString(c, "kennung")))));
+    }
+
+    private static int werkstattAs(CommandContext<CommandSourceStack> c, java.util.function.Consumer<ServerPlayer> action) {
+        ServerPlayer p = player(c);
+        if (p == null || !MarktRuntime.running()) return 0;
+        action.accept(p);
+        return 1;
+    }
+
+    /**
+     * {@code /markt werkstatt …} (OP 2, seit 0.6.1.s1): {@code oeffnen <spieler>} für den Storyteller-NPC Brandt (Aktion
+     * „Befehl“ mit {@code markt werkstatt oeffnen {player}}), Verwaltung unter {@code admin}.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> werkstatt() {
+        return literal("werkstatt")
+                .then(literal("oeffnen")
+                        .executes(c -> {
+                            ServerPlayer p = player(c);
+                            return p == null ? 0 : werkstattOpen(c, List.of(p));
+                        })
+                        .then(argument("spieler", EntityArgument.players()).executes(c -> werkstattOpen(c, EntityArgument.getPlayers(c, "spieler")))))
+                .then(literal("admin")
+                        .then(literal("liste").executes(c -> {
+                            for (Component line : WerkstattService.adminList()) c.getSource().sendSuccess(() -> line, false);
+                            return 1;
+                        }))
+                        .then(literal("fertig").then(argument("name", StringArgumentType.word()).suggests(KUNDEN).executes(c ->
+                                say(c, WerkstattService.adminFinish(StringArgumentType.getString(c, "name"))))))
+                        .then(literal("zurueckgeben").then(argument("name", StringArgumentType.word()).suggests(KUNDEN).executes(c ->
+                                say(c, WerkstattService.adminReturn(StringArgumentType.getString(c, "name"))))))
+                        .then(literal("marken").then(argument("name", StringArgumentType.word()).suggests(KUNDEN)
+                                .then(argument("anzahl", IntegerArgumentType.integer(0, 1000)).executes(c ->
+                                        say(c, WerkstattService.adminTokens(StringArgumentType.getString(c, "name"),
+                                                IntegerArgumentType.getInteger(c, "anzahl"))))))));
+    }
+
+    private static int werkstattOpen(CommandContext<CommandSourceStack> c, java.util.Collection<ServerPlayer> to) {
+        if (!MarktRuntime.running()) return 0;
+        int n = 0;
+        for (ServerPlayer p : to) {
+            String err = WerkstattService.open(p);
+            if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+            n++;
+        }
+        return n;
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> plotAction(String name, String action) {

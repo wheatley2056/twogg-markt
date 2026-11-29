@@ -33,6 +33,83 @@ public final class MarktConfig {
      * {@code null} nur in Dateien von vor 0.6.0 – {@link #migrate()} setzt dann die Vorlage ein.
      */
     public Lager lager;
+    /**
+     * Brandts Werkstatt (seit 0.6.1.s1): beschädigte Werkzeuge, Waffen und Rüstung gegen Gebühr oder Werkstattmarke
+     * reparieren lassen. Fehlt der Abschnitt in einer älteren Datei, gelten diese Standardwerte (und er wird ergänzt).
+     */
+    public Werkstatt werkstatt = new Werkstatt();
+
+    /**
+     * Brandts Werkstatt. Gebühr = {@link #base} des Materials × (1 + {@link #wearFactor} × Abnutzung), verzaubert
+     * + {@link #enchantedPercent} %, auf 0,1 gerundet. Bedienung über Chat ({@code /werkstatt}) und
+     * {@code markt werkstatt oeffnen {player}} für den Storyteller-NPC – kein Client-Update nötig.
+     */
+    public static final class Werkstatt {
+        public boolean enabled = true;
+        /** Wartezeit in Minuten echter Zeit, bis ein Auftrag fertig ist (1 … 10080). */
+        public int minutes = 60;
+        /** Höchstens so viele Aufträge je Spieler gleichzeitig (fertige, nicht abgeholte zählen mit). */
+        public int maxOrders = 3;
+        /**
+         * Grundgebühr in Coins je Material. Schlüssel: {@code holz}, {@code stein}, {@code leder}, {@code gold},
+         * {@code kupfer}, {@code eisen}, {@code kette}, {@code diamant}, {@code netherit} (am Namen der Item-ID erkannt,
+         * z. B. {@code minecraft:iron_pickaxe} → eisen) und {@code sonst} für alles andere.
+         */
+        public java.util.Map<String, Double> base = defaultBase();
+        /** Eigene Zuordnung Item-ID → Material für Teile ohne Material im Namen (Bogen, Dreizack, Elytren …). */
+        public java.util.Map<String, String> items = defaultItems();
+        /** Abnutzungszuschlag: bei völlig abgenutztem Teil kommt so viel mal die Grundgebühr dazu (anteilig). */
+        public double wearFactor = 2.0;
+        /** Zuschlag in Prozent für verzauberte Teile. */
+        public double enchantedPercent = 50.0;
+        /**
+         * Abgeben und Abholen nur bei Brandt: nachdem der NPC {@code markt werkstatt oeffnen {player}} (oder Brandts
+         * Laden) geöffnet hat und höchstens 8 Blöcke davon entfernt. {@code false} = überall per {@code /werkstatt}.
+         */
+        public boolean onlyAtNpc = true;
+        /** Werkstattmarken (für geleistete Schichten, über TwoGG Icebreaker) annehmen. */
+        public boolean tokens = true;
+        /** Hat der Spieler eine Marke, wird sie beim Abgeben ohne Rückfrage eingelöst ({@code false}: Brandt fragt). */
+        public boolean tokenAuto = false;
+        /** Name des NPC in den Meldungen. */
+        public String npc = "Brandt";
+        /** Wo abgeholt wird („hol sie im Materiallager ab“). */
+        public String place = "im Materiallager";
+
+        public static java.util.Map<String, Double> defaultBase() {
+            java.util.Map<String, Double> m = new java.util.LinkedHashMap<>();
+            m.put("holz", 1.0);
+            m.put("stein", 1.0);
+            m.put("leder", 1.0);
+            m.put("gold", 1.0);
+            m.put("kupfer", 1.5);
+            m.put("eisen", 2.0);
+            m.put("kette", 2.0);
+            m.put("diamant", 4.0);
+            m.put("netherit", 6.0);
+            m.put(de.twogg.markt.core.Werkstatt.SONST, 2.0);
+            return m;
+        }
+
+        public static java.util.Map<String, String> defaultItems() {
+            java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+            m.put("minecraft:bow", "holz");
+            m.put("minecraft:crossbow", "holz");
+            m.put("minecraft:fishing_rod", "holz");
+            m.put("minecraft:carrot_on_a_stick", "holz");
+            m.put("minecraft:warped_fungus_on_a_stick", "holz");
+            m.put("minecraft:shield", "holz");
+            m.put("minecraft:shears", "eisen");
+            m.put("minecraft:flint_and_steel", "eisen");
+            m.put("minecraft:turtle_helmet", "eisen");
+            m.put("minecraft:brush", "kupfer");
+            m.put("minecraft:wolf_armor", "eisen");
+            m.put("minecraft:trident", "diamant");
+            m.put("minecraft:mace", "diamant");
+            m.put("minecraft:elytra", "diamant");
+            return m;
+        }
+    }
 
     public static final class Guide {
         /** Jeder Spieler bekommt das Handbuch beim ersten Betreten des Servers (einmal). */
@@ -533,6 +610,8 @@ public final class MarktConfig {
         if (guide == null) guide = new Guide();
         if (lager == null) lager = new Lager();
         sanitizeLager(lager);
+        if (werkstatt == null) werkstatt = new Werkstatt();
+        sanitizeWerkstatt(werkstatt);
         Event e = event;
         if (e.schedule == null) e.schedule = new ArrayList<>();
         if (e.announceMinutes == null) e.announceMinutes = new ArrayList<>();
@@ -601,6 +680,20 @@ public final class MarktConfig {
         snow.blocksPerPay = Math.max(1, snow.blocksPerPay);
         snow.pay = Math.max(0, snow.pay);
         snow.dailyMax = Math.max(0, snow.dailyMax);
+    }
+
+    static void sanitizeWerkstatt(Werkstatt w) {
+        w.minutes = Math.max(1, Math.min(7 * 24 * 60, w.minutes));
+        w.maxOrders = Math.max(1, Math.min(27, w.maxOrders));
+        if (w.base == null) w.base = Werkstatt.defaultBase();
+        w.base.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null);
+        w.base.replaceAll((k, v) -> Double.isFinite(v) ? Math.max(0, Math.min(10_000, v)) : 2.0);
+        if (w.items == null) w.items = Werkstatt.defaultItems();
+        w.items.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getValue().isBlank());
+        w.wearFactor = Double.isFinite(w.wearFactor) ? Math.max(0, Math.min(100, w.wearFactor)) : 2.0;
+        w.enchantedPercent = Double.isFinite(w.enchantedPercent) ? Math.max(0, Math.min(1000, w.enchantedPercent)) : 50.0;
+        if (w.npc == null || w.npc.isBlank()) w.npc = "Brandt";
+        if (w.place == null) w.place = "";
     }
 
     private static void sanitizeLager(Lager l) {

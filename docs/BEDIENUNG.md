@@ -166,6 +166,43 @@ Die Liste, Preise und Bestände stehen in `config/twogg-markt/markt.json` unter 
 (Waren, nächster Nachschub, Items, die der Server nicht kennt). Feste Verkäufe (`/markt laden verkauf`) und fester
 Ankauf (`/markt laden ankauf`) sind in Brandts Lager gesperrt.
 
+#### Brandts Werkstatt (seit 0.6.1.s1)
+
+Brandt repariert beschädigte **Werkzeuge, Waffen und Rüstungsteile** – alles mit Haltbarkeit. Nach **einer Stunde
+echter Zeit** ist das Teil wie neu: volle Haltbarkeit, Verzauberungen, Name und alles andere bleiben genau so, und
+anders als am Amboss steigen die Reparaturkosten nicht. Bedient wird im **Chat mit klickbaren Texten** (kein Fenster,
+kein Client-Update).
+
+1. **Zu Brandt gehen** und ihn ansprechen (der Storyteller-NPC öffnet die Werkstatt; auch wer seinen Laden öffnet, steht
+   „bei Brandt“). Brandt grüßt und zeigt deine Aufträge, deine Werkstattmarken und die Knöpfe **[Abgeben]**,
+   **[Abholen]** (wenn etwas fertig ist) und **[Aktualisieren]**.
+2. Das Teil in die **Haupthand** nehmen und **[Abgeben]** klicken (oder `/werkstatt abgeben`). Brandt nennt den Preis:
+   „Brandt: Diamantspitzhacke, zu 45 % abgenutzt, verzaubert. Reparatur 11,4 WLC, fertig in 60 Min.“
+   - **[Abgeben – 11,4 WLC zahlen]** bucht vom Konto ab, **[bar]** zahlt mit Bargeld, **[Abbrechen]** lässt alles,
+     wie es ist.
+   - Mit **Werkstattmarke**: „Werkstattmarke einlösen? Du hast 2.“ **[Ja]** – gratis – oder **[Nein, zahlen]**.
+   - Das Teil verschwindet aus der Hand und liegt sicher in der Werkstatt (auch über Neustarts). Unbeschädigte Teile
+     und Dinge ohne Haltbarkeit nimmt Brandt nicht an. Wechselt man nach dem Angebot das Teil in der Hand, gilt der alte
+     Knopf nicht mehr („Du hältst inzwischen etwas anderes …“).
+3. **Höchstens 3 Aufträge** gleichzeitig (fertige, noch nicht abgeholte zählen mit).
+4. **Fertig:** Brandt meldet sich im Chat – „Brandt: Deine Spitzhacke ist fertig – hol sie im Materiallager ab.
+   [Abholen]“. Wer offline war, bekommt die Meldung beim nächsten Login.
+5. **Abholen** bei Brandt: **[Abholen]** bzw. `/werkstatt abholen` legt alle fertigen Teile ins Inventar. Ist es voll,
+   bleibt der Rest bei Brandt („Dein Inventar ist voll – mach Platz …“) – es fällt nichts auf den Boden.
+
+**Preis:** Grundgebühr nach Material (Holz, Stein, Leder, Gold 1 WLC · Kupfer 1,5 · Eisen, Kette 2 · Diamant 4 ·
+Netherit 6 · Sonstiges 2) plus bis zu zweimal die Grundgebühr je nach Abnutzung, verzaubert + 50 %. Eine halb
+abgenutzte Eisenspitzhacke kostet 4 WLC, ein völlig abgenutztes, verzaubertes Netherit-Schwert 27 WLC.
+
+**Werkstattmarken:** Wer an der Stechuhr eine Schicht leistet (Mindestschicht des Tages erreicht), bekommt dafür
+einmal je Schichttag eine Werkstattmarke („ST-7: Schicht geleistet. Brandt hat dir eine Werkstattmarke
+gutgeschrieben.“, TwoGG Icebreaker ab 1.41.10.s1). Jede Marke macht einen Auftrag gratis, die Wartezeit bleibt eine
+Stunde. Marken sind ein Guthaben bei Brandt (kein Gegenstand) – sie können nicht verloren gehen oder gestohlen werden,
+sind aber auch nicht übertragbar.
+
+`/werkstatt` bzw. `/werkstatt liste` zeigt die Übersicht überall; Abgeben und Abholen gehen nur bei Brandt (höchstens
+8 Blöcke von der Stelle, an der er angesprochen wurde; nach dem Abmelden oder einem Neustart erneut ansprechen).
+
 #### Eigene Läden mit Lager
 
 Einrichten per Datei (`config/twogg-markt/<datei>.json`, Beispiel `beispiele/materiallager.json`) und
@@ -332,6 +369,15 @@ und nach dem Event die Ergebnisse zeigt.
 | `/markt laden lieferzeit <id> <TAG> <hh:mm>` | OP 2 | Wöchentliche Lieferung, z. B. `MONDAY 06:00` (Brandts Lager: in der Config, `lager.restockDay`/`restockTime`) |
 | `/markt lager` | OP 2 | Brandts Lager: Waren, nächster Nachschub, unbekannte Items, Warnungen (seit 0.6.0) |
 | `/markt lager abgleich` / `nachschub` | OP 2 | Mit `lager.items` abgleichen (wie bei `/markt reload`) / sofort bis zum Wochenbestand auffüllen |
+| `/werkstatt` (= `liste`) | alle | Brandts Werkstatt: Aufträge, Marken, Knöpfe (seit 0.6.1.s1) |
+| `/werkstatt abgeben` | alle | Teil in der Haupthand: Preis nennen, Knöpfe zum Bestätigen |
+| `/werkstatt abgeben konto\|bar\|marke [kennung]` | alle, bei Brandt | Abgeben und bezahlen (Konto, bar oder Werkstattmarke); die Kennung setzen die Knöpfe (gleiches Teil wie im Angebot) |
+| `/werkstatt abholen` | alle, bei Brandt | Fertige Teile ins Inventar (so viele, wie Platz ist) |
+| `/markt werkstatt oeffnen [spieler]` | OP 2, Konsole | Werkstatt für die Spieler öffnen: Begrüßung und Übersicht im Chat, „bei Brandt“ für Abgeben/Abholen (Storyteller: `markt werkstatt oeffnen {player}`) |
+| `/markt werkstatt admin liste` | OP 2 | Alle offenen Aufträge mit Spieler, Stand und Knöpfen [fertig] [zurückgeben] |
+| `/markt werkstatt admin fertig <name>` | OP 2 | Alle Aufträge des Spielers sofort fertig (Meldung im nächsten Takt) |
+| `/markt werkstatt admin zurueckgeben <name>` | OP 2 | Aufträge abbrechen: Teile unrepariert zurück (online mit Platz direkt ins Inventar, sonst zum Abholen), Gebühr aufs Konto (offline vorgemerkt), Marken zurück |
+| `/markt werkstatt admin marken <name> <anzahl>` | OP 2 | Werkstattmarken eines Spielers setzen (Kulanz, Tests) |
 | `/markt advent` (= `liste`) | OP 2 | Alle 24 Türchen mit Inhalt (seit 0.6.0) |
 | `/markt advent item <tag>` | OP 2 | Stapel in der Hand (mit Anzahl und Daten) als Inhalt |
 | `/markt advent muenzen <tag> <coins>` / `text <tag> <text>` | OP 2 | Coins (0 = keine) / Text (`-` = ohne) |

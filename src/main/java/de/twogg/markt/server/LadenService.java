@@ -40,6 +40,11 @@ public final class LadenService {
         Pay.settle(p);
         Sessions.open(p, SCREEN, p.blockPosition(), null, l.id);
         send(p, l, "", false);
+        if (LagerService.isLager(l)) {
+            // Brandts Werkstatt (seit 0.6.1.s1): wer bei Brandt im Laden steht, kann dort auch abgeben und abholen
+            WerkstattService.atNpc(p);
+            WerkstattService.hint(p);
+        }
         return null;
     }
 

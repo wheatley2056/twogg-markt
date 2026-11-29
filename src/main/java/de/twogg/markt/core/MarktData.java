@@ -47,6 +47,9 @@ public final class MarktData {
     public Map<String, List<Integer>> advent = new HashMap<>();
     /** Spieler (UUID), die das Markt-Handbuch schon bekommen haben (seit 0.3.0). */
     public java.util.Set<String> guideGiven = new java.util.HashSet<>();
+    /** Brandts Werkstatt (seit 0.6.1.s1): Konto je Spieler (UUID) mit Aufträgen und Werkstattmarken. */
+    public Map<String, Werkstatt.Kunde> werkstatt = new LinkedHashMap<>();
+    public int nextRepair = 1;
 
     public static final class Zone {
         public String id = "";
@@ -88,6 +91,23 @@ public final class MarktData {
         if (advent == null) advent = new HashMap<>();
         if (guideGiven == null) guideGiven = new java.util.HashSet<>();
         if (leaderboardHolo == null) leaderboardHolo = "";
+        if (werkstatt == null) werkstatt = new LinkedHashMap<>();
+        werkstatt.values().removeIf(java.util.Objects::isNull);
+        for (Werkstatt.Kunde k : werkstatt.values()) {
+            if (k.name == null) k.name = "";
+            if (k.markenKeys == null) k.markenKeys = new ArrayList<>();
+            if (k.auftraege == null) k.auftraege = new ArrayList<>();
+            k.marken = Math.max(0, k.marken);
+            k.markenNeu = Math.max(0, k.markenNeu);
+            // Aufträge ohne Stapel gibt es nicht (nichts zum Zurückgeben); alles andere bleibt, auch wenn das Item fehlt
+            k.auftraege.removeIf(a -> a == null || a.item == null || a.item.isJsonNull());
+            for (Werkstatt.Auftrag a : k.auftraege) {
+                if (a.id == null || a.id.isBlank()) a.id = "r" + (nextRepair++);
+                if (a.itemId == null) a.itemId = "";
+                if (a.material == null) a.material = Werkstatt.SONST;
+            }
+        }
+        nextRepair = Math.max(1, nextRepair);
         plots.values().removeIf(p -> p == null || p.box == null);
         for (Map.Entry<String, Plot> e : plots.entrySet()) {
             Plot p = e.getValue();

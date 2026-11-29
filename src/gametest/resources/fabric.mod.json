@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "name": "TwoGG Markt Client-Test",
   "environment": "*",
-  "entrypoints": { "fabric-client-gametest": ["de.twogg.markt.test.MarktClientTest", "de.twogg.markt.test.HandbuchClientTest", "de.twogg.markt.test.StandkaufClientTest"] },
+  "entrypoints": { "fabric-client-gametest": ["de.twogg.markt.test.MarktClientTest", "de.twogg.markt.test.HandbuchClientTest", "de.twogg.markt.test.StandkaufClientTest", "de.twogg.markt.test.WerkstattClientTest"] },
   "depends": { "twogg_markt": "*" }
 }

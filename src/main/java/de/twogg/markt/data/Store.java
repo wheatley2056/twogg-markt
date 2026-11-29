@@ -38,8 +38,11 @@ public final class Store {
                 saveConfig(c);
                 return c;
             }
-            MarktConfig c = GSON.fromJson(Files.readString(f, StandardCharsets.UTF_8), MarktConfig.class);
+            String raw = Files.readString(f, StandardCharsets.UTF_8);
+            MarktConfig c = GSON.fromJson(raw, MarktConfig.class);
             if (c == null) throw new IOException("leer");
+            // Seit 0.6.1.s1: Abschnitt „werkstatt“ fehlt in älteren Dateien – Standardwerte gelten, Datei wird ergänzt
+            boolean addWerkstatt = !com.google.gson.JsonParser.parseString(raw).getAsJsonObject().has("werkstatt");
             // Seit 0.6.0: Datei von vor 0.6.0 einmal hochziehen (Brandts Lager, Auftrags-Pool), Original als Kopie behalten
             java.util.List<String> migrated = c.migrate();
             c.sanitize();
@@ -47,6 +50,9 @@ public final class Store {
                 keepCopy(f, MIGRATION_SUFFIX);
                 saveConfig(c);
                 for (String m : migrated) TwoggMarkt.LOGGER.info("Markt-Einstellungen: {}", m);
+            } else if (addWerkstatt) {
+                saveConfig(c);
+                TwoggMarkt.LOGGER.info("Markt-Einstellungen: Abschnitt „werkstatt“ (Brandts Werkstatt) mit Standardwerten ergänzt.");
             }
             return c;
         } catch (IOException | RuntimeException e) {

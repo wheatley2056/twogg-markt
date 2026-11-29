@@ -32,6 +32,10 @@ Aktuelle Version: **0.2.2+26.1.2**
   (seit 0.6.0 ohne Beispielaufträge, das Brett startet leer).
 - **Brandts Lager** (seit 0.6.0): Server-Laden für den NPC Brandt mit begrenztem Wochenbestand (für 42 Spieler),
   Preis nach Bestand, Rückkauf bis zum Lagerplatz, Nachschub jeden Sonntag 06:00. Liste und Preise in der Config.
+- **Brandts Werkstatt** (seit 0.6.1.s1, nur Server): beschädigte Werkzeuge, Waffen und Rüstung bei Brandt abgeben,
+  Gebühr nach Material und Abnutzung zahlen (oder Werkstattmarke aus einer geleisteten Schicht, TwoGG Icebreaker),
+  nach einer Stunde echter Zeit repariert abholen – Verzauberungen und alle Daten bleiben. Bedienung im Chat mit
+  klickbaren Texten (`/werkstatt`), höchstens 3 Aufträge je Spieler.
 - **Räumdienst:** In Räumzonen (Gassen, Plätze) zahlt der Markt fürs Schneeschippen, bis zum Tageslimit.
 - **Hologramme:** Über jedem Stand schwebt Name, Status und Preis (frei) bzw. Besitzer, GEÖFFNET/GESCHLOSSEN und
   Angebote (vergeben),
@@ -127,7 +131,7 @@ Alle Werte stehen in `config/twogg-markt/markt.json` bzw. pro Stand in der Markt
 ```
 cd ../twogg-kit && ./gradlew publishToMavenLocal
 cd ../twogg-markt
-./gradlew build      # → build/libs/twogg-markt-0.6.1+26.1.2.jar
+./gradlew build      # → build/libs/twogg-markt-0.6.1+26.1.2.s1.jar
 ./gradlew test       # Logik-Kern (MarketMathTest, EventTest)
 xvfb-run -a ./gradlew runClientGameTest   # Durchgang im echten Spiel mit Screenshots
 ```

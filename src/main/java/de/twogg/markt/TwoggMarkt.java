@@ -60,12 +60,14 @@ public class TwoggMarkt implements ModInitializer {
             Pay.settle(handler.getPlayer());
             EventService.join(handler.getPlayer());
             de.twogg.markt.content.guide.GuideService.join(handler.getPlayer());
+            de.twogg.markt.server.WerkstattService.join(handler.getPlayer());
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, s) -> {
             Sessions.forget(handler.getPlayer().getUUID());
             Outlines.forget(handler.getPlayer().getUUID());
             Protection.forget(handler.getPlayer().getUUID());
             EventService.forget(handler.getPlayer().getUUID());
+            de.twogg.markt.server.WerkstattService.forget(handler.getPlayer().getUUID());
         });
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> MarktCommands.register(d));
         LOGGER.info("TwoGG Markt geladen");

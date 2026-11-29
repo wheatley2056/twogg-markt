@@ -35,6 +35,7 @@ de.twogg.markt
 │   ├── Laden, StockMath  Server-Laden, Preise nach Bestand (keine Geldpumpe), getestet in StockMathTest/LagerTest
 │   ├── Restock           Wöchentlicher Nachschub (Termin in der Zeitzone, Sommer-/Winterzeit, auffüllen bis Soll)
 │   ├── LagerCheck        Ankaufstelle zahlt nie mehr, als Brandt mindestens verlangt
+│   ├── Werkstatt         Brandts Werkstatt: Kunde (Marken, Aufträge), Auftrag, Material, Gebühr, Limit, Restzeit (seit 0.6.1.s1)
 │   ├── Melodies          gemeinfreie Lieder als Notenblock-Notenfolgen
 │   └── MarketMath        €→Coins, Mietzeiträume, Erstattung, Gebühr, Ankaufpreis, Abklingen, Ziehen, Losziehung,
 │                         Wichtel-Zuordnung (niemand bekommt sein eigenes), Rangliste, Format
@@ -45,7 +46,8 @@ de.twogg.markt
 │   ├── ModContent        Blöcke market_counter, stall_sign, buyer_station, job_board; Item market_planner; Kreativ-Tab
 │   ├── MarktBlock        drehbarer Block, Rechtsklick → Service
 │   └── PlannerItem       Rechtsklick = Ecke 2 (Ecke 1 über AttackBlockCallback)
-├── mixin/                Invoker für private Setter von Display/TextDisplay (Hologramme)
+├── api/MarktWerkstatt     öffentliche Schnittstelle: Werkstattmarke gutschreiben (TwoGG Icebreaker per Reflection, seit 0.6.1.s1)
+├── mixin/                Invoker für private Setter von Display/TextDisplay (Hologramme), PlayerList.save (Werkstatt)
 ├── compat/AtmosCompat    TwoGG Atmos per Reflection (optional)
 ├── net/
 │   ├── Payloads          twogg_markt:view (S2C), twogg_markt:action (C2S), JSON bis 262 144 Zeichen
@@ -69,6 +71,7 @@ de.twogg.markt
     ├── Levels            Dimension aus ID
     ├── LadenService      Fenster „laden“, feste Zeilen und Waren mit Lager, Lieferungen
     ├── LagerService      Brandts Lager: Abgleich mit lager.items der Config (Start, /markt reload)
+    ├── WerkstattService  Brandts Werkstatt nur über Chat (klickbare Texte), /werkstatt, Takt (Fertigmeldungen), Marken
     ├── AdminService      Fenster „admin“ und alle Admin-Aktionen (auch für /markt-Befehle), Adventskalender bearbeiten
     └── MarktCommands     /markt …
 de.twogg.markt.client     (src/client)
