@@ -82,7 +82,7 @@ Flüche zählen nicht als Verzauberung, Limit, Uhr, Marken, Speichern).
 `TierheimClientTest` ebenso: **Teil 1** im Fenster (`markt tierheim oeffnen @p` → Reiter „Tierheim“, alle Tiere mit
 Preis, Katze → schwarz → falscher Name schaltet „Konto“ aus, gefälschte Aktion mit `§` abgelehnt, „Mieze“ → Katze
 gezähmt neben dem Spieler, Wochenlimit graut die Tiere aus und lehnt auch eine gefälschte Aktion ab, neue Woche: Frosch
-an der Leine; `brandt-04`, `brandt-05`), **Teil 2** der bisherige Chat-Ablauf als alter Client (`tierheim-*`).
+an der Leine; Vorschau im Fenster zeigt Katze bzw. Frosch; `brandt-04`, `brandt-05`, `brandt-06`), **Teil 2** der bisherige Chat-Ablauf als alter Client (`tierheim-*`).
 
 Nur einzelne Spieltests: in `src/gametest/resources/fabric.mod.json` die Liste `fabric-client-gametest` vorübergehend
 kürzen (nicht einchecken).

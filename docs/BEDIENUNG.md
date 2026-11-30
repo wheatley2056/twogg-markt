@@ -232,7 +232,8 @@ Haustiere**.
 1. Oben: deine Haustiere („Deine Haustiere: 1/3 · Mieze (Katze, schwarz)“) und ob diese Woche noch eine Adoption frei
    ist (sonst „nächste Adoption ab Montag, 7.12., 05:00 Uhr“ – dann sind die Tiere ausgegraut).
 2. **Tier anklicken** (Kachel mit Preis), dann das **Aussehen**: Katze 11 Fellarten, Hund 9, Papagei 5, Axolotl 5,
-   Frosch 3, Hase 6. **Andere Tierart** führt zurück.
+   Frosch 3, Hase 6. Rechts daneben zeigt ein Kasten das Tier im gewählten Aussehen (es schaut zur Maus).
+   **Andere Tierart** führt zurück.
 3. **Namen ins Feld tippen** – höchstens 24 Zeichen: Buchstaben (auch Umlaute), Ziffern, Leerzeichen, `-` und `'`.
    Darunter steht die Zusammenfassung („Eine Katze, schwarz, namens „Mieze“ – 20 WLC.“) oder was am Namen nicht passt.
 4. **Konto** oder **Bar** – das Tier erscheint **direkt neben dir** auf freiem Boden:

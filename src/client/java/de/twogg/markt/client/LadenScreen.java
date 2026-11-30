@@ -40,6 +40,9 @@ public class LadenScreen extends MarktScreen {
     private String variante = "";
     private String petName = "";
     private final List<KitButton> petBuy = new ArrayList<>();
+    private final TierVorschau preview = new TierVorschau();
+    /** Breite des Vorschau-Kastens rechts neben den Aussehen-Knöpfen. */
+    private static final int PREVIEW_W = 54;
 
     LadenScreen(Views.View v) {
         super(null, v, v.title, v.subtitle, v.brandt != null ? 112 : 96);
@@ -455,12 +458,13 @@ public class LadenScreen extends MarktScreen {
             variante = "";
             rebuildWidgets();
         }));
-        int vcols = w >= 420 ? 4 : 3, vw = (w - (vcols - 1) * gap) / vcols;
+        int gw = w - PREVIEW_W - 6;
+        int vcols = gw >= 420 ? 4 : 3, vw = (gw - (vcols - 1) * gap) / vcols;
         for (int i = 0; i < a.varianten.size(); i++) {
             Views.VarLine v = a.varianten.get(i);
             int bx = x + (i % vcols) * (vw + gap), by = y + 30 + (i / vcols) * 18;
             boolean sel = v.key.equals(variante);
-            addRenderableWidget(new KitButton(bx, by, vw, 16, Component.literal(KitDraw.fit(v.label, vw - 6)), null,
+            addRenderableWidget(new KitButton(bx, by, vw, 16, Component.literal(KitDraw.fit(v.label, vw - 4)), null,
                     sel ? KitButton.Style.PRIMARY : KitButton.Style.SECOND, bt -> {
                 variante = v.key;
                 rebuildWidgets();
@@ -503,7 +507,7 @@ public class LadenScreen extends MarktScreen {
         send(act);
     }
 
-    private void renderTierheim(GuiGraphicsExtractor g) {
+    private void renderTierheim(GuiGraphicsExtractor g, int mx, int my) {
         Views.TierheimInfo t = tierheim();
         if (t == null) return;
         int x = cx + PAD, y = cy + PAD, w = cw - 2 * PAD;
@@ -526,6 +530,7 @@ public class LadenScreen extends MarktScreen {
         text(g, KitDraw.fit((a.female ? "Eine " : "Ein ") + a.label + " · " + money(a.price) + " · " + a.hint, w - 96), x, y + 1, KitColors.TEXT);
         KitDraw.label(g, (a.look.equals("Farbe") ? "Welche " : "Welches ") + a.look + "?", x, y + 17);
         int ny = cy + ch - 20 - 12;
+        preview.render(g, a.key, variante, x + w - PREVIEW_W, y + 16, PREVIEW_W, ny - 4 - (y + 16), mx, my);
         Views.VarLine v = varLine(a, variante);
         String info;
         int c = KitColors.FAINT;
@@ -569,7 +574,7 @@ public class LadenScreen extends MarktScreen {
             }
             case WERKSTATT -> renderWerkstatt(g);
             case ZEIT -> renderZeit(g);
-            case TIERHEIM -> renderTierheim(g);
+            case TIERHEIM -> renderTierheim(g, mx, my);
             default -> {
                 KitDraw.label(g, "Angebot", x, y);
                 if (view.offers.isEmpty()) KitDraw.wrapped(g, Component.literal("Hier gibt es gerade nichts zu kaufen."), x, y + 16, w, KitColors.TEXT_SOFT);

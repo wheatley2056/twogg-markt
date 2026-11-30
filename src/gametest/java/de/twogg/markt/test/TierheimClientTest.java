@@ -130,6 +130,7 @@ public final class TierheimClientTest implements FabricClientGameTest {
             ctx.waitTicks(2);
             check(WerkstattClientTest.button(ctx, "Konto · 20", true).equals("aktiv"), "Kaufen-Knopf aus");
             ctx.takeScreenshot("brandt-04-tierheim");
+            check(preview(ctx, "katze/schwarz", "Cat"), "Vorschau zeigt keine Katze");
             WerkstattClientTest.press(ctx, "Konto · 20", true);
             ctx.waitTicks(10);
             check(balance(sp) == bal0 - 200, "Preis nicht abgezogen: " + bal0 + " → " + balance(sp));
@@ -174,6 +175,8 @@ public final class TierheimClientTest implements FabricClientGameTest {
             WerkstattClientTest.press(ctx, "grün, kalt", false);
             type(ctx, "Name", "Quaki");
             ctx.waitTicks(2);
+            ctx.takeScreenshot("brandt-06-tierheim-frosch");
+            check(preview(ctx, "frosch/kalt", "Frog"), "Vorschau zeigt keinen Frosch");
             WerkstattClientTest.press(ctx, "Konto · 15", true);
             ctx.waitTicks(10);
             String frog = sp.getServer().computeOnServer(s -> {
@@ -191,6 +194,15 @@ public final class TierheimClientTest implements FabricClientGameTest {
             ctx.waitTicks(5);
         }
         CHAT.clear();
+    }
+
+    /** Vorschau-Tier im Fenster (nur Client): für „art/variante“ ein Tier der erwarteten Klasse angelegt. */
+    private static boolean preview(ClientGameTestContext ctx, String key, String cls) {
+        return ctx.computeOnClient(mc -> {
+            Object cache = WerkstattClientTest.field(WerkstattClientTest.field(mc.screen, "preview"), "cache");
+            Object e = cache instanceof java.util.Map<?, ?> m ? m.get(key) : null;
+            return e != null && e.getClass().getSimpleName().equals(cls);
+        });
     }
 
     private static void type(ClientGameTestContext ctx, String hint, String text) {
