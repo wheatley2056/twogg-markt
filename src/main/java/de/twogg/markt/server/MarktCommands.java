@@ -182,6 +182,7 @@ public final class MarktCommands {
                 .then(lager().requires(admin))
                 .then(werkstatt().requires(admin))
                 .then(tierheim().requires(admin))
+                .then(zeit().requires(admin))
                 .then(advent().requires(admin))
                 .then(literal("reload").requires(admin).executes(c -> admin(c, Views.Action.of("reload"))))
                 .then(literal("speichern").requires(admin).executes(c -> {
@@ -254,8 +255,46 @@ public final class MarktCommands {
         if (!MarktRuntime.running()) return 0;
         int n = 0;
         for (ServerPlayer p : to) {
-            String err = WerkstattService.open(p);
-            if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+            // seit 0.7.0: Brandts Fenster auf dem Reiter „Werkstatt“; alte Clients (ohne Reiter) bekommen das Chat-Menü
+            if (!WerkstattService.enabled()) { c.getSource().sendFailure(Component.literal("Brandts Werkstatt ist abgeschaltet (werkstatt.enabled).")); return 0; }
+            if (!BrandtService.open(p, BrandtService.WERKSTATT)) {
+                String err = WerkstattService.open(p);
+                if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /**
+     * {@code /markt zeit oeffnen <spieler>} (OP 2, seit 0.7.0): Brandts Fenster auf dem Reiter „Farmwelt-Zeit“ (für den
+     * Storyteller-NPC: Antwort „Mehr Zeit draußen“). Alte Clients ohne Reiter bekommen das Chat-Angebot der Farmwelt
+     * ({@code farmwelt zeitkaufen anbieten <spieler>}).
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> zeit() {
+        return literal("zeit")
+                .then(literal("oeffnen")
+                        .executes(c -> {
+                            ServerPlayer p = player(c);
+                            return p == null ? 0 : zeitOpen(c, List.of(p));
+                        })
+                        .then(argument("spieler", EntityArgument.players()).executes(c -> zeitOpen(c, EntityArgument.getPlayers(c, "spieler")))));
+    }
+
+    private static int zeitOpen(CommandContext<CommandSourceStack> c, java.util.Collection<ServerPlayer> to) {
+        if (!MarktRuntime.running()) return 0;
+        int n = 0;
+        for (ServerPlayer p : to) {
+            if (BrandtService.open(p, BrandtService.ZEIT)) {
+                n++;
+                continue;
+            }
+            if (!de.twogg.markt.compat.FarmweltCompat.loaded()) {
+                c.getSource().sendFailure(Component.literal("TwoGG Farmwelt ist nicht geladen – kein Zeitkauf."));
+                return 0;
+            }
+            var server = c.getSource().getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "farmwelt zeitkaufen anbieten " + p.getGameProfile().name());
             n++;
         }
         return n;
@@ -329,8 +368,12 @@ public final class MarktCommands {
         if (!MarktRuntime.running()) return 0;
         int n = 0;
         for (ServerPlayer p : to) {
-            String err = TierheimService.open(p);
-            if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+            // seit 0.7.0: Brandts Fenster auf dem Reiter „Tierheim“; alte Clients (ohne Reiter) bekommen das Chat-Menü
+            if (!TierheimService.enabled()) { c.getSource().sendFailure(Component.literal("Brandts Tierheim ist abgeschaltet (tierheim.enabled).")); return 0; }
+            if (!BrandtService.open(p, BrandtService.TIERHEIM)) {
+                String err = TierheimService.open(p);
+                if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+            }
             n++;
         }
         return n;

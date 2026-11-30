@@ -83,6 +83,95 @@ public final class Views {
         public EventInfo event;
         public List<AdventDoor> advent = new ArrayList<>();
         public int adventToday;
+
+        /**
+         * Brandts Fenster (seit 0.7.0): zusätzliche Reiter „Werkstatt“, „Farmwelt-Zeit“ und „Tierheim“ im Laden von Brandts
+         * Lager. {@code null} bei anderen Läden und bei Clients vor 0.7.0 (die das Feld ohnehin nicht kennen).
+         * {@link #page} wählt beim Öffnen den Reiter: {@code werkstatt}, {@code zeit}, {@code tierheim} (leer = Kaufen).
+         */
+        public Brandt brandt;
+    }
+
+    /** Brandts Zusatzreiter (seit 0.7.0). Ein Feld {@code null} = Reiter aus. */
+    public static final class Brandt {
+        public WerkstattInfo werkstatt;
+        public ZeitInfo zeit;
+        public TierheimInfo tierheim;
+    }
+
+    public static final class WerkstattInfo {
+        /** Beschädigte Teile im Inventar des Spielers (mit Preis). */
+        public List<RepairLine> items = new ArrayList<>();
+        /** Laufende und fertige Aufträge. */
+        public List<OrderLine> orders = new ArrayList<>();
+        public int tokens;
+        /** Werkstattmarken werden angenommen. */
+        public boolean tokensOn;
+        public int maxOrders;
+        public int minutes;
+    }
+
+    /** Ein beschädigtes Teil im Inventar. {@code code}: Kennung des Stapels – der Server prüft beim Klick, ob noch dasselbe Teil im Platz liegt. */
+    public static final class RepairLine {
+        public int slot;
+        public String code = "";
+        /** Stapel als JSON (Name, Verzauberungen – der Client übersetzt den Namen selbst). */
+        public String item = "";
+        public int wear;
+        public boolean enchanted;
+        public long fee;
+    }
+
+    public static final class OrderLine {
+        public String id = "";
+        public String item = "";
+        public String itemId = "";
+        /** Restzeit in ms (0 = fertig). */
+        public long remaining;
+        public boolean returned;
+        public boolean marke;
+        public long fee;
+    }
+
+    /**
+     * Zusatzzeit in der Farmwelt (TwoGG Farmwelt, {@code de.twogg.farmwelt.TimeShop.statusJson}). {@code available}
+     * = Farmwelt geladen und Antwort lesbar; die übrigen Felder kommen unverändert aus der Farmwelt.
+     */
+    public static final class ZeitInfo {
+        public boolean available;
+        public boolean enabled;
+        public int minutes;
+        public double price;
+        public String priceText = "";
+        public boolean canBuy;
+        public String reason;
+        public Integer remainingSeconds;
+        public int dayEndsInSeconds;
+        public String warning;
+    }
+
+    public static final class TierheimInfo {
+        public int pets, maxPets, perWeek, left;
+        /** „Mieze (Katze, schwarz)“. */
+        public List<String> petNames = new ArrayList<>();
+        /** Warum gerade keine Adoption geht (Wochenlimit, zu viele Tiere), sonst leer. */
+        public String blocker = "";
+        /** „Montag, 7.12., 05:00 Uhr“ – nächste Woche. */
+        public String next = "";
+        public List<ArtLine> arten = new ArrayList<>();
+    }
+
+    public static final class ArtLine {
+        public String key = "", label = "", hint = "";
+        public long price;
+        /** „Fell“, „Gefieder“, „Farbe“. */
+        public String look = "";
+        public boolean female;
+        public List<VarLine> varianten = new ArrayList<>();
+    }
+
+    public static final class VarLine {
+        public String key = "", label = "";
     }
 
     public static final class EventInfo {

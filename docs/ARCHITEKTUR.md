@@ -49,8 +49,10 @@ de.twogg.markt
 ├── api/MarktWerkstatt     öffentliche Schnittstelle: Werkstattmarke gutschreiben (TwoGG Icebreaker per Reflection, seit 0.6.1.s1)
 ├── mixin/                Invoker für private Setter von Display/TextDisplay (Hologramme), PlayerList.save (Werkstatt)
 ├── compat/AtmosCompat    TwoGG Atmos per Reflection (optional)
+├── compat/FarmweltCompat TwoGG Farmwelt per Reflection (optional, seit 0.7.0): TimeShop.statusJson/buyJson für den Reiter „Farmwelt-Zeit“
 ├── net/
-│   ├── Payloads          twogg_markt:view (S2C), twogg_markt:action (C2S), JSON bis 262 144 Zeichen
+│   ├── Payloads          twogg_markt:view (S2C), twogg_markt:action (C2S), JSON bis 262 144 Zeichen;
+│   │                     twogg_markt:caps (S2C, seit 0.7.0) nur als Erkennungszeichen für Brandts Reiter
 │   └── Views             View (ein Typ für alle Fenster, Feld screen), Zeilen-Klassen, Action
 └── server/
     ├── Sessions          offenes Fenster pro Spieler (+ Block, Dimension, ≤ 8 Blöcke), Drossel für Ansichten
@@ -71,7 +73,13 @@ de.twogg.markt
     ├── Levels            Dimension aus ID
     ├── LadenService      Fenster „laden“, feste Zeilen und Waren mit Lager, Lieferungen
     ├── LagerService      Brandts Lager: Abgleich mit lager.items der Config (Start, /markt reload)
-    ├── WerkstattService  Brandts Werkstatt nur über Chat (klickbare Texte), /werkstatt, Takt (Fertigmeldungen), Marken
+    ├── BrandtService     Brandts Fenster (seit 0.7.0): Reiter Werkstatt/Farmwelt-Zeit/Tierheim an der Laden-Ansicht,
+    │                     Aktionen repair/pickup/zeit_buy/pet_buy, Client-Erkennung (caps), Chat-Weg für alte Clients
+    ├── Reply             Antwortziel der Dienste: Chat oder Fußzeile des Fensters (Erfolge auch im Chat)
+    ├── WerkstattService  Brandts Werkstatt: Fenster-Daten, Abgeben aus beliebigem Inventarplatz (mit Kennung), Abholen;
+    │                     Chat-Menü für alte Clients, /werkstatt, Takt (Fertigmeldungen), Marken
+    ├── TierheimService   Brandts Tierheim: Fenster-Daten und Kauf (alles neu geprüft), Chat-Menü mit Einmal-Schlüsseln,
+    │                     Tiere erzeugen, Schutz, Tod
     ├── AdminService      Fenster „admin“ und alle Admin-Aktionen (auch für /markt-Befehle), Adventskalender bearbeiten
     └── MarktCommands     /markt …
 de.twogg.markt.client     (src/client)
@@ -103,6 +111,7 @@ stützen den Kurs, Nebenverdienste drücken ihn leicht.
 |---|---|---|
 | `twogg_markt:view` | S→C | `Views.View`, `screen` = `market` / `shop` / `buyer` / `board` / `admin`. Ist dasselbe Fenster (gleicher Stand) offen, wird es aktualisiert, sonst geöffnet. |
 | `twogg_markt:action` | C→S | `Views.Action`: `a`, `screen`, `plot`, `id`, `text`, `name`, `count`, `amount` (Zehntel), `value`, `cash`, `flag` |
+| `twogg_markt:caps` | S→C | Seit 0.7.0, nie verschickt: Nur Clients ab 0.7.0 melden einen Empfänger an. `ServerPlayNetworking.canSend(p, Caps.TYPE)` = „kann Brandts Reiter“ (`BrandtService.hasWindow`), sonst Chat-Menüs. |
 
 | Fenster | Aktionen `a` |
 |---|---|
@@ -110,6 +119,7 @@ stützen den Kurs, Nebenverdienste drücken ihn leicht.
 | shop | `refresh`, `close`, `buy` (id, count, cash), `offer_add` (amount, count; Ware aus der Hand), `offer_edit`, `offer_remove`, `toggle`, `collect` |
 | buyer | `refresh`, `close`, `sell` (id = Item-ID, flag = alle) |
 | board | `refresh`, `close`, `deliver` (id), `post` (count, amount, text, cash; Item aus der Hand), `cancel`, `pickup` |
+| laden | `refresh`, `close`, `buy` (id, count, cash), `sell` (id, flag = alle); nur Brandts Lager (seit 0.7.0): `repair` (count = Inventarplatz, text = Kennung des Stapels aus der Ansicht, name = `konto`/`bar`/`marke`), `pickup`, `zeit_buy`, `pet_buy` (id = Art, text = Aussehen, name = Name, cash) |
 | lottery | `refresh`, `close`, `buy` (count, cash), Wichteln: `give` (Stapel aus der Hand), `take`, `pickup` |
 | advent | `refresh`, `close`, `open` (heutiges Türchen) |
 | market, shop | zusätzlich `vote` |
@@ -151,3 +161,19 @@ Alles läuft im Server-Thread.
 Einstellungen haben `configVersion`, Weltdaten `version`. Ist eine Datei älter, läuft einmal die Umstellung
 (`MarktConfig.migrate`, `MarktData.migrate`), vorher wird die Datei als `markt.json.vor-0.6.0` kopiert. Danach gleicht
 `LagerService.sync` Brandts Lager mit `lager.items` ab (bei jedem Start und `/markt reload`).
+
+## Brandts Fenster (seit 0.7.0)
+
+Der Laden von Brandts Lager (`lager.laden`) bekommt in der Ansicht das Feld `brandt` (`Views.Brandt`: `werkstatt`,
+`zeit`, `tierheim`; ein Feld `null` = Reiter aus) – nur für Clients, die `twogg_markt:caps` anmelden. `View.page`
+wählt beim Öffnen den Reiter (`werkstatt`, `zeit`, `tierheim`; leer = Kaufen). `markt werkstatt|zeit|tierheim oeffnen`
+öffnen damit das Fenster (`BrandtService.open` → `LadenService.open(p, id, page)`); geht das nicht (alter Client, Lager
+aus oder geschlossen), gilt der Chat-Weg wie in 0.6.1.
+
+| Reiter | Daten | Aktion | Prüfung auf dem Server |
+|---|---|---|---|
+| Werkstatt | beschädigte Teile mit Platz, Kennung (Hash des Stapel-JSON), Abnutzung, verzaubert (ohne Flüche), Preis; Aufträge mit Restzeit; Marken | `repair`, `pickup` | Sitzung ≤ 8 Blöcke, „bei Brandt“, Platz enthält noch denselben Stapel (Kennung), reparierbar, Limit, Marke/Geld |
+| Farmwelt-Zeit | `TimeShop.statusJson` unverändert (+ `available`) | `zeit_buy` → `TimeShop.buyJson` | macht die Farmwelt |
+| Tierheim | Haustiere, Wochenstand, Sperrgrund, Arten mit Preis und Aussehen | `pet_buy` | Art angeboten, Aussehen bekannt, `Tierheim.nameProblem`, Wochen-/Tierlimit, „bei Brandt“, Preis aus der Config; 1 s Doppelklick-Schutz |
+
+Antworten gehen in die Fußzeile (`View.message`/`error`), Erfolge zusätzlich in den Chat (`Reply.Window`).

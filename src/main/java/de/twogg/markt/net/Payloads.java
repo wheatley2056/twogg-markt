@@ -21,6 +21,17 @@ public final class Payloads {
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
 
+    /**
+     * S2C, seit 0.7.0: Erkennungszeichen für Brandts Fenster mit Reitern. Nur Clients ab 0.7.0 melden einen Empfänger an;
+     * der Server fragt mit {@code ServerPlayNetworking.canSend(p, Caps.TYPE)}, ob er das Fenster statt der Chat-Menüs
+     * zeigen darf. Inhalt: Liste der Fähigkeiten als Text (derzeit ungenutzt).
+     */
+    public record Caps(String json) implements CustomPacketPayload {
+        public static final Type<Caps> TYPE = new Type<>(TwoggMarkt.id("caps"));
+        public static final StreamCodec<ByteBuf, Caps> CODEC = StreamCodec.composite(JSON, Caps::json, Caps::new);
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     /** C2S: Wunsch aus einem Fenster ({@link Views.Action}). */
     public record Action(String json) implements CustomPacketPayload {
         public static final Type<Action> TYPE = new Type<>(TwoggMarkt.id("action"));

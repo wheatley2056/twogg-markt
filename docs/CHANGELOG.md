@@ -2,6 +2,42 @@
 
 
 
+## 0.7.0+26.1.2 – 30.11.2026 – Brandts Fenster: Werkstatt, Farmwelt-Zeit, Tierheim
+
+**Client-Update** (keine `.sN`-Kennung): Der TwoGG-Kit-Updater verteilt die neue Markt-Version beim Betreten des
+Servers automatisch an alle Clients. Wer noch 0.6.1 hat, kann trotzdem spielen (siehe „Ältere Clients“).
+
+- **Brandts Fenster mit fünf Reitern:** Brandts Laden zeigt jetzt **Kaufen | Verkaufen | Werkstatt | Farmwelt-Zeit |
+  Tierheim** (nur Brandts Lager, nicht andere Läden). Die verwirrenden Chat-Menüs entfallen; im Chat stehen nur noch kurze
+  Meldungen (Auftrag fertig, Haustier gestorben, erledigte Käufe). Die Befehle öffnen das Fenster direkt auf dem Reiter:
+  `markt werkstatt oeffnen {player}`, `markt tierheim oeffnen {player}` und **neu** `markt zeit oeffnen {player}`
+  (OP 2/Konsole, für Brandts Dialog „Reparatur“, „Ein Haustier“, „Mehr Zeit draußen“); alle merken sich „bei Brandt“
+  wie bisher. `markt laden oeffnen materiallager {player}` startet auf „Kaufen“.
+- **Werkstatt im Fenster:** alle beschädigten Teile aus dem ganzen Inventar (nicht nur der Hand) mit Icon, Abnutzung,
+  „verzaubert“ und Preis; Teil wählen → **Konto**, **Bar** (wenn Bargeld erlaubt) oder **Werkstattmarke (n)**. Liegt
+  zwischen Anzeige und Klick etwas anderes im Platz, wird nichts abgebucht. Daneben die Aufträge mit Restzeit und
+  **Abholen**, sobald etwas fertig ist.
+- **Farmwelt-Zeit im Fenster:** Angebot der TwoGG Farmwelt (z. B. +60 Min für 25 WLC, einmal pro Woche, gilt bis
+  05:00), heute übrige Zeit, Sperrgrund und Hinweise, **Kaufen**. Angebunden per Reflection an
+  `de.twogg.farmwelt.TimeShop.statusJson/buyJson` (Farmwelt mit dieser Schnittstelle nötig); fehlt sie: „Farmwelt nicht
+  verfügbar“.
+- **Tierheim im Fenster:** Tierart-Kacheln mit Preis → Aussehen (deutsche Namen) → Name im Eingabefeld (höchstens 24
+  Zeichen, Hinweis bei unerlaubten Zeichen) → **Konto**/**Bar**. Oben eigene Haustiere x/3 und Wochenstand bzw. nächste
+  Adoption. Der Server prüft beim Kauf alles neu (Art, Aussehen, Name, Wochen- und Tierlimit, Abstand, Preis); Spawnen,
+  Leine, Axolotl-Eimer, Erstattung bei Fehlschlag und Besitzschutz wie in 0.6.1.s2.
+- **Ältere Clients:** Der Server erkennt Clients ab 0.7.0 am neuen Paket `twogg_markt:caps`. Ohne Update bekommen
+  Spieler für Werkstatt und Tierheim weiter die Chat-Menüs und für die Zeit das Chat-Angebot der Farmwelt
+  (`farmwelt zeitkaufen anbieten <spieler>`) – nichts bricht.
+- **Reparatur billiger** (neue Standardwerte in `werkstatt`): Grundgebühr Holz/Stein/Leder/Gold 0,5, Kupfer 0,75,
+  Eisen/Kette 1, Diamant 2, Netherit 3, Sonstiges 1 WLC; `wearFactor` 1 (vorher 2), `enchantedPercent` 25 (vorher 50).
+  **Flüche zählen nicht** als Verzauberung. Beispiele: Diamantspitzhacke 65 % abgenutzt 3,3 WLC, verzaubert 4,1 WLC;
+  völlig abgenutztes, verzaubertes Netherit-Schwert 7,5 WLC (vorher 27). **Bestehende `markt.json` behalten ihre
+  Werte** – Umstellung siehe KONFIGURATION.md („Bestehende Datei umstellen“).
+- Neu: `server/BrandtService`, `server/Reply`, `compat/FarmweltCompat`, `Views.Brandt` (+ `WerkstattInfo`,
+  `RepairLine`, `OrderLine`, `ZeitInfo`, `TierheimInfo`, `ArtLine`, `VarLine`), Paket `Payloads.Caps`; Laden-Aktionen
+  `repair`, `pickup`, `zeit_buy`, `pet_buy`. Tests: `WerkstattTest` (neue Preise, Flüche), `WerkstattClientTest` und
+  `TierheimClientTest` jetzt mit Fenster-Teil und dem Chat-Ablauf als alter Client.
+
 ## 0.6.1+26.1.2.s2 – 30.11.2026 – Brandts Tierheim (nur Server)
 
 Reines Server-Update (Kennung `.s2`): Die Clients behalten 0.6.1, der Kit-Updater bietet kein Client-Update an.

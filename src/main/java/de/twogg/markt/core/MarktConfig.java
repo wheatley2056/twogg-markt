@@ -108,8 +108,9 @@ public final class MarktConfig {
 
     /**
      * Brandts Werkstatt. Gebühr = {@link #base} des Materials × (1 + {@link #wearFactor} × Abnutzung), verzaubert
-     * + {@link #enchantedPercent} %, auf 0,1 gerundet. Bedienung über Chat ({@code /werkstatt}) und
-     * {@code markt werkstatt oeffnen {player}} für den Storyteller-NPC – kein Client-Update nötig.
+     * + {@link #enchantedPercent} %, auf 0,1 gerundet. Bedienung seit 0.7.0 im Reiter „Werkstatt“ von Brandts Fenster
+     * ({@code markt werkstatt oeffnen {player}} für den Storyteller-NPC); Spieler mit älterem Client bekommen das Chat-Menü
+     * ({@code /werkstatt}).
      */
     public static final class Werkstatt {
         public boolean enabled = true;
@@ -125,10 +126,10 @@ public final class MarktConfig {
         public java.util.Map<String, Double> base = defaultBase();
         /** Eigene Zuordnung Item-ID → Material für Teile ohne Material im Namen (Bogen, Dreizack, Elytren …). */
         public java.util.Map<String, String> items = defaultItems();
-        /** Abnutzungszuschlag: bei völlig abgenutztem Teil kommt so viel mal die Grundgebühr dazu (anteilig). */
-        public double wearFactor = 2.0;
-        /** Zuschlag in Prozent für verzauberte Teile. */
-        public double enchantedPercent = 50.0;
+        /** Abnutzungszuschlag: bei völlig abgenutztem Teil kommt so viel mal die Grundgebühr dazu (anteilig). Seit 0.7.0 1 (vorher 2). */
+        public double wearFactor = 1.0;
+        /** Zuschlag in Prozent für verzauberte Teile (nur echte Verzauberungen, Flüche zählen nicht). Seit 0.7.0 25 (vorher 50). */
+        public double enchantedPercent = 25.0;
         /**
          * Abgeben und Abholen nur bei Brandt: nachdem der NPC {@code markt werkstatt oeffnen {player}} (oder Brandts
          * Laden) geöffnet hat und höchstens 8 Blöcke davon entfernt. {@code false} = überall per {@code /werkstatt}.
@@ -145,16 +146,17 @@ public final class MarktConfig {
 
         public static java.util.Map<String, Double> defaultBase() {
             java.util.Map<String, Double> m = new java.util.LinkedHashMap<>();
-            m.put("holz", 1.0);
-            m.put("stein", 1.0);
-            m.put("leder", 1.0);
-            m.put("gold", 1.0);
-            m.put("kupfer", 1.5);
-            m.put("eisen", 2.0);
-            m.put("kette", 2.0);
-            m.put("diamant", 4.0);
-            m.put("netherit", 6.0);
-            m.put(de.twogg.markt.core.Werkstatt.SONST, 2.0);
+            // seit 0.7.0 halb so teuer wie in 0.6.1.s1 (Holz/Stein/Leder/Gold 1, Kupfer 1,5, Eisen/Kette 2, Diamant 4, Netherit 6)
+            m.put("holz", 0.5);
+            m.put("stein", 0.5);
+            m.put("leder", 0.5);
+            m.put("gold", 0.5);
+            m.put("kupfer", 0.75);
+            m.put("eisen", 1.0);
+            m.put("kette", 1.0);
+            m.put("diamant", 2.0);
+            m.put("netherit", 3.0);
+            m.put(de.twogg.markt.core.Werkstatt.SONST, 1.0);
             return m;
         }
 
@@ -756,11 +758,11 @@ public final class MarktConfig {
         w.maxOrders = Math.max(1, Math.min(27, w.maxOrders));
         if (w.base == null) w.base = Werkstatt.defaultBase();
         w.base.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null);
-        w.base.replaceAll((k, v) -> Double.isFinite(v) ? Math.max(0, Math.min(10_000, v)) : 2.0);
+        w.base.replaceAll((k, v) -> Double.isFinite(v) ? Math.max(0, Math.min(10_000, v)) : 1.0);
         if (w.items == null) w.items = Werkstatt.defaultItems();
         w.items.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || e.getValue().isBlank());
-        w.wearFactor = Double.isFinite(w.wearFactor) ? Math.max(0, Math.min(100, w.wearFactor)) : 2.0;
-        w.enchantedPercent = Double.isFinite(w.enchantedPercent) ? Math.max(0, Math.min(1000, w.enchantedPercent)) : 50.0;
+        w.wearFactor = Double.isFinite(w.wearFactor) ? Math.max(0, Math.min(100, w.wearFactor)) : 1.0;
+        w.enchantedPercent = Double.isFinite(w.enchantedPercent) ? Math.max(0, Math.min(1000, w.enchantedPercent)) : 25.0;
         if (w.npc == null || w.npc.isBlank()) w.npc = "Brandt";
         if (w.place == null) w.place = "";
     }

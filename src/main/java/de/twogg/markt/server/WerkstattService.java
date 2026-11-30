@@ -29,8 +29,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Brandts Werkstatt (seit 0.6.1.s1) – ganz ohne Fenster, nur Chat mit klickbaren Texten, damit kein Client-Update nötig
- * ist. Der Storyteller-NPC öffnet sie mit {@code markt werkstatt oeffnen {player}} (oder Brandts Laden); danach gelten
+ * Brandts Werkstatt (seit 0.6.1.s1). Seit 0.7.0 im Reiter „Werkstatt“ von Brandts Fenster ({@link BrandtService},
+ * {@link #info}, Abgeben aus beliebigem Inventarplatz); Clients vor 0.7.0 bekommen weiter das Chat-Menü mit klickbaren
+ * Texten. Der Storyteller-NPC öffnet sie mit {@code markt werkstatt oeffnen {player}} (oder Brandts Laden); danach gelten
  * {@code /werkstatt abgeben} und {@code /werkstatt abholen}, solange der Spieler höchstens 8 Blöcke von der Stelle
  * entfernt bleibt ({@code werkstatt.onlyAtNpc}). Aufträge und Marken liegen in den Weltdaten; nach Abgeben und Abholen
  * werden Weltdaten und Spielerdaten sofort geschrieben.
@@ -114,6 +115,26 @@ public final class WerkstattService {
 
     private static void fail(ServerPlayer p, String text) {
         p.sendSystemMessage(npc().append(Component.literal(text).withStyle(ChatFormatting.RED)));
+    }
+
+    /** Antworten in den Chat (Chat-Menü, {@code /werkstatt}). */
+    static Reply chat(ServerPlayer p) {
+        return new Reply() {
+            @Override
+            public void ok(Component text) {
+                say(p, text);
+            }
+
+            @Override
+            public void fail(String text) {
+                WerkstattService.fail(p, text);
+            }
+        };
+    }
+
+    /** Antworten in Brandts Fenster (Fußzeile); Erfolge zusätzlich im Chat. */
+    static Reply.Window window(ServerPlayer p) {
+        return new Reply.Window(text -> say(p, text));
     }
 
     /** Klickbarer Text „[…]“, der einen Befehl ausführt. */
@@ -245,7 +266,15 @@ public final class WerkstattService {
     }
 
     static long fee(ItemStack s) {
-        return Werkstatt.fee(cfg(), Stacks.id(s), s.getDamageValue(), s.getMaxDamage(), s.isEnchanted());
+        return Werkstatt.fee(cfg(), Stacks.id(s), s.getDamageValue(), s.getMaxDamage(), enchanted(s));
+    }
+
+    /** Verzaubert im Sinne der Werkstatt: mindestens eine Verzauberung, die kein Fluch ist (seit 0.7.0). */
+    static boolean enchanted(ItemStack s) {
+        var e = s.getEnchantments();
+        int curses = 0;
+        for (var h : e.keySet()) if (h.is(net.minecraft.tags.EnchantmentTags.CURSE)) curses++;
+        return Werkstatt.enchanted(e.size(), curses);
     }
 
     /** {@code /werkstatt abgeben}: Preis nennen und fragen. */
@@ -270,7 +299,7 @@ public final class WerkstattService {
         String code = code(p, s);
         MutableComponent t = Component.empty().withStyle(ChatFormatting.YELLOW);
         t.append(itemName(s, Stacks.id(s))).append(", zu " + Werkstatt.wearPercent(s.getDamageValue(), s.getMaxDamage()) + " % abgenutzt"
-                + (s.isEnchanted() ? ", verzaubert" : "") + ". Reparatur " + fmt(fee) + ", fertig in " + Werkstatt.remainingText(c.minutes * 60_000L) + ".");
+                + (enchanted(s) ? ", verzaubert" : "") + ". Reparatur " + fmt(fee) + ", fertig in " + Werkstatt.remainingText(c.minutes * 60_000L) + ".");
         say(p, t);
         if (c.onlyAtNpc && !nearNpc(p)) {
             fail(p, "Bring es zu mir " + place() + " – dort kannst du es abgeben.");
@@ -304,58 +333,77 @@ public final class WerkstattService {
      * @return {@code true}, wenn der Auftrag angelegt ist
      */
     public static boolean submit(ServerPlayer p, Mode mode, String code) {
+        return submit(p, p.getInventory().getSelectedSlot(), mode, code, chat(p), true);
+    }
+
+    /**
+     * Teil aus einem Inventarplatz abgeben (seit 0.7.0, Fenster: {@code hand = false}). {@code code}: Kennung des Stapels
+     * aus der Ansicht – liegt inzwischen etwas anderes im Platz, wird nichts abgebucht.
+     */
+    static boolean submit(ServerPlayer p, int slot, Mode mode, String code, Reply out, boolean hand) {
         if (!enabled()) {
-            fail(p, "Die Werkstatt ist gerade geschlossen.");
+            out.fail("Die Werkstatt ist gerade geschlossen.");
             return false;
         }
         MarktConfig.Werkstatt c = cfg();
         if (c.onlyAtNpc && !nearNpc(p)) {
-            fail(p, "Abgeben geht nur bei mir " + place() + ".");
+            out.fail("Abgeben geht nur bei mir " + place() + ".");
             return false;
         }
-        ItemStack s = p.getMainHandItem();
+        var inv = p.getInventory();
+        ItemStack s = slot >= 0 && slot < inv.getContainerSize() ? inv.getItem(slot) : ItemStack.EMPTY;
+        if (!hand && s.isEmpty()) {
+            out.fail("Das Teil liegt nicht mehr in deinem Inventar.");
+            return false;
+        }
         String err = check(s);
         if (err != null) {
-            fail(p, err);
+            out.fail(err);
             return false;
         }
         if (code != null && !code.isBlank() && !code.equals(code(p, s))) {
-            fail(p, "Du hältst inzwischen etwas anderes in der Hand – schau dir erst den neuen Preis an.");
-            quote(p);
+            if (hand) {
+                out.fail("Du hältst inzwischen etwas anderes in der Hand – schau dir erst den neuen Preis an.");
+                quote(p);
+            } else {
+                out.fail("Das Teil hat sich inzwischen verändert – schau dir den neuen Preis an.");
+            }
             return false;
         }
         Werkstatt.Kunde k = kunde(p);
         if (!Werkstatt.hasRoom(k, c.maxOrders)) {
-            fail(p, "Ich habe schon " + c.maxOrders + " Teile von dir in Arbeit – hol erst etwas ab.");
+            out.fail("Ich habe schon " + c.maxOrders + " Teile von dir in Arbeit – hol erst etwas ab.");
             return false;
         }
         long fee = fee(s);
         // erst prüfen, ob sich das Teil speichern lässt – sonst nichts abbuchen und nichts nehmen
         com.google.gson.JsonElement json = Stacks.toJson(p.level().registryAccess(), s.copy());
         if (json == null || json.isJsonNull()) {
-            fail(p, "Dieses Teil kann ich nicht annehmen.");
+            out.fail("Dieses Teil kann ich nicht annehmen.");
             return false;
         }
         String what = Werkstatt.noun(Stacks.id(s)).known() ? Werkstatt.noun(Stacks.id(s)).word() : Stacks.id(s);
         boolean marke = mode == Mode.MARKE;
         if (marke) {
             if (!c.tokens) {
-                fail(p, "Werkstattmarken nehme ich gerade nicht an.");
+                out.fail("Werkstattmarken nehme ich gerade nicht an.");
                 return false;
             }
             if (!k.useMarke()) {
-                fail(p, "Du hast keine Werkstattmarke.");
+                out.fail("Du hast keine Werkstattmarke.");
                 return false;
             }
         } else {
             TxResult tx = Pay.charge(p, fee, mode == Mode.BAR, "markt:werkstatt", "Werkstatt: " + what + " reparieren");
             if (!tx.ok()) {
-                fail(p, tx.message());
+                out.fail(tx.message());
                 return false;
             }
         }
-        ItemStack taken = p.getMainHandItem().copy();
-        p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        ItemStack taken = inv.getItem(slot).copy();
+        inv.setItem(slot, ItemStack.EMPTY);
+        inv.setChanged();
+        p.containerMenu.broadcastChanges();
         long now = MarktRuntime.now();
         Werkstatt.Auftrag a = new Werkstatt.Auftrag();
         a.id = "r" + (MarktRuntime.data().nextRepair++);
@@ -377,7 +425,7 @@ public final class WerkstattService {
         MutableComponent t = Component.literal("Abgemacht. ").withStyle(ChatFormatting.YELLOW);
         t.append(itemName(taken, a.itemId)).append((marke ? " gegen eine Werkstattmarke" + (k.marken > 0 ? " (noch " + k.marken + ")" : "")
                 : " für " + fmt(fee)) + " – in " + Werkstatt.remainingText(a.remaining(now)) + " ist es fertig. Ich sag dir Bescheid.");
-        say(p, t);
+        out.ok(t);
         return true;
     }
 
@@ -396,22 +444,26 @@ public final class WerkstattService {
 
     /** {@code /werkstatt abholen}: fertige Teile ins Inventar; ist es voll, bleibt der Rest in der Werkstatt. */
     public static void pickup(ServerPlayer p) {
+        pickup(p, chat(p));
+    }
+
+    static void pickup(ServerPlayer p, Reply out) {
         if (!enabled()) {
-            fail(p, "Die Werkstatt ist gerade geschlossen.");
+            out.fail("Die Werkstatt ist gerade geschlossen.");
             return;
         }
         if (cfg().onlyAtNpc && !nearNpc(p)) {
-            fail(p, "Abholen geht nur bei mir " + place() + ".");
+            out.fail("Abholen geht nur bei mir " + place() + ".");
             return;
         }
         long now = MarktRuntime.now();
         Werkstatt.Kunde k = find(p.getUUID());
         List<Werkstatt.Auftrag> ready = Werkstatt.ready(k, now);
         if (ready.isEmpty()) {
-            if (k == null || k.auftraege.isEmpty()) fail(p, "Ich habe nichts von dir in der Werkstatt.");
+            if (k == null || k.auftraege.isEmpty()) out.fail("Ich habe nichts von dir in der Werkstatt.");
             else {
                 Werkstatt.Auftrag next = k.auftraege.stream().min(java.util.Comparator.comparingLong(a -> a.readyAt)).orElseThrow();
-                fail(p, "Noch nichts fertig – das Nächste in " + Werkstatt.remainingText(next.remaining(now)) + ".");
+                out.fail("Noch nichts fertig – das Nächste in " + Werkstatt.remainingText(next.remaining(now)) + ".");
             }
             return;
         }
@@ -421,7 +473,7 @@ public final class WerkstattService {
         for (Werkstatt.Auftrag a : ready) {
             ItemStack s = stack(a);
             if (s.isEmpty()) {
-                fail(p, "Ein Teil (" + a.itemId + ", Auftrag " + a.id + ") kann ich gerade nicht herausgeben – das Item gibt es auf dem Server nicht. "
+                out.fail("Ein Teil (" + a.itemId + ", Auftrag " + a.id + ") kann ich gerade nicht herausgeben – das Item gibt es auf dem Server nicht. "
                         + "Es bleibt sicher hier; sag der Serverleitung Bescheid.");
                 continue;
             }
@@ -436,7 +488,7 @@ public final class WerkstattService {
             given++;
             MutableComponent t = Component.literal("Bitte schön: ").withStyle(ChatFormatting.YELLOW);
             t.append(itemName(s, a.itemId)).append(a.returned ? " (unverändert zurück)." : " – wie neu.");
-            say(p, t);
+            out.ok(t);
         }
         if (given > 0) {
             k.auftraege.removeAll(done);
@@ -447,8 +499,50 @@ public final class WerkstattService {
             p.level().playSound(null, p.blockPosition(), SoundEvents.ANVIL_USE, SoundSource.PLAYERS, 0.4f, 1.4f);
         }
         if (full) {
-            fail(p, "Dein Inventar ist voll – mach Platz, der Rest bleibt solange sicher bei mir.");
+            out.fail("Dein Inventar ist voll – mach Platz, der Rest bleibt solange sicher bei mir.");
         }
+    }
+
+    // ------------------------------------------------------------------ Fenster (seit 0.7.0)
+
+    /** Reiter „Werkstatt“ in Brandts Fenster: beschädigte Teile im Inventar mit Preis, Aufträge, Marken. */
+    static de.twogg.markt.net.Views.WerkstattInfo info(ServerPlayer p) {
+        MarktConfig.Werkstatt c = cfg();
+        var out = new de.twogg.markt.net.Views.WerkstattInfo();
+        out.maxOrders = c.maxOrders;
+        out.minutes = c.minutes;
+        out.tokensOn = c.tokens;
+        var reg = p.level().registryAccess();
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack s = inv.getItem(i);
+            if (s.isEmpty() || check(s) != null) continue;
+            var l = new de.twogg.markt.net.Views.RepairLine();
+            l.slot = i;
+            l.code = code(p, s);
+            l.item = Stacks.toString(reg, s);
+            l.wear = Werkstatt.wearPercent(s.getDamageValue(), s.getMaxDamage());
+            l.enchanted = enchanted(s);
+            l.fee = fee(s);
+            out.items.add(l);
+        }
+        Werkstatt.Kunde k = find(p.getUUID());
+        long now = MarktRuntime.now();
+        if (k != null) {
+            out.tokens = k.marken;
+            for (Werkstatt.Auftrag a : k.auftraege) {
+                var o = new de.twogg.markt.net.Views.OrderLine();
+                o.id = a.id;
+                o.item = a.item == null ? "" : a.item.toString();
+                o.itemId = a.itemId;
+                o.remaining = a.remaining(now);
+                o.returned = a.returned;
+                o.marke = a.marke;
+                o.fee = a.fee;
+                out.orders.add(o);
+            }
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ Takt, Login

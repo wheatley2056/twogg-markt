@@ -30,6 +30,14 @@ public final class LadenService {
 
     /** @return Fehlermeldung oder {@code null} */
     public static String open(ServerPlayer p, String id) {
+        return open(p, id, "");
+    }
+
+    /**
+     * Laden öffnen; {@code page} wählt in Brandts Fenster den Reiter ({@code werkstatt}, {@code zeit}, {@code tierheim},
+     * seit 0.7.0; leer = Kaufen). @return Fehlermeldung oder {@code null}
+     */
+    public static String open(ServerPlayer p, String id, String page) {
         Laden l = MarktRuntime.data().laeden.get(id);
         if (l == null) return "Unbekannter Laden: " + id;
         if (!Send.canOpen(p)) return "Dem Spieler fehlt die Mod TwoGG Markt.";
@@ -39,12 +47,13 @@ public final class LadenService {
         }
         Pay.settle(p);
         Sessions.open(p, SCREEN, p.blockPosition(), null, l.id);
-        send(p, l, "", false);
         if (LagerService.isLager(l)) {
-            // Brandts Werkstatt (seit 0.6.1.s1): wer bei Brandt im Laden steht, kann dort auch abgeben und abholen
+            // Brandts Werkstatt (seit 0.6.1.s1) und Tierheim: wer bei Brandt im Laden steht, ist „bei Brandt“
             WerkstattService.atNpc(p);
-            WerkstattService.hint(p);
         }
+        send(p, l, "", false, page);
+        // alte Clients ohne Reiter: Hinweis auf fertige Teile im Chat (das Fenster zeigt sie im Reiter „Werkstatt“)
+        if (LagerService.isLager(l) && !BrandtService.hasWindow(p)) WerkstattService.hint(p);
         return null;
     }
 
@@ -53,7 +62,12 @@ public final class LadenService {
     }
 
     static void send(ServerPlayer p, Laden l, String msg, boolean error) {
+        send(p, l, msg, error, "");
+    }
+
+    static void send(ServerPlayer p, Laden l, String msg, boolean error, String page) {
         Views.View v = Send.base(p, SCREEN, msg, error);
+        v.page = page == null ? "" : page;
         v.title = l.name;
         v.subtitle = l.waren.isEmpty() ? l.subtitle
                 : (l.subtitle.isBlank() ? "" : l.subtitle + " · ") + "Nachschub " + LagerService.when(l);
@@ -115,6 +129,8 @@ public final class LadenService {
             line.left = b.dailyLimit <= 0 ? -1 : Math.max(0, b.dailyLimit - daily.bought.getOrDefault(dailyKey(l, b), 0));
             v.buyerItems.add(line);
         }
+        // Brandts Zusatzreiter (seit 0.7.0), nur für Clients, die sie zeigen können
+        if (LagerService.isLager(l) && BrandtService.hasWindow(p)) v.brandt = BrandtService.info(p);
         Send.send(p, v);
     }
 
@@ -130,6 +146,7 @@ public final class LadenService {
             p.sendOverlayMessage(Component.literal("Du stehst nicht mehr am Laden.").withStyle(ChatFormatting.RED));
             return;
         }
+        if (LagerService.isLager(l) && BrandtService.handle(p, l, act)) return;
         switch (act.a) {
             case "refresh" -> {
                 if (!Sessions.tooSoon(p)) send(p, l, "", false);

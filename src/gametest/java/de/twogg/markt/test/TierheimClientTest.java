@@ -5,7 +5,9 @@ import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.core.Tierheim;
+import de.twogg.markt.net.Views;
 import de.twogg.markt.server.AdminService;
+import de.twogg.markt.server.BrandtService;
 import de.twogg.markt.server.TierheimService;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -41,7 +43,9 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Brandts Tierheim (seit 0.6.1.s2) wie ein normaler Spieler (ohne Adminrechte), nur über Chat und klickbare Texte:
+ * Teil 1 (seit 0.7.0): Brandts Fenster, Reiter „Tierheim“ (siehe {@link #window}).
+ * <p>
+ * Teil 2 – alter Client ohne Reiter ({@code BrandtService.forceChat}): Brandts Tierheim (seit 0.6.1.s2) wie ein normaler Spieler (ohne Adminrechte), nur über Chat und klickbare Texte:
  * abseits von Brandt abgelehnt → NPC öffnet ({@code markt tierheim oeffnen @p}) → Katze → schwarz → Name per vorgefüllter
  * Chatzeile (falsche Namen abgelehnt) → [Konto]: Katze „Mieze“ steht neben dem Spieler, gezähmt, −20 WLC; derselbe Knopf
  * gilt kein zweites Mal → zweite Adoption in derselben Woche abgelehnt, ohne Abbuchung → Wochenwechsel: kein Platz
@@ -58,6 +62,155 @@ public final class TierheimClientTest implements FabricClientGameTest {
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
             if (!overlay) CHAT.add(msg);
         });
+        // Teil 1 (seit 0.7.0): Brandts Fenster, Reiter „Tierheim“
+        window(ctx);
+        // Teil 2: alter Client ohne Reiter – alles wie bisher im Chat
+        BrandtService.forceChat = true;
+        try {
+            chat(ctx);
+        } finally {
+            BrandtService.forceChat = false;
+        }
+    }
+
+    /**
+     * Brandts Fenster: {@code markt tierheim oeffnen @p} → Reiter „Tierheim“ → Katze → schwarz → Name im Fenster tippen
+     * (falscher Name: Knopf aus, gefälschte Aktion abgelehnt) → „Konto“: Katze gezähmt neben dem Spieler → Wochenlimit
+     * (auch gefälschte Aktion abgelehnt) → neue Woche: Frosch an der Leine.
+     */
+    private void window(ClientGameTestContext ctx) {
+        try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            sp.getClientLevel().waitForChunksRender();
+            sp.getServer().runCommand("time set noon");
+            sp.getServer().runCommand("weather clear");
+            sp.getServer().runCommand("gamerule show_advancement_messages false");
+            sp.getServer().runCommand("gamemode survival @a");
+            sp.getServer().runCommand("event schnellstart Tierheim-Fenster");
+            ctx.waitTicks(10);
+            check(sp.getServer().computeOnServer(s -> Economy.available()), "Event-Schnellstart hat die Economy nicht aktiviert");
+            BlockPos base = ctx.computeOnClient(mc -> mc.player.blockPosition());
+            fill(sp, base.offset(-7, -1, -7), base.offset(7, -1, 7), "minecraft:grass_block");
+            fill(sp, base.offset(-7, 0, -7), base.offset(7, 4, 7), "minecraft:air");
+            sp.getServer().runCommand("tp @p " + (base.getX() + 0.5) + " " + base.getY() + " " + (base.getZ() + 0.5) + " 0 20");
+            sp.getServer().runOnServer(s -> Economy.pay(player(s), Money.ofCoins(200), "test", "Startkapital"));
+            ctx.waitTicks(20);
+
+            // 1) NPC öffnet das Tierheim: Brandts Fenster, Reiter „Tierheim“
+            sp.getServer().runCommand("markt tierheim oeffnen @p");
+            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("LadenScreen"), 100);
+            ctx.waitTicks(5);
+            check("tierheim".equals(ctx.computeOnClient(mc -> WerkstattClientTest.field(mc.screen, "tab"))), "Fenster nicht auf dem Reiter Tierheim");
+            for (String t : List.of("Katze · 20", "Hund · 30", "Papagei · 20", "Axolotl · 20", "Frosch · 15", "Hase · 15")) {
+                check(WerkstattClientTest.button(ctx, t, true).equals("aktiv"), "Tier fehlt: " + t);
+            }
+            check(WerkstattClientTest.button(ctx, "Konto ·", true).equals("fehlt"), "Kaufen ohne Tier");
+
+            // 2) Katze → schwarz → falscher Name: Knopf aus; gefälschte Aktion: abgelehnt
+            WerkstattClientTest.press(ctx, "Katze · 20", true);
+            ctx.waitTicks(2);
+            check(WerkstattClientTest.button(ctx, "Britisch Kurzhaar", false).equals("aktiv"), "Fellarten fehlen");
+            WerkstattClientTest.press(ctx, "schwarz", false);
+            ctx.waitTicks(2);
+            type(ctx, "Name", "Mieze!");
+            ctx.waitTicks(2);
+            check(WerkstattClientTest.button(ctx, "Konto · 20", true).equals("inaktiv"), "Kaufen mit falschem Namen möglich");
+            long bal0 = balance(sp);
+            Views.Action forged = Views.Action.of("pet_buy");
+            forged.id = "katze";
+            forged.text = "schwarz";
+            forged.name = "Mieze§c!";
+            WerkstattClientTest.action(ctx, forged);
+            ctx.waitTicks(10);
+            Views.View v = (Views.View) ctx.computeOnClient(mc -> WerkstattClientTest.field(mc.screen, "view"));
+            check(v.error && balance(sp) == bal0 && pets(sp) == 0, "Gefälschter Name angenommen: " + v.message);
+            ctx.waitTicks(25);   // Doppelklick-Schutz (1 s)
+
+            // 3) Richtiger Name → „Konto“: Katze gezähmt neben dem Spieler
+            type(ctx, "Name", "Mieze");
+            ctx.waitTicks(2);
+            check(WerkstattClientTest.button(ctx, "Konto · 20", true).equals("aktiv"), "Kaufen-Knopf aus");
+            ctx.takeScreenshot("brandt-04-tierheim");
+            WerkstattClientTest.press(ctx, "Konto · 20", true);
+            ctx.waitTicks(10);
+            check(balance(sp) == bal0 - 200, "Preis nicht abgezogen: " + bal0 + " → " + balance(sp));
+            String cat = sp.getServer().computeOnServer(s -> {
+                ServerPlayer p = player(s);
+                Tierheim.Halter h = MarktRuntime.data().tierheim.get(p.getUUID().toString());
+                if (h == null || h.tiere.size() != 1) return "Liste: " + (h == null ? "fehlt" : h.tiere.size());
+                Tierheim.Tier t = h.tiere.getFirst();
+                Entity e = p.level().getEntity(UUID.fromString(t.entity));
+                if (!(e instanceof Cat c)) return "keine Katze: " + e;
+                if (c.distanceTo(p) > 4.5) return "zu weit weg: " + c.distanceTo(p);
+                if (!c.isTame() || !c.isOwnedBy(p)) return "nicht gezähmt";
+                if (!c.getVariant().is(CatVariants.ALL_BLACK)) return "Fell: " + c.getVariant();
+                if (!"Mieze".equals(c.getCustomName() == null ? null : c.getCustomName().getString())) return "Name: " + c.getCustomName();
+                if (!c.entityTags().contains(Tierheim.OWNER_TAG + p.getUUID())) return "Besitzer-Tag fehlt";
+                return "ok";
+            });
+            check(cat.equals("ok"), "Katze: " + cat);
+            check(chatHas("Hier ist Mieze"), "Erfolgsmeldung fehlt im Chat: " + chatText());
+            Views.View after = (Views.View) ctx.computeOnClient(mc -> WerkstattClientTest.field(mc.screen, "view"));
+            check(after.brandt.tierheim.pets == 1 && !after.brandt.tierheim.blocker.isEmpty(), "Fenster zeigt den neuen Stand nicht");
+            check(WerkstattClientTest.button(ctx, "Hund · 30", true).equals("inaktiv"), "Tiere wählbar trotz Wochenlimit");
+            ctx.takeScreenshot("brandt-05-tierheim-adoptiert");
+
+            // 4) Wochenlimit: auch eine gefälschte Aktion wird abgelehnt
+            ctx.waitTicks(25);
+            Views.Action dog = Views.Action.of("pet_buy");
+            dog.id = "hund";
+            dog.text = "gefleckt";
+            dog.name = "Bello";
+            WerkstattClientTest.action(ctx, dog);
+            ctx.waitTicks(10);
+            Views.View w = (Views.View) ctx.computeOnClient(mc -> WerkstattClientTest.field(mc.screen, "view"));
+            check(w.error && w.message.contains("Diese Woche") && balance(sp) == bal0 - 200 && pets(sp) == 1, "Wochenlimit: " + w.message);
+
+            // 5) Neue Woche: Frosch an der Leine, aus dem Fenster
+            newWeek(sp);
+            sp.getServer().runCommand("markt tierheim oeffnen @p");
+            ctx.waitTicks(25);
+            WerkstattClientTest.press(ctx, "Frosch · 15", true);
+            ctx.waitTicks(2);
+            WerkstattClientTest.press(ctx, "grün, kalt", false);
+            type(ctx, "Name", "Quaki");
+            ctx.waitTicks(2);
+            WerkstattClientTest.press(ctx, "Konto · 15", true);
+            ctx.waitTicks(10);
+            String frog = sp.getServer().computeOnServer(s -> {
+                ServerPlayer p = player(s);
+                Tierheim.Halter h = MarktRuntime.data().tierheim.get(p.getUUID().toString());
+                if (h == null || h.tiere.size() != 2) return "Liste: " + (h == null ? "fehlt" : h.tiere.size());
+                Entity e = p.level().getEntity(UUID.fromString(h.tiere.get(1).entity));
+                if (!(e instanceof Frog f)) return "kein Frosch: " + e;
+                if (!f.isLeashed() || f.getLeashHolder() != p) return "nicht an der Leine";
+                if (!f.getVariant().is(FrogVariants.COLD)) return "Farbe";
+                return "ok";
+            });
+            check(frog.equals("ok") && balance(sp) == bal0 - 350, "Frosch: " + frog + " · " + balance(sp));
+            ctx.setScreen(() -> null);
+            ctx.waitTicks(5);
+        }
+        CHAT.clear();
+    }
+
+    private static void type(ClientGameTestContext ctx, String hint, String text) {
+        boolean ok = ctx.computeOnClient(mc -> mc.screen != null && typeIn(mc.screen.children(), hint, text));
+        if (!ok) throw new AssertionError("Eingabefeld nicht gefunden: " + hint);
+    }
+
+    private static boolean typeIn(List<? extends net.minecraft.client.gui.components.events.GuiEventListener> children, String hint, String text) {
+        for (var child : children) {
+            if (child instanceof net.minecraft.client.gui.components.EditBox e && e.getMessage().getString().equals(hint)) {
+                e.setValue(text);
+                return true;
+            }
+            if (child instanceof net.minecraft.client.gui.components.events.ContainerEventHandler c && typeIn(c.children(), hint, text)) return true;
+        }
+        return false;
+    }
+
+    /** Wie das Tierheim im Chat aussah (Client vor 0.7.0). */
+    private void chat(ClientGameTestContext ctx) {
         TestWorldSave save;
         UUID catId, frogId;
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
@@ -96,6 +249,7 @@ public final class TierheimClientTest implements FabricClientGameTest {
             sp.getServer().runCommand("markt tierheim oeffnen @p");
             ctx.waitTicks(5);
             check(chatHas("Brandts Tierheim") && chatHas("Deine Haustiere: 0/3") && chatHas("noch 1 Adoption frei"), "Übersicht: " + chatText());
+            check(ctx.computeOnClient(mc -> mc.screen == null), "Alter Client: Fenster statt Chat-Menü");
             String katze = click("Katze – ");
             check("/tierheim art katze".equals(katze), "Knopf „Katze“: " + katze + " · " + chatText());
             check(click("Hund – ") != null && click("Papagei – ") != null && click("Axolotl – ") != null && click("Frosch – ") != null

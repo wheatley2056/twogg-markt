@@ -21,7 +21,7 @@
 ```
 cd ../twogg-kit && ./gradlew publishToMavenLocal
 cd ../twogg-markt
-./gradlew build          # build/libs/twogg-markt-0.6.0+26.1.2.jar (+ -sources.jar)
+./gradlew build          # build/libs/twogg-markt-0.7.0+26.1.2.jar (+ -sources.jar)
 ```
 
 Neue Economy-Version: Jar aus `../twogg-economy/build/libs/` nach `libs/` kopieren und `economy_version` in
@@ -62,14 +62,30 @@ taugen. Zum Schluss die **Abnahme der Modelle**: ein Schauraum mit allen Blöcke
 Bilder bei Tag und Nacht aus drei Blickwinkeln, Nahaufnahmen und die Items im Inventar (`abnahme-*`).
 Screenshots unter `build/run/clientGameTest/screenshots/`.
 
-`WerkstattClientTest` (seit 0.6.1.s1) spielt Brandts Werkstatt nur über Chat-Befehle und klickbare Texte (die Knöpfe
-werden aus den empfangenen Chat-Nachrichten gelesen und wie ein Mausklick geschickt): abseits von Brandt abgelehnt,
-`markt werkstatt oeffnen @p`, Preis 11,4 WLC für eine verzauberte Diamantspitzhacke, Abgeben bucht ab, Marke über
+`WerkstattClientTest` hat seit 0.7.0 zwei Teile. **Teil 1 – Brandts Fenster:** `markt werkstatt oeffnen @p` öffnet den
+Reiter „Werkstatt“ (alle fünf Reiter da), Liste aller beschädigten Teile im Inventar (heile Axt fehlt), Spitzhacke aus
+Platz 5 per „Konto · 4,1“ (65 %, verzaubert), Schwert nur mit Fluch kostet 1,5 (nicht „verzaubert“) und geht per
+„Werkstattmarke (1)“, Stiefel zwischen Ansicht und Klick verändert → abgelehnt ohne Abbuchung, danach mit neuem Preis,
+gefälschte Aktion über dem Limit abgelehnt, „Abholen“ im Fenster; Reiter „Farmwelt-Zeit“ ohne Farmwelt („nicht
+verfügbar“, Kaufen abgelehnt) und mit nachgestellten Antworten der Farmwelt (`FarmweltCompat.testStatus/testBuy`:
+Angebot, Kaufen, danach gesperrt); `markt laden oeffnen` startet auf „Kaufen“ (`brandt-01` … `brandt-03b`).
+**Teil 2 – alter Client** (`BrandtService.forceChat`): Brandts Werkstatt nur über Chat-Befehle und klickbare Texte (die
+Knöpfe werden aus den empfangenen Chat-Nachrichten gelesen und wie ein Mausklick geschickt): abseits von Brandt abgelehnt,
+`markt werkstatt oeffnen @p` (Chat-Menü statt Fenster), Preis 3,6 WLC für eine verzauberte Diamantspitzhacke, Abgeben bucht ab, Marke über
 `MarktWerkstatt.giveToken` (gleicher Schlüssel zählt nicht doppelt) macht den zweiten Auftrag gratis, der vierte
 scheitert am Limit, Unbeschädigtes wird abgelehnt, Welt neu öffnen mit offenen Aufträgen, Wartezeit verkürzt
 (`readyAt`) → Fertigmeldung einmal, volles Inventar → alles bleibt liegen, Abholen mit gleichen Komponenten (Name,
 Beschreibung, Verzauberungen, Amboss-Kosten 3) und Haltbarkeit 0, Admin gibt unrepariert zurück und erstattet,
-Admin „fertig“ (`werkstatt-*`). Unit-Test `WerkstattTest` (Material, Gebühr, Limit, Uhr, Marken, Speichern).
+Admin „fertig“ (`werkstatt-*`). Unit-Test `WerkstattTest` (Material, Gebühr mit den Beispielen 3,3 / 4,1 / 7,5 WLC,
+Flüche zählen nicht als Verzauberung, Limit, Uhr, Marken, Speichern).
+
+`TierheimClientTest` ebenso: **Teil 1** im Fenster (`markt tierheim oeffnen @p` → Reiter „Tierheim“, alle Tiere mit
+Preis, Katze → schwarz → falscher Name schaltet „Konto“ aus, gefälschte Aktion mit `§` abgelehnt, „Mieze“ → Katze
+gezähmt neben dem Spieler, Wochenlimit graut die Tiere aus und lehnt auch eine gefälschte Aktion ab, neue Woche: Frosch
+an der Leine; `brandt-04`, `brandt-05`), **Teil 2** der bisherige Chat-Ablauf als alter Client (`tierheim-*`).
+
+Nur einzelne Spieltests: in `src/gametest/resources/fabric.mod.json` die Liste `fabric-client-gametest` vorübergehend
+kürzen (nicht einchecken).
 
 `StandkaufClientTest` (seit 0.6.1) spielt einen normalen Spieler (Welt ohne Cheats, kein Admin): Stand über das
 Standschild kaufen, Verkaufstheke liegt danach auf Server **und** Client im Inventar (auch nach 6 Sekunden),

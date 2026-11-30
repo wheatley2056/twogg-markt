@@ -166,33 +166,49 @@ Die Liste, Preise und Bestände stehen in `config/twogg-markt/markt.json` unter 
 (Waren, nächster Nachschub, Items, die der Server nicht kennt). Feste Verkäufe (`/markt laden verkauf`) und fester
 Ankauf (`/markt laden ankauf`) sind in Brandts Lager gesperrt.
 
-#### Brandts Werkstatt (seit 0.6.1.s1)
+#### Brandts Fenster: Werkstatt, Farmwelt-Zeit, Tierheim (seit 0.7.0)
+
+Brandts Laden hat fünf Reiter: **Kaufen | Verkaufen | Werkstatt | Farmwelt-Zeit | Tierheim** (nur bei Brandt, nicht in
+anderen Läden). Brandts Dialog öffnet das Fenster gleich auf dem passenden Reiter:
+
+| Antwort im Dialog | Befehl (Storyteller, als Konsole) | Reiter |
+|---|---|---|
+| „Material“ | `markt laden oeffnen materiallager {player}` | Kaufen |
+| „Reparatur“ | `markt werkstatt oeffnen {player}` | Werkstatt |
+| „Mehr Zeit draußen“ | `markt zeit oeffnen {player}` | Farmwelt-Zeit |
+| „Ein Haustier“ | `markt tierheim oeffnen {player}` | Tierheim |
+
+Das Fenster gilt, solange man höchstens 8 Blöcke von der Stelle entfernt bleibt, an der es aufging („bei Brandt“). Im
+Chat erscheinen nur noch kurze Meldungen: erledigte Käufe und Aufträge, „Deine Spitzhacke ist fertig“, „Dein Haustier …
+ist gestorben“.
+
+**Ältere Clients:** Wer das Markt-Update 0.7.0 (kommt automatisch über den TwoGG-Kit-Updater) noch nicht hat, bekommt
+für Werkstatt und Tierheim weiter die Chat-Menüs mit klickbaren Texten wie bisher (siehe unten) und für die Zeit das
+Chat-Angebot der Farmwelt (`farmwelt zeitkaufen anbieten`). Der Server erkennt das selbst – die Befehle im Dialog
+bleiben dieselben.
+
+##### Werkstatt
 
 Brandt repariert beschädigte **Werkzeuge, Waffen und Rüstungsteile** – alles mit Haltbarkeit. Nach **einer Stunde
 echter Zeit** ist das Teil wie neu: volle Haltbarkeit, Verzauberungen, Name und alles andere bleiben genau so, und
-anders als am Amboss steigen die Reparaturkosten nicht. Bedient wird im **Chat mit klickbaren Texten** (kein Fenster,
-kein Client-Update).
+anders als am Amboss steigen die Reparaturkosten nicht.
 
-1. **Zu Brandt gehen** und ihn ansprechen (der Storyteller-NPC öffnet die Werkstatt; auch wer seinen Laden öffnet, steht
-   „bei Brandt“). Brandt grüßt und zeigt deine Aufträge, deine Werkstattmarken und die Knöpfe **[Abgeben]**,
-   **[Abholen]** (wenn etwas fertig ist) und **[Aktualisieren]**.
-2. Das Teil in die **Haupthand** nehmen und **[Abgeben]** klicken (oder `/werkstatt abgeben`). Brandt nennt den Preis:
-   „Brandt: Diamantspitzhacke, zu 45 % abgenutzt, verzaubert. Reparatur 11,4 WLC, fertig in 60 Min.“
-   - **[Abgeben – 11,4 WLC zahlen]** bucht vom Konto ab, **[bar]** zahlt mit Bargeld, **[Abbrechen]** lässt alles,
-     wie es ist.
-   - Mit **Werkstattmarke**: „Werkstattmarke einlösen? Du hast 2.“ **[Ja]** – gratis – oder **[Nein, zahlen]**.
-   - Das Teil verschwindet aus der Hand und liegt sicher in der Werkstatt (auch über Neustarts). Unbeschädigte Teile
-     und Dinge ohne Haltbarkeit nimmt Brandt nicht an. Wechselt man nach dem Angebot das Teil in der Hand, gilt der alte
-     Knopf nicht mehr („Du hältst inzwischen etwas anderes …“).
-3. **Höchstens 3 Aufträge** gleichzeitig (fertige, noch nicht abgeholte zählen mit).
-4. **Fertig:** Brandt meldet sich im Chat – „Brandt: Deine Spitzhacke ist fertig – hol sie im Materiallager ab.
-   [Abholen]“. Wer offline war, bekommt die Meldung beim nächsten Login.
-5. **Abholen** bei Brandt: **[Abholen]** bzw. `/werkstatt abholen` legt alle fertigen Teile ins Inventar. Ist es voll,
-   bleibt der Rest bei Brandt („Dein Inventar ist voll – mach Platz …“) – es fällt nichts auf den Boden.
+- **Links** stehen alle beschädigten Teile aus dem Inventar (nicht nur die Hand, auch angezogene Rüstung) mit
+  Abnutzung, „verzaubert“ und Preis. Teil anklicken, dann **Konto · 4,1 WLC**, **Bar** (wenn Bargeld erlaubt ist) oder
+  **Werkstattmarke (n)** (wenn man Marken hat). Das Teil verschwindet aus dem Inventar und liegt sicher in der Werkstatt
+  (auch über Neustarts). Hat sich das Teil zwischen Anzeige und Klick verändert (z. B. weiter abgenutzt), bucht Brandt
+  nichts ab: „Das Teil hat sich inzwischen verändert – schau dir den neuen Preis an.“
+- **Rechts** die Aufträge (**höchstens 3**, fertige, nicht abgeholte zählen mit) mit Restzeit, die im Fenster
+  weiterläuft. Ist etwas fertig, erscheint **Abholen** – legt alle fertigen Teile ins Inventar; ist es voll, bleibt der
+  Rest bei Brandt (es fällt nichts auf den Boden).
+- **Fertig-Meldung** im Chat: „Brandt: Deine Spitzhacke ist fertig – hol sie im Materiallager ab.“ (offline: beim nächsten
+  Login).
 
-**Preis:** Grundgebühr nach Material (Holz, Stein, Leder, Gold 1 WLC · Kupfer 1,5 · Eisen, Kette 2 · Diamant 4 ·
-Netherit 6 · Sonstiges 2) plus bis zu zweimal die Grundgebühr je nach Abnutzung, verzaubert + 50 %. Eine halb
-abgenutzte Eisenspitzhacke kostet 4 WLC, ein völlig abgenutztes, verzaubertes Netherit-Schwert 27 WLC.
+**Preis (seit 0.7.0 halbiert):** Grundgebühr nach Material (Holz, Stein, Leder, Gold 0,5 WLC · Kupfer 0,75 · Eisen,
+Kette 1 · Diamant 2 · Netherit 3 · Sonstiges 1) plus bis zu einmal die Grundgebühr je nach Abnutzung, verzaubert
++ 25 %. **Flüche zählen nicht** als Verzauberung (eine Spitzhacke nur mit Fluch des Verschwindens ist nicht
+„verzaubert“). Beispiele: Diamantspitzhacke 65 % abgenutzt **3,3 WLC**, verzaubert **4,1 WLC**; völlig abgenutztes,
+verzaubertes Netherit-Schwert **7,5 WLC**; halb abgenutzte Eisenspitzhacke **1,5 WLC**.
 
 **Werkstattmarken:** Wer an der Stechuhr eine Schicht leistet (Mindestschicht des Tages erreicht), bekommt dafür
 einmal je Schichttag eine Werkstattmarke („ST-7: Schicht geleistet. Brandt hat dir eine Werkstattmarke
@@ -200,24 +216,26 @@ gutgeschrieben.“, TwoGG Icebreaker ab 1.41.10.s1). Jede Marke macht einen Auft
 Stunde. Marken sind ein Guthaben bei Brandt (kein Gegenstand) – sie können nicht verloren gehen oder gestohlen werden,
 sind aber auch nicht übertragbar.
 
-`/werkstatt` bzw. `/werkstatt liste` zeigt die Übersicht überall; Abgeben und Abholen gehen nur bei Brandt (höchstens
-8 Blöcke von der Stelle, an der er angesprochen wurde; nach dem Abmelden oder einem Neustart erneut ansprechen).
+##### Farmwelt-Zeit
 
-#### Brandts Tierheim (seit 0.6.1.s2)
+Wer länger in der Farmwelt bleiben will, kauft bei Brandt Zusatzzeit (TwoGG Farmwelt: z. B. **+60 Min für 25 WLC,
+einmal pro Woche, gilt bis 05:00 Uhr**). Der Reiter zeigt das Angebot, die heute noch übrige Zeit, warum gerade nicht
+gekauft werden kann und Hinweise der Farmwelt; **Kaufen** bucht ab. Preis, Menge und Regeln legt die Farmwelt fest.
+Läuft die Farmwelt nicht (Mod fehlt), steht dort „Farmwelt nicht verfügbar“.
+
+##### Tierheim
 
 Bei Brandt warten Tiere auf ein Zuhause: **Katze** (20 WLC), **Hund** (30), **Papagei** (20), **Axolotl** (20),
 **Frosch** (15) und **Hase** (15). **Eine Adoption pro Woche** (die Woche beginnt Montag 05:00), **höchstens 3 lebende
-Haustiere**. Bedient wird im Chat mit klickbaren Texten.
+Haustiere**.
 
-1. **Brandt ansprechen** und „Ein Haustier.“ wählen: „— Brandts Tierheim —“, deine Haustiere (z. B. „1/3 · Mieze
-   (Katze, schwarz)“), wie viele Adoptionen diese Woche noch frei sind (sonst „nächste Adoption ab Montag, 7.12.,
-   05:00 Uhr“) und die Tiere als Knöpfe **[Katze – 20 WLC] [Hund – 30 WLC] …**.
-2. **Tier anklicken**, dann das **Aussehen**: Katze 11 Fellarten, Hund 9, Papagei 5, Axolotl 5, Frosch 3, Hase 6.
-3. **[Namen eingeben]** schreibt `/tierheim name <schlüssel> ` in die Chatzeile – Namen dahinter tippen, Enter.
-   Höchstens 24 Zeichen: Buchstaben (auch Umlaute), Ziffern, Leerzeichen, `-` und `'`.
-4. Brandt fasst zusammen: „Eine Katze, schwarz, namens „Mieze“ – 20 WLC. **[Konto] [bar] [Anderer Name]
-   [Abbrechen]**“.
-5. Nach dem Bezahlen erscheint das Tier **direkt neben dir** auf freiem Boden:
+1. Oben: deine Haustiere („Deine Haustiere: 1/3 · Mieze (Katze, schwarz)“) und ob diese Woche noch eine Adoption frei
+   ist (sonst „nächste Adoption ab Montag, 7.12., 05:00 Uhr“ – dann sind die Tiere ausgegraut).
+2. **Tier anklicken** (Kachel mit Preis), dann das **Aussehen**: Katze 11 Fellarten, Hund 9, Papagei 5, Axolotl 5,
+   Frosch 3, Hase 6. **Andere Tierart** führt zurück.
+3. **Namen ins Feld tippen** – höchstens 24 Zeichen: Buchstaben (auch Umlaute), Ziffern, Leerzeichen, `-` und `'`.
+   Darunter steht die Zusammenfassung („Eine Katze, schwarz, namens „Mieze“ – 20 WLC.“) oder was am Namen nicht passt.
+4. **Konto** oder **Bar** – das Tier erscheint **direkt neben dir** auf freiem Boden:
    - **Katze, Hund, Papagei** sind gezähmt und gehören dir: sie folgen dir, Rechtsklick lässt sie sitzen.
    - **Frosch und Hase** kommen **an der Leine** (die Leine gibt es gratis dazu – abnehmen lässt sie als Item fallen).
    - Der **Axolotl** kommt **im Eimer** ins Inventar (an Land trocknet er aus) – ins Wasser kippen. Ohne freien
@@ -225,12 +243,29 @@ Haustiere**. Bedient wird im Chat mit klickbaren Texten.
    Steht man eingemauert oder im Wasser, sagt Brandt „Hier ist kein Platz …“ – es wird nichts abgebucht. Sollte das
    Tier trotzdem nicht erscheinen, bekommst du das Geld sofort zurück.
 
-Die Knöpfe gelten je Schritt **2 Minuten** und nur, solange du höchstens 8 Blöcke von Brandt entfernt bist; jeder Knopf
-zum Bezahlen gilt **nur einmal**. **Schutz:** Andere Spieler können deine Haustiere nicht verletzen, anleinen, reiten
-oder einfangen – du selbst schon. **Stirbt** ein Haustier, wird es aus deiner Liste gestrichen („Dein Haustier Quaki ist
-gestorben. Du hast jetzt 2/3 Haustiere.“) – dann ist wieder Platz.
+Der Server prüft beim Bezahlen alles noch einmal (Tier, Aussehen, Name, Wochen- und Tierlimit, Abstand zu Brandt,
+Preis). **Schutz:** Andere Spieler können deine Haustiere nicht verletzen, anleinen, reiten oder einfangen – du selbst
+schon. **Stirbt** ein Haustier, wird es aus deiner Liste gestrichen („Dein Haustier Quaki ist gestorben. Du hast jetzt
+2/3 Haustiere.“) – dann ist wieder Platz.
 
-`/tierheim` zeigt die Übersicht überall; aussuchen und kaufen nur bei Brandt.
+#### Werkstatt und Tierheim im Chat (Clients vor 0.7.0)
+
+Ohne das Client-Update laufen Werkstatt und Tierheim weiter über klickbare Texte im Chat (wie in 0.6.1.s1/.s2):
+
+- **Werkstatt:** `markt werkstatt oeffnen {player}` zeigt Brandts Übersicht mit **[Abgeben]**, **[Abholen]**,
+  **[Aktualisieren]**. Teil in die **Haupthand**, **[Abgeben]** (oder `/werkstatt abgeben`) nennt den Preis
+  („Diamantspitzhacke, zu 45 % abgenutzt, verzaubert. Reparatur 3,6 WLC, fertig in 60 Min.“), dann **[Abgeben – … zahlen]**
+  / **[bar]** / **[Abbrechen]**, mit Marke „Werkstattmarke einlösen? [Ja] [Nein, zahlen]“. Wechselt man nach dem
+  Angebot das Teil in der Hand, gilt der alte Knopf nicht mehr. `/werkstatt abholen` holt Fertiges ab, `/werkstatt`
+  zeigt die Übersicht überall.
+- **Tierheim:** `markt tierheim oeffnen {player}` zeigt die Tiere als Knöpfe **[Katze – 20 WLC] …** → Aussehen →
+  **[Namen eingeben]** schreibt `/tierheim name <schlüssel> ` in die Chatzeile, Namen dahinter tippen, Enter → „Eine
+  Katze, schwarz, namens „Mieze“ – 20 WLC. **[Konto] [bar] [Anderer Name] [Abbrechen]**“. Die Knöpfe gelten je Schritt
+  **2 Minuten** und nur in der Nähe von Brandt; jeder Knopf zum Bezahlen gilt **nur einmal**. `/tierheim` zeigt die
+  Übersicht überall.
+
+Abgeben, Abholen und Adoptieren gehen auch hier nur bei Brandt (höchstens 8 Blöcke von der Stelle, an der er
+angesprochen wurde; nach dem Abmelden oder einem Neustart erneut ansprechen).
 
 #### Eigene Läden mit Lager
 
@@ -402,7 +437,7 @@ und nach dem Event die Ergebnisse zeigt.
 | `/werkstatt abgeben` | alle | Teil in der Haupthand: Preis nennen, Knöpfe zum Bestätigen |
 | `/werkstatt abgeben konto\|bar\|marke [kennung]` | alle, bei Brandt | Abgeben und bezahlen (Konto, bar oder Werkstattmarke); die Kennung setzen die Knöpfe (gleiches Teil wie im Angebot) |
 | `/werkstatt abholen` | alle, bei Brandt | Fertige Teile ins Inventar (so viele, wie Platz ist) |
-| `/markt werkstatt oeffnen [spieler]` | OP 2, Konsole | Werkstatt für die Spieler öffnen: Begrüßung und Übersicht im Chat, „bei Brandt“ für Abgeben/Abholen (Storyteller: `markt werkstatt oeffnen {player}`) |
+| `/markt werkstatt oeffnen [spieler]` | OP 2, Konsole | Brandts Fenster auf dem Reiter „Werkstatt“ öffnen (seit 0.7.0; Clients vor 0.7.0: Begrüßung und Übersicht im Chat), „bei Brandt“ für Abgeben/Abholen (Storyteller: `markt werkstatt oeffnen {player}`) |
 | `/markt werkstatt admin liste` | OP 2 | Alle offenen Aufträge mit Spieler, Stand und Knöpfen [fertig] [zurückgeben] |
 | `/markt werkstatt admin fertig <name>` | OP 2 | Alle Aufträge des Spielers sofort fertig (Meldung im nächsten Takt) |
 | `/markt werkstatt admin zurueckgeben <name>` | OP 2 | Aufträge abbrechen: Teile unrepariert zurück (online mit Platz direkt ins Inventar, sonst zum Abholen), Gebühr aufs Konto (offline vorgemerkt), Marken zurück |
@@ -411,7 +446,8 @@ und nach dem Event die Ergebnisse zeigt.
 | `/tierheim art <art>` / `aussehen <art> <variante>` | alle (aussehen: bei Brandt) | Aussehen wählen / Tier vormerken und nach dem Namen fragen |
 | `/tierheim name <schlüssel> <name>` | alle, bei Brandt | Name (die Chatzeile füllt [Namen eingeben] vor) |
 | `/tierheim kaufen <schlüssel> konto\|bar` / `abbrechen [schlüssel]` | alle, bei Brandt | Bezahlen (Schlüssel aus dem Knopf, gilt einmal) / abbrechen |
-| `/markt tierheim oeffnen [spieler]` | OP 2, Konsole | Tierheim für die Spieler öffnen, „bei Brandt“ (Storyteller: `markt tierheim oeffnen {player}`) |
+| `/markt tierheim oeffnen [spieler]` | OP 2, Konsole | Brandts Fenster auf dem Reiter „Tierheim“ öffnen (seit 0.7.0; ältere Clients: Chat-Menü), „bei Brandt“ (Storyteller: `markt tierheim oeffnen {player}`) |
+| `/markt zeit oeffnen [spieler]` | OP 2, Konsole | Seit 0.7.0: Brandts Fenster auf dem Reiter „Farmwelt-Zeit“ öffnen (Storyteller: `markt zeit oeffnen {player}`); ältere Clients bekommen das Chat-Angebot der Farmwelt (`farmwelt zeitkaufen anbieten <spieler>`) |
 | `/markt tierheim admin liste [name]` | OP 2 | Alle Haustiere mit Kennung, Wochenstand, Knöpfen [Woche zurücksetzen] [streichen] |
 | `/markt tierheim admin zuruecksetzen <name>` | OP 2 | Wochenlimit des Spielers freigeben |
 | `/markt tierheim admin entfernen <name> <kennung\|tiername>` | OP 2 | Haustier aus der Liste streichen (z. B. verloren gegangen); das Tier selbst bleibt |

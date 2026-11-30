@@ -324,7 +324,8 @@ Mod auf dem Server geprüft), `arts_and_crafts` = Arts & Crafts (Gips, Speckstei
 Spieler geben Brandt ein beschädigtes Werkzeug, eine Waffe oder ein Rüstungsteil (alles mit Haltbarkeit), zahlen eine
 Gebühr oder lösen eine Werkstattmarke ein und holen es nach `minutes` Minuten echter Zeit mit voller Haltbarkeit ab.
 Verzauberungen, Name, Beschreibung und alle anderen Datenkomponenten bleiben exakt erhalten, die Amboss-Kosten
-(`repair_cost`) steigen nicht. Bedienung nur über Chat und Befehle (kein Client-Update nötig), siehe BEDIENUNG.md.
+(`repair_cost`) steigen nicht. Bedienung seit 0.7.0 im Reiter „Werkstatt“ von Brandts Fenster (Spieler mit älterem
+Client: Chat und Befehle), siehe BEDIENUNG.md.
 Fehlt der Abschnitt in einer älteren Datei, gelten die Standardwerte und er wird beim Start ergänzt (Log
 „Abschnitt „werkstatt“ … ergänzt“).
 
@@ -335,8 +336,8 @@ Fehlt der Abschnitt in einer älteren Datei, gelten die Standardwerte und er wir
 | `maxOrders` | int | `3` | Höchstens so viele Aufträge je Spieler gleichzeitig (fertige, nicht abgeholte zählen mit; 1 … 27) |
 | `base` | Objekt | siehe unten | Grundgebühr in Coins je Material |
 | `items` | Objekt | siehe unten | Item-ID → Material für Teile ohne Material im Namen |
-| `wearFactor` | double | `2.0` | Abnutzungszuschlag: ganz abgenutzt kommt `wearFactor` × Grundgebühr dazu, anteilig |
-| `enchantedPercent` | double | `50.0` | Zuschlag für verzauberte Teile in Prozent |
+| `wearFactor` | double | `1.0` | Abnutzungszuschlag: ganz abgenutzt kommt `wearFactor` × Grundgebühr dazu, anteilig (bis 0.6.1: `2.0`) |
+| `enchantedPercent` | double | `25.0` | Zuschlag für verzauberte Teile in Prozent (bis 0.6.1: `50.0`). Flüche zählen nicht: Ein Teil nur mit Fluch des Verschwindens oder der Bindung ist nicht „verzaubert“ (seit 0.7.0). |
 | `onlyAtNpc` | boolean | `true` | Abgeben und Abholen nur bei Brandt: nachdem `markt werkstatt oeffnen {player}` oder Brandts Laden (`lager.laden`) geöffnet wurde und höchstens 8 Blöcke davon entfernt (gilt bis zum Abmelden bzw. Neustart). `false`: überall per `/werkstatt`. |
 | `tokens` | boolean | `true` | Werkstattmarken annehmen und gutschreiben (TwoGG Icebreaker vergibt sie für geleistete Schichten) |
 | `tokenAuto` | boolean | `false` | `false`: Brandt fragt „Werkstattmarke einlösen? [Ja] [Nein, zahlen]“. `true`: Der Hauptknopf löst die Marke ein („Abgeben – mit Werkstattmarke (gratis)“), daneben „Lieber zahlen“. |
@@ -346,25 +347,42 @@ Fehlt der Abschnitt in einer älteren Datei, gelten die Standardwerte und er wir
 **Gebühr** = `base[Material]` × (1 + `wearFactor` × Abnutzung) × (verzaubert ? 1 + `enchantedPercent`/100 : 1), auf
 0,1 gerundet, mindestens 0,1. Abnutzung = Schaden / Höchstschaden. Unbeschädigte Teile werden abgelehnt.
 
-| Material | erkannt an | `base` |
-|---|---|---|
-| `holz` | `wooden_…`; `bow`, `crossbow`, `fishing_rod`, `shield`, `carrot_on_a_stick`, `warped_fungus_on_a_stick` | 1 |
-| `stein` | `stone_…` | 1 |
-| `leder` | `leather_…` | 1 |
-| `gold` | `golden_…` | 1 |
-| `kupfer` | `copper_…`; `brush` | 1,5 |
-| `eisen` | `iron_…`; `shears`, `flint_and_steel`, `turtle_helmet`, `wolf_armor` | 2 |
-| `kette` | `chainmail_…` | 2 |
-| `diamant` | `diamond_…`; `trident`, `mace`, `elytra` | 4 |
-| `netherit` | `netherite_…` | 6 |
-| `sonst` | alles andere (auch Mod-Werkzeuge) | 2 |
+Seit 0.7.0 gelten halbierte Grundgebühren, `wearFactor` 1 und `enchantedPercent` 25 (Spalte „bis 0.6.1“ zum Vergleich):
 
-Beispiele: Eisenspitzhacke zu 40 % abgenutzt 2 × 1,8 = **3,6 WLC**; Diamantspitzhacke 700/1561 abgenutzt mit
-Effizienz IV 4 × 1,9 × 1,5 = **11,4 WLC**; Netherit-Schwert ganz abgenutzt und verzaubert 6 × 3 × 1,5 = **27 WLC**;
-Lederstiefel 20/65 = **1,6 WLC**. Zum Vergleich: Stundenlohn an der Stechuhr 1,5 WLC.
+| Material | erkannt an | `base` | bis 0.6.1 |
+|---|---|---|---|
+| `holz` | `wooden_…`; `bow`, `crossbow`, `fishing_rod`, `shield`, `carrot_on_a_stick`, `warped_fungus_on_a_stick` | 0,5 | 1 |
+| `stein` | `stone_…` | 0,5 | 1 |
+| `leder` | `leather_…` | 0,5 | 1 |
+| `gold` | `golden_…` | 0,5 | 1 |
+| `kupfer` | `copper_…`; `brush` | 0,75 | 1,5 |
+| `eisen` | `iron_…`; `shears`, `flint_and_steel`, `turtle_helmet`, `wolf_armor` | 1 | 2 |
+| `kette` | `chainmail_…` | 1 | 2 |
+| `diamant` | `diamond_…`; `trident`, `mace`, `elytra` | 2 | 4 |
+| `netherit` | `netherite_…` | 3 | 6 |
+| `sonst` | alles andere (auch Mod-Werkzeuge) | 1 | 2 |
+
+Beispiele (Standardwerte seit 0.7.0):
+
+| Teil | Rechnung | Gebühr |
+|---|---|---|
+| Diamantspitzhacke, 65 % abgenutzt | 2 × 1,65 | **3,3 WLC** |
+| dieselbe, verzaubert (z. B. Effizienz) | 2 × 1,65 × 1,25 = 4,125 | **4,1 WLC** |
+| Netherit-Schwert, ganz abgenutzt, verzaubert | 3 × 2 × 1,25 | **7,5 WLC** |
+| Eisenspitzhacke, halb abgenutzt | 1 × 1,5 | **1,5 WLC** |
+| Eisenschwert, halb abgenutzt, nur Fluch des Verschwindens | 1 × 1,5 (Fluch zählt nicht) | **1,5 WLC** |
+| Lederstiefel 20/65 | 0,5 × 1,31 | **0,7 WLC** |
+
+Zum Vergleich: Stundenlohn an der Stechuhr 1,5 WLC.
+
+**Bestehende Datei umstellen:** Die neuen Standardwerte gelten nur für neue Dateien bzw. fehlende Felder. In einer
+vorhandenen `markt.json` stehen die alten Werte – zum Umstellen bei gestopptem Server unter `werkstatt` ersetzen:
+`"wearFactor": 1.0`, `"enchantedPercent": 25.0` und `"base": {"holz": 0.5, "stein": 0.5, "leder": 0.5, "gold": 0.5,
+"kupfer": 0.75, "eisen": 1.0, "kette": 1.0, "diamant": 2.0, "netherit": 3.0, "sonst": 1.0}` (oder im laufenden Betrieb
+ändern und `/markt reload`).
 
 Eigene Zuordnung: `"items": {"somemod:platinum_pickaxe": "diamant"}`; neue Materialien einfach in `base` ergänzen. Fehlt
-ein Material in `base`, gilt `base.sonst` (sonst 2).
+ein Material in `base`, gilt `base.sonst` (fehlt auch das: 1).
 
 ### `tierheim` – Brandts Tierheim (seit 0.6.1.s2)
 

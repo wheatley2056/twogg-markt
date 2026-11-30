@@ -140,11 +140,19 @@ public final class Werkstatt {
         return SONST;
     }
 
-    /** Grundgebühr eines Materials in Coins: Eintrag in {@code base}, sonst {@code base.sonst}, sonst 2. */
+    /** Grundgebühr eines Materials in Coins: Eintrag in {@code base}, sonst {@code base.sonst}, sonst 1 (seit 0.7.0, vorher 2). */
     public static double base(String material, Map<String, Double> base) {
         Double v = base == null ? null : base.get(material);
         if (v == null && base != null) v = base.get(SONST);
-        return v == null || !Double.isFinite(v) ? 2.0 : Math.max(0, v);
+        return v == null || !Double.isFinite(v) ? 1.0 : Math.max(0, v);
+    }
+
+    /**
+     * Zählt ein Teil als „verzaubert“? Nur echte Verzauberungen (seit 0.7.0): Ein Teil, das nur Flüche trägt (Fluch des
+     * Verschwindens, Fluch der Bindung), ist es nicht. {@code enchantments} = alle Verzauberungen, {@code curses} = davon Flüche.
+     */
+    public static boolean enchanted(int enchantments, int curses) {
+        return enchantments > Math.max(0, curses);
     }
 
     /**

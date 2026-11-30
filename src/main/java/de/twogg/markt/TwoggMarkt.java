@@ -46,6 +46,7 @@ public class TwoggMarkt implements ModInitializer {
         ModContent.init();
         de.twogg.markt.content.guide.GuideBook.init();
         PayloadTypeRegistry.clientboundPlay().register(Payloads.View.TYPE, Payloads.View.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(Payloads.Caps.TYPE, Payloads.Caps.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Payloads.Action.TYPE, Payloads.Action.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Payloads.Action.TYPE, (p, ctx) -> handle(ctx.player(), p.json()));
         Protection.register();
@@ -70,6 +71,7 @@ public class TwoggMarkt implements ModInitializer {
             EventService.forget(handler.getPlayer().getUUID());
             de.twogg.markt.server.WerkstattService.forget(handler.getPlayer().getUUID());
             de.twogg.markt.server.TierheimService.forget(handler.getPlayer().getUUID());
+            de.twogg.markt.server.BrandtService.forget(handler.getPlayer().getUUID());
         });
         CommandRegistrationCallback.EVENT.register((d, reg, env) -> MarktCommands.register(d));
         LOGGER.info("TwoGG Markt geladen");

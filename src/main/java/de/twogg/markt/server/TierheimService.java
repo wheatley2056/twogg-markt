@@ -63,8 +63,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Brandts Tierheim (seit 0.6.1.s2) – wie die Werkstatt ganz ohne Fenster, nur Chat mit klickbaren Texten, damit kein
- * Client-Update nötig ist. Der Storyteller-NPC öffnet es mit {@code markt tierheim oeffnen {player}}; dann wählt der
+ * Brandts Tierheim (seit 0.6.1.s2). Seit 0.7.0 im Reiter „Tierheim“ von Brandts Fenster ({@link BrandtService},
+ * {@link #info}, {@link #buyFromWindow}); Clients vor 0.7.0 bekommen weiter das Chat-Menü. Der Storyteller-NPC öffnet es
+ * mit {@code markt tierheim oeffnen {player}}; im Chat wählt der
  * Spieler Art und Aussehen, tippt den Namen ({@code /tierheim name <schlüssel> <name>}, per Klick vorgefüllt) und
  * bestätigt. Jeder Schritt hat einen eigenen Einmal-Schlüssel mit Ablauf ({@code tierheim.offerSeconds}) und gilt nur
  * höchstens 8 Blöcke von der Stelle, an der Brandt angesprochen wurde ({@code tierheim.onlyAtNpc}).
@@ -148,6 +149,25 @@ public final class TierheimService {
 
     private static void fail(ServerPlayer p, String text) {
         p.sendSystemMessage(npc().append(Component.literal(text).withStyle(ChatFormatting.RED)));
+    }
+
+    private static Reply chat(ServerPlayer p) {
+        return new Reply() {
+            @Override
+            public void ok(Component text) {
+                say(p, text);
+            }
+
+            @Override
+            public void fail(String text) {
+                TierheimService.fail(p, text);
+            }
+        };
+    }
+
+    /** Antworten in Brandts Fenster (Fußzeile); Erfolge zusätzlich im Chat. */
+    static Reply.Window window(ServerPlayer p) {
+        return new Reply.Window(text -> say(p, text));
     }
 
     private static String fmt(long tenths) {
@@ -404,15 +424,47 @@ public final class TierheimService {
             fail(p, "Erst einen Namen, dann bezahlen.");
             return false;
         }
-        Art a = o.art();
-        Variante v = o.variante();
+        return buy(p, o.art(), o.variante(), o.name(), mode, chat(p));
+    }
+
+    /**
+     * Kauf aus Brandts Fenster (seit 0.7.0): Art, Aussehen und Name kommen vom Client – alles wird hier neu geprüft
+     * (Art angeboten, Aussehen bekannt, Name erlaubt, Wochen- und Tierlimit, bei Brandt, Preis aus der Config).
+     */
+    static boolean buyFromWindow(ServerPlayer p, String artKey, String varKey, String rawName, Mode mode, Reply out) {
+        Art a = Art.of(artKey);
         String err = check(p, a);
         if (err != null) {
-            fail(p, err);
+            out.fail(err);
+            return false;
+        }
+        Variante v = a.variante(varKey);
+        if (v == null) {
+            out.fail("Such dir erst aus, wie " + (a.genus == Tierheim.Genus.F ? "sie" : "er") + " aussehen soll.");
+            return false;
+        }
+        String problem = Tierheim.nameProblem(rawName);
+        if (problem != null) {
+            out.fail(problem);
+            return false;
+        }
+        if (cfg().onlyAtNpc && !nearNpc(p)) {
+            out.fail("Aussuchen kannst du nur bei mir – sprich mich an.");
+            return false;
+        }
+        OFFERS.remove(p.getUUID().toString());   // ein offener Chat-Schritt gilt danach nicht mehr
+        return buy(p, a, v, Tierheim.cleanName(rawName), mode, out);
+    }
+
+    /** Gemeinsamer Kauf (Chat-Knopf oder Fenster): prüfen, vorbereiten, abbuchen, Tier erscheinen lassen. */
+    private static boolean buy(ServerPlayer p, Art a, Variante v, String petName, Mode mode, Reply out) {
+        String err = check(p, a);
+        if (err != null) {
+            out.fail(err);
             return false;
         }
         if (!Economy.available()) {
-            fail(p, "Die Bank ist gerade geschlossen.");
+            out.fail("Die Bank ist gerade geschlossen.");
             return false;
         }
         ServerLevel level = p.level();
@@ -421,24 +473,24 @@ public final class TierheimService {
         Mob mob = null;
         ItemStack bucket = ItemStack.EMPTY;
         try {
-            if (a.bucket()) bucket = bucket(p, v, o.name(), id);
+            if (a.bucket()) bucket = bucket(p, v, petName, id);
             else {
-                mob = create(level, p, a, v, o.name(), id);
+                mob = create(level, p, a, v, petName, id);
                 if (mob == null) {
-                    fail(p, "Hier ist kein Platz für " + (a.genus == Tierheim.Genus.F ? "sie" : "ihn") + " – stell dich auf freien Boden, ohne Wasser und Mauern ringsum, und versuch es noch einmal.");
+                    out.fail("Hier ist kein Platz für " + (a.genus == Tierheim.Genus.F ? "sie" : "ihn") + " – stell dich auf freien Boden, ohne Wasser und Mauern ringsum, und versuch es noch einmal.");
                     return false;
                 }
             }
         } catch (RuntimeException e) {
             TwoggMarkt.LOGGER.error("Tierheim: {} {} für {} nicht vorbereitet", a.key, v.key(), p.getGameProfile().name(), e);
-            fail(p, "Da ist etwas schiefgegangen – es wurde nichts abgebucht.");
+            out.fail("Da ist etwas schiefgegangen – es wurde nichts abgebucht.");
             return false;
         }
         boolean cash = mode == Mode.BAR && MarktRuntime.config().stalls.allowCash;
-        String reason = "Tierheim: " + label(a) + " „" + o.name() + "“";
+        String reason = "Tierheim: " + label(a) + " „" + petName + "“";
         TxResult tx = Pay.charge(p, price, cash, "markt:tierheim", reason);
         if (!tx.ok()) {
-            fail(p, tx.message());
+            out.fail(tx.message());
             return false;
         }
         String entity;
@@ -460,25 +512,25 @@ public final class TierheimService {
         }
         if (!placed) {
             if (price > 0) Pay.payout(p, price, cash, "markt:tierheim", "Tierheim: Erstattung");
-            fail(p, "Das Tier ist mir entwischt – du bekommst " + fmt(price) + " zurück. Versuch es gleich noch einmal.");
+            out.fail("Das Tier ist mir entwischt – du bekommst " + fmt(price) + " zurück. Versuch es gleich noch einmal.");
             return false;
         }
         Tierheim.Halter h = halter(p);
         MarktRuntime.data().nextPet++;
-        h.add(week(), new Tierheim.Tier(id, a, v, o.name(), entity, MarktRuntime.now(), price));
+        h.add(week(), new Tierheim.Tier(id, a, v, petName, entity, MarktRuntime.now(), price));
         p.getInventory().setChanged();
         p.containerMenu.broadcastChanges();
         WerkstattService.persist(p);
-        TwoggMarkt.LOGGER.info("Tierheim: {} adoptiert {} ({}) „{}“ für {} – {}", p.getGameProfile().name(), a.key, v.key(), o.name(), fmt(price), id);
+        TwoggMarkt.LOGGER.info("Tierheim: {} adoptiert {} ({}) „{}“ für {} – {}", p.getGameProfile().name(), a.key, v.key(), petName, fmt(price), id);
         level.playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.4f, 1.6f);
         String pron = a.genus.accusative;
         String text = switch (a) {
-            case AXOLOTL -> "Hier ist " + o.name() + " – er schwimmt im Eimer in deinem Inventar. Kipp ihn ins Wasser, an Land trocknet ein Axolotl aus.";
-            case FROSCH, HASE -> "Hier ist " + o.name() + ". Ich hab " + pron + " dir an die Leine gelegt – die Leine schenk ich dir. Pass gut auf " + pron + " auf!";
-            default -> "Hier ist " + o.name() + ". " + a.genus.nominative + " folgt dir jetzt – Rechtsklick, und " + (a.genus == Tierheim.Genus.F ? "sie" : "er")
+            case AXOLOTL -> "Hier ist " + petName + " – er schwimmt im Eimer in deinem Inventar. Kipp ihn ins Wasser, an Land trocknet ein Axolotl aus.";
+            case FROSCH, HASE -> "Hier ist " + petName + ". Ich hab " + pron + " dir an die Leine gelegt – die Leine schenk ich dir. Pass gut auf " + pron + " auf!";
+            default -> "Hier ist " + petName + ". " + a.genus.nominative + " folgt dir jetzt – Rechtsklick, und " + (a.genus == Tierheim.Genus.F ? "sie" : "er")
                     + " setzt sich. Pass gut auf " + pron + " auf!";
         };
-        say(p, text);
+        out.ok(Component.literal(text).withStyle(ChatFormatting.YELLOW));
         return true;
     }
 
@@ -682,6 +734,41 @@ public final class TierheimService {
             }
         } catch (IllegalArgumentException ignored) {
         }
+    }
+
+    // ------------------------------------------------------------------ Fenster (seit 0.7.0)
+
+    /** Reiter „Tierheim“ in Brandts Fenster. */
+    static de.twogg.markt.net.Views.TierheimInfo info(ServerPlayer p) {
+        MarktConfig.Tierheim c = cfg();
+        var out = new de.twogg.markt.net.Views.TierheimInfo();
+        Tierheim.Halter h = find(p.getUUID());
+        out.pets = h == null ? 0 : h.tiere.size();
+        out.maxPets = c.maxPets;
+        out.perWeek = c.perWeek;
+        out.left = Tierheim.left(h, week(), c.perWeek);
+        if (h != null) for (Tierheim.Tier t : h.tiere) out.petNames.add(t.name + " (" + t.describe() + ")");
+        String b = blocker(p);
+        out.blocker = b == null ? "" : b;
+        out.next = nextWeekText();
+        for (Art a : Art.values()) {
+            if (!c.art(a).enabled) continue;
+            var l = new de.twogg.markt.net.Views.ArtLine();
+            l.key = a.key;
+            l.label = label(a);
+            l.price = price(a);
+            l.hint = hoverText(a);
+            l.look = a.look;
+            l.female = a.genus == Tierheim.Genus.F;
+            for (Variante v : a.varianten) {
+                var vl = new de.twogg.markt.net.Views.VarLine();
+                vl.key = v.key();
+                vl.label = v.label();
+                l.varianten.add(vl);
+            }
+            out.arten.add(l);
+        }
+        return out;
     }
 
     // ------------------------------------------------------------------ Verwaltung

@@ -35,33 +35,52 @@ class WerkstattTest {
 
     @Test
     void baseFeesFromTheTemplate() {
-        assertEquals(1.0, Werkstatt.base("holz", C.base));
-        assertEquals(1.0, Werkstatt.base("stein", C.base));
-        assertEquals(1.0, Werkstatt.base("leder", C.base));
-        assertEquals(1.0, Werkstatt.base("gold", C.base));
-        assertEquals(2.0, Werkstatt.base("eisen", C.base));
-        assertEquals(2.0, Werkstatt.base("kette", C.base));
-        assertEquals(4.0, Werkstatt.base("diamant", C.base));
-        assertEquals(6.0, Werkstatt.base("netherit", C.base));
-        assertEquals(2.0, Werkstatt.base("unbekannt", C.base), "unbekanntes Material → sonst");
+        // seit 0.7.0 halb so teuer
+        assertEquals(0.5, Werkstatt.base("holz", C.base));
+        assertEquals(0.5, Werkstatt.base("stein", C.base));
+        assertEquals(0.5, Werkstatt.base("leder", C.base));
+        assertEquals(0.5, Werkstatt.base("gold", C.base));
+        assertEquals(0.75, Werkstatt.base("kupfer", C.base));
+        assertEquals(1.0, Werkstatt.base("eisen", C.base));
+        assertEquals(1.0, Werkstatt.base("kette", C.base));
+        assertEquals(2.0, Werkstatt.base("diamant", C.base));
+        assertEquals(3.0, Werkstatt.base("netherit", C.base));
+        assertEquals(1.0, Werkstatt.base("unbekannt", C.base), "unbekanntes Material → sonst");
+        assertEquals(1.0, C.wearFactor);
+        assertEquals(25.0, C.enchantedPercent);
     }
 
     @Test
-    void feeGrowsWithWearUpToThreeTimesTheBase() {
-        // Grundgebühr + bis zu 2 × Grundgebühr anteilig
+    void feeGrowsWithWearUpToTwiceTheBase() {
+        // Formel mit beliebigen Werten: Grundgebühr + bis zu wearFactor × Grundgebühr anteilig
         assertEquals(20, Werkstatt.fee(2.0, 1, 1_000_000, false, 2.0, 50), "kaum abgenutzt ≈ Grundgebühr");
         assertEquals(40, Werkstatt.fee(2.0, 125, 250, false, 2.0, 50), "halb abgenutzt = 2 × Grundgebühr");
         assertEquals(60, Werkstatt.fee(2.0, 250, 250, false, 2.0, 50), "ganz abgenutzt = 3 × Grundgebühr");
         assertEquals(36, Werkstatt.fee(2.0, 100, 250, false, 2.0, 50), "40 % → 2 × 1,8 = 3,6 (ohne Gleitkomma-Rest)");
-        // verzaubert + 50 %
         assertEquals(60, Werkstatt.fee(2.0, 125, 250, true, 2.0, 50));
-        // auf 0,1 gerundet: Diamantspitzhacke 700/1561, verzaubert → 4 × (1 + 2 × 0,4484) × 1,5 = 11,38 → 11,4
-        assertEquals(114, Werkstatt.fee(C, "minecraft:diamond_pickaxe", 700, 1561, true));
-        // Netherit ganz abgenutzt, verzaubert: 6 × 3 × 1,5 = 27
-        assertEquals(270, Werkstatt.fee(C, "minecraft:netherite_sword", 2031, 2031, true));
-        // Holz kaum: mindestens 0,1, hier 1,0
-        assertEquals(10, Werkstatt.fee(C, "minecraft:wooden_hoe", 1, 59, false) - 0, "1 × (1 + 2 × 1/59) = 1,03 → 1,0");
+        // Standardwerte seit 0.7.0: Diamantspitzhacke zu 65 % abgenutzt → 2 × 1,65 = 3,3; verzaubert × 1,25 = 4,125 → 4,1
+        int d65 = (int) Math.round(1561 * 0.65);
+        assertEquals(65, Werkstatt.wearPercent(d65, 1561));
+        assertEquals(33, Werkstatt.fee(C, "minecraft:diamond_pickaxe", d65, 1561, false));
+        assertEquals(41, Werkstatt.fee(C, "minecraft:diamond_pickaxe", d65, 1561, true));
+        // Netherit-Schwert ganz abgenutzt, verzaubert: 3 × 2 × 1,25 = 7,5
+        assertEquals(75, Werkstatt.fee(C, "minecraft:netherite_sword", 2031, 2031, true));
+        // Prüfstück im Client-Test: Diamantspitzhacke 700/1561, verzaubert → 2 × 1,4484 × 1,25 = 3,62 → 3,6
+        assertEquals(36, Werkstatt.fee(C, "minecraft:diamond_pickaxe", 700, 1561, true));
+        // halb abgenutzte Eisenspitzhacke: 1 × 1,5 = 1,5
+        assertEquals(15, Werkstatt.fee(C, "minecraft:iron_pickaxe", 125, 250, false));
+        // Holz kaum: 0,5 × (1 + 1/59) = 0,51 → 0,5
+        assertEquals(5, Werkstatt.fee(C, "minecraft:wooden_hoe", 1, 59, false));
         assertEquals(1, Werkstatt.fee(0.0, 5, 10, false, 2, 50), "Gebühr 0 im Material → mindestens 0,1");
+    }
+
+    @Test
+    void cursesAloneAreNotEnchanted() {
+        assertFalse(Werkstatt.enchanted(0, 0));
+        assertFalse(Werkstatt.enchanted(1, 1), "nur Fluch des Verschwindens");
+        assertFalse(Werkstatt.enchanted(2, 2), "Fluch des Verschwindens + Fluch der Bindung");
+        assertTrue(Werkstatt.enchanted(2, 1), "Effizienz + Fluch");
+        assertTrue(Werkstatt.enchanted(1, 0));
     }
 
     @Test
@@ -144,7 +163,7 @@ class WerkstattTest {
         old.sanitize();
         assertEquals(60, old.werkstatt.minutes);
         assertEquals(3, old.werkstatt.maxOrders);
-        assertEquals(6.0, old.werkstatt.base.get("netherit"));
+        assertEquals(3.0, old.werkstatt.base.get("netherit"));
         // Unsinn wird begrenzt
         MarktConfig bad = g.fromJson("{\"werkstatt\":{\"minutes\":0,\"maxOrders\":-4,\"wearFactor\":-1,\"base\":{\"eisen\":-3},\"npc\":\"\"}}", MarktConfig.class);
         bad.sanitize();
@@ -153,7 +172,7 @@ class WerkstattTest {
         assertEquals(0.0, bad.werkstatt.wearFactor);
         assertEquals(0.0, bad.werkstatt.base.get("eisen"));
         assertEquals("Brandt", bad.werkstatt.npc);
-        assertEquals(2.0, Werkstatt.base("diamant", bad.werkstatt.base), "fehlt im eigenen Abschnitt → 2");
+        assertEquals(1.0, Werkstatt.base("diamant", bad.werkstatt.base), "fehlt im eigenen Abschnitt → 1");
         assertTrue(JsonParser.parseString(new Gson().toJson(MarktConfig.defaults())).getAsJsonObject().has("werkstatt"));
     }
 
