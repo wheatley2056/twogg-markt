@@ -2,6 +2,6 @@
   "required": true,
   "package": "de.twogg.markt.mixin",
   "compatibilityLevel": "JAVA_25",
-  "mixins": ["DisplayAccessor", "PlayerListAccessor", "TextDisplayAccessor"],
+  "mixins": ["AxolotlBucketMixin", "DisplayAccessor", "PlayerListAccessor", "TextDisplayAccessor"],
   "injectors": {"defaultRequire": 1}
 }

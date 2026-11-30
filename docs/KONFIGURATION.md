@@ -366,6 +366,47 @@ Lederstiefel 20/65 = **1,6 WLC**. Zum Vergleich: Stundenlohn an der Stechuhr 1,5
 Eigene Zuordnung: `"items": {"somemod:platinum_pickaxe": "diamant"}`; neue Materialien einfach in `base` ergänzen. Fehlt
 ein Material in `base`, gilt `base.sonst` (sonst 2).
 
+### `tierheim` – Brandts Tierheim (seit 0.6.1.s2)
+
+Spieler adoptieren bei Brandt gegen WLC ein Haustier: **Katze, Hund, Papagei** (gezähmt, gehören dem Spieler, folgen und
+sitzen wie in Vanilla), **Frosch** und **Hase** (benannt, kommen an der Leine) oder einen **Axolotl** (im Eimer).
+Bedienung nur über Chat und Befehle (kein Client-Update nötig), siehe BEDIENUNG.md. Fehlt der Abschnitt in einer
+älteren Datei, gelten die Standardwerte und er wird beim Start ergänzt (Log „Abschnitt „tierheim“ … ergänzt“).
+
+| Feld | Typ | Standard | Bedeutung |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Tierheim an. `false`: keine Adoption; Liste und Schutz der Haustiere bleiben. |
+| `onlyAtNpc` | boolean | `true` | Aussuchen und Kaufen nur bei Brandt: nachdem `markt tierheim oeffnen {player}` ausgeführt wurde und höchstens 8 Blöcke davon entfernt. `false`: überall per `/tierheim`. |
+| `perWeek` | int | `1` | Adoptionen je Spieler und Woche (1 … 7) |
+| `maxPets` | int | `3` | Höchstens so viele **lebende** Haustiere je Spieler (1 … 20); gestorbene werden aus der Liste gestrichen |
+| `weekStart` | String | `"montag"` | Die Woche beginnt an diesem Tag (`montag` … `sonntag`, auch `monday` …) |
+| `weekTime` | String | `"05:00"` | … um diese Uhrzeit |
+| `zone` | String | `"Europe/Berlin"` | … in dieser Zeitzone (Sommer-/Winterzeit wird beachtet) |
+| `offerSeconds` | int | `120` | So lange gelten die Knöpfe eines Schritts (Aussehen → Name → Kaufen), 30 … 1800 |
+| `npc` | String | `"Brandt"` | Name in den Meldungen („Brandt: …“, „Brandts Tierheim“) |
+| `arten` | Objekt | siehe unten | Tierarten: `enabled`, `price` (Coins, auf 0,1 gerundet), `name` (Anzeigename) |
+
+| Schlüssel | `price` | Aussehen (Befehl → Anzeige) |
+|---|---|---|
+| `katze` | 20 | `schwarz`, `schwarzweiss` (schwarz-weiß), `weiss`, `getigert`, `rot` (rot getigert), `dreifarbig`, `siam`, `kurzhaar` (Britisch Kurzhaar), `perser`, `ragdoll`, `jellie` |
+| `hund` | 30 | `hell`, `gefleckt`, `schnee` (schneeweiß), `schwarz`, `asche` (aschgrau), `rost` (rostrot), `wald` (waldbraun), `kastanie` (kastanienbraun), `gestreift` |
+| `papagei` | 20 | `rot`, `blau`, `gruen`, `hellblau`, `grau` |
+| `axolotl` | 20 | `rosa`, `braun`, `gold`, `tuerkis`, `blau` |
+| `frosch` | 15 | `gemaessigt` (orange), `warm` (weiß), `kalt` (grün) |
+| `hase` | 15 | `braun`, `weiss`, `schwarz`, `gefleckt` (weiß gefleckt), `gold` (goldgelb), `salzpfeffer` (Salz und Pfeffer) |
+
+Fehlende Arten werden mit dem Standardpreis ergänzt, unbekannte Schlüssel entfernt. Eine Art mit `"enabled": false`
+erscheint nicht im Menü. Beispiel: `"tierheim": {"perWeek": 2, "arten": {"hund": {"price": 40}}}`.
+
+**Am Tier:** Alle Haustiere tragen die Entity-Tags `twogg_markt.haustier:<uuid des Besitzers>` und
+`twogg_markt.tier:<kennung>` (z. B. `t12`), dazu Name und `PersistenceRequired`. Katze, Hund, Papagei sind gezähmt
+(Besitzer = Spieler, Halsband rot); Frosch und Hase hängen an der Leine des Spielers (die Leine fällt beim Abnehmen als
+Item ab – Brandts Geschenk). Der Axolotl kommt als `axolotl_bucket` mit Name, `axolotl/variant` und den Daten des
+Besitzers in `bucket_entity_data` (`twogg_markt_haustier`: `owner`, `id`); beim Auskippen und Wiedereinfangen gehen
+die Tags mit (Mixin `AxolotlBucketMixin`). **Schutz:** Fremde Spieler (keine Admins, OP 2) können ein Haustier nicht
+verletzen (auch nicht mit Pfeil oder TNT), nicht anleinen, reiten, einfangen oder sonst anklicken; der Besitzer schon.
+Besitzer = eingetragener Besitzer (zähmbare), sonst der Tag.
+
 ## Umstellung auf 0.6.0 (einmalig beim ersten Start)
 
 1. **Einstellungen** ohne `configVersion`: Kopie `config/twogg-markt/markt.json.vor-0.6.0`, dann bekommt die Datei
@@ -407,6 +448,9 @@ Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), 
 | `werkstatt` | Brandts Werkstatt (seit 0.6.1.s1): UUID → `name`, `marken` (Werkstattmarken), `markenNeu` (gutgeschrieben, ohne dass der Spieler schon Bescheid bekam – Brandt meldet sie, sobald er online ist), `markenKeys` (Schlüssel der letzten 40 vergebenen Marken, z. B. `icebreaker:2026-11-29` – gegen doppelte Vergabe), `auftraege` |
 | `werkstatt.*.auftraege[]` | `id` (`r…`), `item` (ItemStack-JSON **wie abgegeben**, beschädigt – repariert wird erst beim Abholen), `itemId`, `material`, `damage`, `maxDamage`, `fee` (Zehntel, 0 mit Marke), `cash`, `marke`, `created`, `readyAt` (ms), `notified` (Fertigmeldung verschickt), `returned` (von der Marktleitung unrepariert zurückgegeben) |
 | `nextRepair` | nächste Auftragsnummer der Werkstatt |
+| `tierheim` | Brandts Tierheim (seit 0.6.1.s2): UUID → `name`, `week` (Beginn der Woche der letzten Adoption, z. B. `2026-11-30`; leer = zurückgesetzt), `count` (Adoptionen in dieser Woche), `total`, `tiere` |
+| `tierheim.*.tiere[]` | Lebende Haustiere: `id` (`t…`, steht auch als Tag am Tier), `art`, `variante`, `name`, `entity` (UUID; leer, solange der Axolotl im Eimer ist), `adopted` (ms), `price` (Zehntel). Stirbt das Tier, wird der Eintrag gestrichen. |
+| `nextPet` | nächste Kennung im Tierheim |
 
 Nach jedem Abgeben und Abholen werden die Weltdaten **sofort** geschrieben und danach die Spielerdaten des Spielers
 (Inventar). Ein Absturz genau dazwischen kann ein Teil höchstens verdoppeln, aber nie verschwinden lassen. Aufträge,
@@ -441,6 +485,7 @@ Alle Buchungen laufen über die API von TwoGG Economy und stehen in deren Journa
 | `markt:geschenk`, `markt:advent` | MINT | Geschenkesuche, Adventskalender |
 | `markt:laden` | BURN / CASH_BURN beim Kauf, MINT / CASH_MINT beim Rückkauf | Server-Läden, auch Brandts Lager |
 | `markt:werkstatt` | BURN / CASH_BURN beim Abgeben, MINT bei Erstattung durch die Marktleitung | Brandts Werkstatt (seit 0.6.1.s1) |
+| `markt:tierheim` | BURN / CASH_BURN bei der Adoption, MINT / CASH_MINT, wenn das Tier nicht erscheinen konnte | Brandts Tierheim (seit 0.6.1.s2) |
 
 Die Marktgebühr erscheint nicht eigens: Der Käufer zahlt den vollen Preis (BURN), in die Kasse kommt der Betrag ohne
 Gebühr (später MINT). Die Differenz verlässt den Umlauf.

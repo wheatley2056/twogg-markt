@@ -38,6 +38,73 @@ public final class MarktConfig {
      * reparieren lassen. Fehlt der Abschnitt in einer älteren Datei, gelten diese Standardwerte (und er wird ergänzt).
      */
     public Werkstatt werkstatt = new Werkstatt();
+    /**
+     * Brandts Tierheim (seit 0.6.1.s2): Haustiere bei Brandt adoptieren. Fehlt der Abschnitt in einer älteren Datei,
+     * gelten diese Standardwerte (und er wird ergänzt).
+     */
+    public Tierheim tierheim = new Tierheim();
+
+    /**
+     * Brandts Tierheim. Bedienung über Chat ({@code /tierheim}) und {@code markt tierheim oeffnen {player}} für den
+     * Storyteller-NPC – kein Client-Update nötig.
+     */
+    public static final class Tierheim {
+        public boolean enabled = true;
+        /**
+         * Adoptieren nur bei Brandt: nachdem der NPC {@code markt tierheim oeffnen {player}} ausgeführt hat und
+         * höchstens 8 Blöcke davon entfernt. {@code false} = überall per {@code /tierheim}.
+         */
+        public boolean onlyAtNpc = true;
+        /** Adoptionen je Spieler und Woche (1 … 7). */
+        public int perWeek = 1;
+        /** Höchstens so viele lebende Haustiere je Spieler (1 … 20); gestorbene zählen nicht. */
+        public int maxPets = 3;
+        /** Die Woche beginnt an diesem Tag ({@code montag} … {@code sonntag}) um {@link #weekTime} in {@link #zone}. */
+        public String weekStart = "montag";
+        public String weekTime = "05:00";
+        public String zone = "Europe/Berlin";
+        /** So lange (Sekunden) gelten die Knöpfe eines Schritts (Aussehen, Name, Kaufen), 30 … 1800. */
+        public int offerSeconds = 120;
+        /** Name des NPC in den Meldungen. */
+        public String npc = "Brandt";
+        /** Tierarten: {@code katze}, {@code hund}, {@code papagei}, {@code axolotl}, {@code frosch}, {@code hase}. */
+        public java.util.Map<String, TierArt> arten = defaultArten();
+
+        public static java.util.Map<String, TierArt> defaultArten() {
+            java.util.Map<String, TierArt> m = new java.util.LinkedHashMap<>();
+            for (de.twogg.markt.core.Tierheim.Art a : de.twogg.markt.core.Tierheim.Art.values()) m.put(a.key, new TierArt(defaultPrice(a), a.label));
+            return m;
+        }
+
+        /** Katze 20, Hund 30, Papagei 20, Axolotl 20, Frosch 15, Hase 15 WLC. */
+        public static double defaultPrice(de.twogg.markt.core.Tierheim.Art a) {
+            return switch (a) {
+                case HUND -> 30.0;
+                case FROSCH, HASE -> 15.0;
+                default -> 20.0;
+            };
+        }
+
+        /** Einstellungen der Art (nie {@code null}, nach {@link MarktConfig#sanitize()}). */
+        public TierArt art(de.twogg.markt.core.Tierheim.Art a) {
+            TierArt t = arten == null ? null : arten.get(a.key);
+            return t == null ? new TierArt(defaultPrice(a), a.label) : t;
+        }
+    }
+
+    /** Eine Tierart im Tierheim: anbieten ja/nein, Preis in Coins, Anzeigename. */
+    public static final class TierArt {
+        public boolean enabled = true;
+        public double price;
+        public String name = "";
+
+        public TierArt() {}
+
+        public TierArt(double price, String name) {
+            this.price = price;
+            this.name = name;
+        }
+    }
 
     /**
      * Brandts Werkstatt. Gebühr = {@link #base} des Materials × (1 + {@link #wearFactor} × Abnutzung), verzaubert
@@ -612,6 +679,8 @@ public final class MarktConfig {
         sanitizeLager(lager);
         if (werkstatt == null) werkstatt = new Werkstatt();
         sanitizeWerkstatt(werkstatt);
+        if (tierheim == null) tierheim = new Tierheim();
+        sanitizeTierheim(tierheim);
         Event e = event;
         if (e.schedule == null) e.schedule = new ArrayList<>();
         if (e.announceMinutes == null) e.announceMinutes = new ArrayList<>();
@@ -694,6 +763,23 @@ public final class MarktConfig {
         w.enchantedPercent = Double.isFinite(w.enchantedPercent) ? Math.max(0, Math.min(1000, w.enchantedPercent)) : 50.0;
         if (w.npc == null || w.npc.isBlank()) w.npc = "Brandt";
         if (w.place == null) w.place = "";
+    }
+
+    static void sanitizeTierheim(Tierheim t) {
+        t.perWeek = Math.max(1, Math.min(7, t.perWeek));
+        t.maxPets = Math.max(1, Math.min(20, t.maxPets));
+        t.weekStart = t.weekStart == null || t.weekStart.isBlank() ? "montag" : t.weekStart.trim().toLowerCase(java.util.Locale.ROOT);
+        t.weekTime = Restock.time(t.weekTime == null ? "" : t.weekTime, java.time.LocalTime.of(5, 0)).toString();
+        t.zone = Restock.zone(t.zone).getId();
+        t.offerSeconds = Math.max(30, Math.min(1800, t.offerSeconds));
+        if (t.npc == null || t.npc.isBlank()) t.npc = "Brandt";
+        if (t.arten == null) t.arten = new java.util.LinkedHashMap<>();
+        t.arten.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || de.twogg.markt.core.Tierheim.Art.of(e.getKey()) == null);
+        for (de.twogg.markt.core.Tierheim.Art a : de.twogg.markt.core.Tierheim.Art.values()) {
+            TierArt x = t.arten.computeIfAbsent(a.key, k -> new TierArt(Tierheim.defaultPrice(a), a.label));
+            x.price = Double.isFinite(x.price) ? Math.max(0, Math.min(100_000, Math.round(x.price * 10) / 10.0)) : Tierheim.defaultPrice(a);
+            if (x.name == null || x.name.isBlank()) x.name = a.label;
+        }
     }
 
     private static void sanitizeLager(Lager l) {

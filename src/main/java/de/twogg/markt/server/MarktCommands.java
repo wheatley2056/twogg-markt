@@ -42,6 +42,7 @@ public final class MarktCommands {
     public static void register(CommandDispatcher<CommandSourceStack> d) {
         java.util.function.Predicate<CommandSourceStack> admin = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
         d.register(werkstattPlayer());
+        d.register(tierheimPlayer());
         d.register(literal("markt")
                 .executes(c -> {
                     ServerPlayer p = player(c);
@@ -180,6 +181,7 @@ public final class MarktCommands {
                 .then(laden().requires(admin))
                 .then(lager().requires(admin))
                 .then(werkstatt().requires(admin))
+                .then(tierheim().requires(admin))
                 .then(advent().requires(admin))
                 .then(literal("reload").requires(admin).executes(c -> admin(c, Views.Action.of("reload"))))
                 .then(literal("speichern").requires(admin).executes(c -> {
@@ -253,6 +255,81 @@ public final class MarktCommands {
         int n = 0;
         for (ServerPlayer p : to) {
             String err = WerkstattService.open(p);
+            if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
+            n++;
+        }
+        return n;
+    }
+
+    private static final SuggestionProvider<CommandSourceStack> HALTER =
+            (ctx, b) -> SharedSuggestionProvider.suggest(TierheimService.names(), b);
+    private static final SuggestionProvider<CommandSourceStack> ARTEN =
+            (ctx, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(de.twogg.markt.core.Tierheim.Art.values()).map(a -> a.key).toList(), b);
+    private static final SuggestionProvider<CommandSourceStack> VARIANTEN = (ctx, b) -> {
+        var a = de.twogg.markt.core.Tierheim.Art.of(StringArgumentType.getString(ctx, "art"));
+        return SharedSuggestionProvider.suggest(a == null ? List.of() : a.varianten.stream().map(de.twogg.markt.core.Tierheim.Variante::key).toList(), b);
+    };
+
+    /**
+     * {@code /tierheim} für alle (seit 0.6.1.s2): Brandts Tierheim über Chat mit klickbaren Texten – {@code liste},
+     * {@code art <art>}, {@code aussehen <art> <variante>}, {@code name <schlüssel> <name>},
+     * {@code kaufen <schlüssel> konto|bar}, {@code abbrechen [schlüssel]}.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> tierheimPlayer() {
+        return literal("tierheim")
+                .executes(c -> werkstattAs(c, p -> TierheimService.menu(p, false)))
+                .then(literal("liste").executes(c -> werkstattAs(c, p -> TierheimService.menu(p, false))))
+                .then(literal("art").then(argument("art", StringArgumentType.word()).suggests(ARTEN).executes(c ->
+                        werkstattAs(c, p -> TierheimService.choose(p, StringArgumentType.getString(c, "art"))))))
+                .then(literal("aussehen").then(argument("art", StringArgumentType.word()).suggests(ARTEN)
+                        .then(argument("variante", StringArgumentType.word()).suggests(VARIANTEN).executes(c ->
+                                werkstattAs(c, p -> TierheimService.look(p, StringArgumentType.getString(c, "art"), StringArgumentType.getString(c, "variante")))))))
+                .then(literal("name").then(argument("schluessel", StringArgumentType.word())
+                        .executes(c -> werkstattAs(c, p -> TierheimService.name(p, StringArgumentType.getString(c, "schluessel"), "")))
+                        .then(argument("name", StringArgumentType.greedyString()).executes(c ->
+                                werkstattAs(c, p -> TierheimService.name(p, StringArgumentType.getString(c, "schluessel"), StringArgumentType.getString(c, "name")))))))
+                .then(literal("kaufen").then(argument("schluessel", StringArgumentType.word())
+                        .then(literal("konto").executes(c -> werkstattAs(c, p -> TierheimService.buy(p, StringArgumentType.getString(c, "schluessel"), TierheimService.Mode.KONTO))))
+                        .then(literal("bar").executes(c -> werkstattAs(c, p -> TierheimService.buy(p, StringArgumentType.getString(c, "schluessel"), TierheimService.Mode.BAR))))))
+                .then(literal("abbrechen").executes(c -> werkstattAs(c, p -> TierheimService.cancel(p, null)))
+                        .then(argument("schluessel", StringArgumentType.word()).executes(c ->
+                                werkstattAs(c, p -> TierheimService.cancel(p, StringArgumentType.getString(c, "schluessel"))))));
+    }
+
+    /**
+     * {@code /markt tierheim …} (OP 2, seit 0.6.1.s2): {@code oeffnen <spieler>} für den Storyteller-NPC Brandt (Aktion
+     * „Befehl“ mit {@code markt tierheim oeffnen {player}}), Verwaltung unter {@code admin}.
+     */
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> tierheim() {
+        return literal("tierheim")
+                .then(literal("oeffnen")
+                        .executes(c -> {
+                            ServerPlayer p = player(c);
+                            return p == null ? 0 : tierheimOpen(c, List.of(p));
+                        })
+                        .then(argument("spieler", EntityArgument.players()).executes(c -> tierheimOpen(c, EntityArgument.getPlayers(c, "spieler")))))
+                .then(literal("admin")
+                        .then(literal("liste")
+                                .executes(c -> tierheimList(c, null))
+                                .then(argument("name", StringArgumentType.word()).suggests(HALTER).executes(c -> tierheimList(c, StringArgumentType.getString(c, "name")))))
+                        .then(literal("zuruecksetzen").then(argument("name", StringArgumentType.word()).suggests(HALTER).executes(c ->
+                                say(c, TierheimService.adminReset(StringArgumentType.getString(c, "name"))))))
+                        .then(literal("entfernen").then(argument("name", StringArgumentType.word()).suggests(HALTER)
+                                .then(argument("tier", StringArgumentType.greedyString()).executes(c ->
+                                        say(c, TierheimService.adminRemove(StringArgumentType.getString(c, "name"), StringArgumentType.getString(c, "tier"))))))));
+    }
+
+    private static int tierheimList(CommandContext<CommandSourceStack> c, String name) {
+        if (!MarktRuntime.running()) return 0;
+        for (Component line : TierheimService.adminList(name)) c.getSource().sendSuccess(() -> line, false);
+        return 1;
+    }
+
+    private static int tierheimOpen(CommandContext<CommandSourceStack> c, java.util.Collection<ServerPlayer> to) {
+        if (!MarktRuntime.running()) return 0;
+        int n = 0;
+        for (ServerPlayer p : to) {
+            String err = TierheimService.open(p);
             if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
             n++;
         }

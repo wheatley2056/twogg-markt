@@ -50,6 +50,9 @@ public final class MarktData {
     /** Brandts Werkstatt (seit 0.6.1.s1): Konto je Spieler (UUID) mit Aufträgen und Werkstattmarken. */
     public Map<String, Werkstatt.Kunde> werkstatt = new LinkedHashMap<>();
     public int nextRepair = 1;
+    /** Brandts Tierheim (seit 0.6.1.s2): Konto je Spieler (UUID) mit Wochenlimit und lebenden Haustieren. */
+    public Map<String, Tierheim.Halter> tierheim = new LinkedHashMap<>();
+    public int nextPet = 1;
 
     public static final class Zone {
         public String id = "";
@@ -108,6 +111,23 @@ public final class MarktData {
             }
         }
         nextRepair = Math.max(1, nextRepair);
+        if (tierheim == null) tierheim = new LinkedHashMap<>();
+        tierheim.values().removeIf(java.util.Objects::isNull);
+        nextPet = Math.max(1, nextPet);
+        for (Tierheim.Halter h : tierheim.values()) {
+            if (h.name == null) h.name = "";
+            if (h.week == null) h.week = "";
+            h.count = Math.max(0, h.count);
+            h.total = Math.max(0, h.total);
+            if (h.tiere == null) h.tiere = new ArrayList<>();
+            h.tiere.removeIf(t -> t == null || Tierheim.Art.of(t.art) == null);
+            for (Tierheim.Tier t : h.tiere) {
+                if (t.id == null || t.id.isBlank()) t.id = "t" + (nextPet++);
+                if (t.variante == null) t.variante = "";
+                if (t.name == null) t.name = "";
+                if (t.entity == null) t.entity = "";
+            }
+        }
         plots.values().removeIf(p -> p == null || p.box == null);
         for (Map.Entry<String, Plot> e : plots.entrySet()) {
             Plot p = e.getValue();

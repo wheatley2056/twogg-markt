@@ -42,7 +42,10 @@ public final class Store {
             MarktConfig c = GSON.fromJson(raw, MarktConfig.class);
             if (c == null) throw new IOException("leer");
             // Seit 0.6.1.s1: Abschnitt „werkstatt“ fehlt in älteren Dateien – Standardwerte gelten, Datei wird ergänzt
-            boolean addWerkstatt = !com.google.gson.JsonParser.parseString(raw).getAsJsonObject().has("werkstatt");
+            com.google.gson.JsonObject top = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
+            boolean addWerkstatt = !top.has("werkstatt");
+            // Seit 0.6.1.s2: ebenso Abschnitt „tierheim“ (Brandts Tierheim)
+            boolean addTierheim = !top.has("tierheim");
             // Seit 0.6.0: Datei von vor 0.6.0 einmal hochziehen (Brandts Lager, Auftrags-Pool), Original als Kopie behalten
             java.util.List<String> migrated = c.migrate();
             c.sanitize();
@@ -50,9 +53,10 @@ public final class Store {
                 keepCopy(f, MIGRATION_SUFFIX);
                 saveConfig(c);
                 for (String m : migrated) TwoggMarkt.LOGGER.info("Markt-Einstellungen: {}", m);
-            } else if (addWerkstatt) {
+            } else if (addWerkstatt || addTierheim) {
                 saveConfig(c);
-                TwoggMarkt.LOGGER.info("Markt-Einstellungen: Abschnitt „werkstatt“ (Brandts Werkstatt) mit Standardwerten ergänzt.");
+                if (addWerkstatt) TwoggMarkt.LOGGER.info("Markt-Einstellungen: Abschnitt „werkstatt“ (Brandts Werkstatt) mit Standardwerten ergänzt.");
+                if (addTierheim) TwoggMarkt.LOGGER.info("Markt-Einstellungen: Abschnitt „tierheim“ (Brandts Tierheim) mit Standardwerten ergänzt.");
             }
             return c;
         } catch (IOException | RuntimeException e) {

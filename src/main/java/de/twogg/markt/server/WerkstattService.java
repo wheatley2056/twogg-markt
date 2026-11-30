@@ -84,6 +84,11 @@ public final class WerkstattService {
         return p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= RANGE_SQ;
     }
 
+    /** Wo der Spieler Brandt zuletzt angesprochen hat, oder {@code null} (auch fürs Tierheim, seit 0.6.1.s2). */
+    static GlobalPos npcAt(UUID id) {
+        return AT.get(id);
+    }
+
     public static void forget(UUID id) {
         AT.remove(id);
         JOINED.remove(id);
@@ -377,13 +382,13 @@ public final class WerkstattService {
     }
 
     /** Weltdaten und Spielerdaten sofort schreiben (Teil darf bei einem Absturz nie verschwinden). */
-    private static void persist(ServerPlayer p) {
+    static void persist(ServerPlayer p) {
         MarktRuntime.save();
         try {
             var server = MarktRuntime.server();
             if (server != null && p != null) ((de.twogg.markt.mixin.PlayerListAccessor) server.getPlayerList()).markt$save(p);
         } catch (RuntimeException e) {
-            TwoggMarkt.LOGGER.warn("Werkstatt: Spielerdaten von {} nicht sofort gespeichert: {}", p.getGameProfile().name(), e.toString());
+            TwoggMarkt.LOGGER.warn("Markt: Spielerdaten von {} nicht sofort gespeichert: {}", p.getGameProfile().name(), e.toString());
         }
     }
 

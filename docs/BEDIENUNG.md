@@ -203,6 +203,35 @@ sind aber auch nicht übertragbar.
 `/werkstatt` bzw. `/werkstatt liste` zeigt die Übersicht überall; Abgeben und Abholen gehen nur bei Brandt (höchstens
 8 Blöcke von der Stelle, an der er angesprochen wurde; nach dem Abmelden oder einem Neustart erneut ansprechen).
 
+#### Brandts Tierheim (seit 0.6.1.s2)
+
+Bei Brandt warten Tiere auf ein Zuhause: **Katze** (20 WLC), **Hund** (30), **Papagei** (20), **Axolotl** (20),
+**Frosch** (15) und **Hase** (15). **Eine Adoption pro Woche** (die Woche beginnt Montag 05:00), **höchstens 3 lebende
+Haustiere**. Bedient wird im Chat mit klickbaren Texten.
+
+1. **Brandt ansprechen** und „Ein Haustier.“ wählen: „— Brandts Tierheim —“, deine Haustiere (z. B. „1/3 · Mieze
+   (Katze, schwarz)“), wie viele Adoptionen diese Woche noch frei sind (sonst „nächste Adoption ab Montag, 7.12.,
+   05:00 Uhr“) und die Tiere als Knöpfe **[Katze – 20 WLC] [Hund – 30 WLC] …**.
+2. **Tier anklicken**, dann das **Aussehen**: Katze 11 Fellarten, Hund 9, Papagei 5, Axolotl 5, Frosch 3, Hase 6.
+3. **[Namen eingeben]** schreibt `/tierheim name <schlüssel> ` in die Chatzeile – Namen dahinter tippen, Enter.
+   Höchstens 24 Zeichen: Buchstaben (auch Umlaute), Ziffern, Leerzeichen, `-` und `'`.
+4. Brandt fasst zusammen: „Eine Katze, schwarz, namens „Mieze“ – 20 WLC. **[Konto] [bar] [Anderer Name]
+   [Abbrechen]**“.
+5. Nach dem Bezahlen erscheint das Tier **direkt neben dir** auf freiem Boden:
+   - **Katze, Hund, Papagei** sind gezähmt und gehören dir: sie folgen dir, Rechtsklick lässt sie sitzen.
+   - **Frosch und Hase** kommen **an der Leine** (die Leine gibt es gratis dazu – abnehmen lässt sie als Item fallen).
+   - Der **Axolotl** kommt **im Eimer** ins Inventar (an Land trocknet er aus) – ins Wasser kippen. Ohne freien
+     Inventarplatz bietet Brandt ihn nicht an.
+   Steht man eingemauert oder im Wasser, sagt Brandt „Hier ist kein Platz …“ – es wird nichts abgebucht. Sollte das
+   Tier trotzdem nicht erscheinen, bekommst du das Geld sofort zurück.
+
+Die Knöpfe gelten je Schritt **2 Minuten** und nur, solange du höchstens 8 Blöcke von Brandt entfernt bist; jeder Knopf
+zum Bezahlen gilt **nur einmal**. **Schutz:** Andere Spieler können deine Haustiere nicht verletzen, anleinen, reiten
+oder einfangen – du selbst schon. **Stirbt** ein Haustier, wird es aus deiner Liste gestrichen („Dein Haustier Quaki ist
+gestorben. Du hast jetzt 2/3 Haustiere.“) – dann ist wieder Platz.
+
+`/tierheim` zeigt die Übersicht überall; aussuchen und kaufen nur bei Brandt.
+
 #### Eigene Läden mit Lager
 
 Einrichten per Datei (`config/twogg-markt/<datei>.json`, Beispiel `beispiele/materiallager.json`) und
@@ -378,6 +407,14 @@ und nach dem Event die Ergebnisse zeigt.
 | `/markt werkstatt admin fertig <name>` | OP 2 | Alle Aufträge des Spielers sofort fertig (Meldung im nächsten Takt) |
 | `/markt werkstatt admin zurueckgeben <name>` | OP 2 | Aufträge abbrechen: Teile unrepariert zurück (online mit Platz direkt ins Inventar, sonst zum Abholen), Gebühr aufs Konto (offline vorgemerkt), Marken zurück |
 | `/markt werkstatt admin marken <name> <anzahl>` | OP 2 | Werkstattmarken eines Spielers setzen (Kulanz, Tests) |
+| `/tierheim` (= `liste`) | alle | Brandts Tierheim: Haustiere, Wochenlimit, Tiere als Knöpfe (seit 0.6.1.s2) |
+| `/tierheim art <art>` / `aussehen <art> <variante>` | alle (aussehen: bei Brandt) | Aussehen wählen / Tier vormerken und nach dem Namen fragen |
+| `/tierheim name <schlüssel> <name>` | alle, bei Brandt | Name (die Chatzeile füllt [Namen eingeben] vor) |
+| `/tierheim kaufen <schlüssel> konto\|bar` / `abbrechen [schlüssel]` | alle, bei Brandt | Bezahlen (Schlüssel aus dem Knopf, gilt einmal) / abbrechen |
+| `/markt tierheim oeffnen [spieler]` | OP 2, Konsole | Tierheim für die Spieler öffnen, „bei Brandt“ (Storyteller: `markt tierheim oeffnen {player}`) |
+| `/markt tierheim admin liste [name]` | OP 2 | Alle Haustiere mit Kennung, Wochenstand, Knöpfen [Woche zurücksetzen] [streichen] |
+| `/markt tierheim admin zuruecksetzen <name>` | OP 2 | Wochenlimit des Spielers freigeben |
+| `/markt tierheim admin entfernen <name> <kennung\|tiername>` | OP 2 | Haustier aus der Liste streichen (z. B. verloren gegangen); das Tier selbst bleibt |
 | `/markt advent` (= `liste`) | OP 2 | Alle 24 Türchen mit Inhalt (seit 0.6.0) |
 | `/markt advent item <tag>` | OP 2 | Stapel in der Hand (mit Anzahl und Daten) als Inhalt |
 | `/markt advent muenzen <tag> <coins>` / `text <tag> <text>` | OP 2 | Coins (0 = keine) / Text (`-` = ohne) |

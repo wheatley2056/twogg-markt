@@ -2,6 +2,39 @@
 
 
 
+## 0.6.1+26.1.2.s2 – 30.11.2026 – Brandts Tierheim (nur Server)
+
+Reines Server-Update (Kennung `.s2`): Die Clients behalten 0.6.1, der Kit-Updater bietet kein Client-Update an.
+
+- **Brandts Tierheim:** Spieler adoptieren bei Brandt gegen WLC ein Haustier – **Katze 20, Hund 30, Papagei 20,
+  Axolotl 20, Frosch 15, Hase 15 WLC**. **Eine Adoption pro Woche** (Woche ab Montag 05:00 Europe/Berlin, Sommer- und
+  Winterzeit beachtet) und **höchstens 3 lebende Haustiere** je Spieler. Brandts Dialog bekommt die Antwort
+  „Ein Haustier.“ → `markt tierheim oeffnen {player}`.
+- **Ablauf im Chat** (kein Fenster, kein Client-Update): Tier wählen → Aussehen wählen (Katze 11 Fellarten, Hund 9,
+  Papagei 5, Axolotl 5, Frosch 3, Hase 6 – alle mit deutschen Namen) → **[Namen eingeben]** füllt
+  `/tierheim name <schlüssel> ` in die Chatzeile, der Spieler tippt den Namen (höchstens 24 Zeichen, keine
+  Formatcodes, keine Steuerzeichen) → „Brandt: Eine Katze, schwarz, namens „Mieze“ – 20 WLC. [Konto] [bar]
+  [Anderer Name] [Abbrechen]“ → Tier erscheint **direkt neben dem Spieler** auf freiem Boden.
+- **Tiere:** Katze, Hund, Papagei gezähmt (Besitzer = Spieler, folgen, sitzen auf Befehl); Frosch und Hase benannt und
+  **an der Leine des Spielers** (Leine gratis); Axolotl als **benannter Axolotl-Eimer** im gewählten Aussehen (kein
+  Inventarplatz → nicht angeboten). Alle dauerhaft (verschwinden nicht), mit Tags `twogg_markt.haustier:<uuid>` und
+  `twogg_markt.tier:<id>`; der Axolotl nimmt sie beim Auskippen und Wiedereinfangen mit (Mixin `AxolotlBucketMixin`).
+- **Sicher bezahlt:** Erst wird alles vorbereitet (Tier erzeugt, freier Platz gesucht), dann abgebucht; kein Platz
+  (eingemauert, im Wasser) → nichts abgebucht, erscheint das Tier trotzdem nicht → sofort zurückgebucht. Jeder Schritt
+  hat einen eigenen **Einmal-Schlüssel** (2 Minuten, `tierheim.offerSeconds`, nur 8 Blöcke um Brandt); der Knopf zum
+  Bezahlen gilt genau einmal.
+- **Schutz:** Fremde Spieler (keine Admins) können Haustiere nicht verletzen (auch nicht mit Pfeilen oder TNT),
+  anleinen, reiten, einfangen oder benutzen; der Besitzer schon.
+- **Buchführung** in den Weltdaten (`tierheim`): je Spieler die lebenden Haustiere und die Woche der letzten Adoption.
+  **Tod streicht** das Tier aus der Liste (Meldung an den Besitzer), das 3er-Limit zählt nur die Liste. Weltdaten und
+  Spielerdaten werden nach jeder Adoption sofort geschrieben.
+- **Verwaltung:** `/markt tierheim admin liste [name]`, `admin zuruecksetzen <name>` (Wochenlimit), `admin entfernen
+  <name> <kennung|tiername>` (aus der Liste streichen). Journal-Quelle `markt:tierheim`.
+- Neuer Abschnitt `tierheim` in `config/twogg-markt/markt.json` (fehlt er, wird er beim Start mit den Standardwerten
+  ergänzt; alle anderen Einstellungen bleiben).
+- Neu: `core/Tierheim`, `server/TierheimService`, Mixin `AxolotlBucketMixin`; Unit-Test `TierheimTest`, Client-Test
+  `TierheimClientTest`.
+
 ## 0.6.1+26.1.2.s1 – 29.11.2026 – Brandts Werkstatt (nur Server)
 
 Reines Server-Update (Kennung `.s1`): Die Clients behalten 0.6.1, der Kit-Updater bietet kein Client-Update an.
