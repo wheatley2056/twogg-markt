@@ -145,7 +145,7 @@ public final class BrandtService {
                         String[] r = buyResult(json);
                         msg = r[0];
                         error = r[1] != null;
-                        if (!error && !msg.isBlank()) p.sendSystemMessage(Component.literal(msg).withStyle(ChatFormatting.GREEN));
+                        // Erfolgszeilen im Chat schickt die Farmwelt selbst (buyJson), hier nur die Meldung im Fenster
                     }
                 }
                 LadenService.send(p, l, msg, error, "");
