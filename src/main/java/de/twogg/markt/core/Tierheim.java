@@ -84,9 +84,9 @@ public final class Tierheim {
                 new Variante("tuerkis", "türkis", "cyan"),
                 new Variante("blau", "blau", "blue"))),
         FROSCH("frosch", "Frosch", Genus.M, "Farbe", false, List.of(
-                new Variante("gemaessigt", "orange (gemäßigt)", "temperate"),
-                new Variante("warm", "weiß (warm)", "warm"),
-                new Variante("kalt", "grün (kalt)", "cold"))),
+                new Variante("gemaessigt", "orange, gemäßigt", "temperate"),
+                new Variante("warm", "weiß, warm", "warm"),
+                new Variante("kalt", "grün, kalt", "cold"))),
         HASE("hase", "Hase", Genus.M, "Fell", false, List.of(
                 new Variante("braun", "braun", "brown"),
                 new Variante("weiss", "weiß", "white"),
