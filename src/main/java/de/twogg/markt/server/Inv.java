@@ -27,6 +27,27 @@ public final class Inv {
         return s -> !s.isEmpty() && ItemStack.isSameItemSameComponents(s, proto);
     }
 
+    /**
+     * Wie {@link #same}, aber ohne die Amboss-Reparaturkosten (seit 0.7.0.s1): Ein am Amboss kombiniertes Buch (z. B.
+     * zwei Haltbarkeit II → III) trägt {@code minecraft:repair_cost} und ist sonst dieselbe Ware wie Brandts Buch.
+     */
+    public static Predicate<ItemStack> sameIgnoringRepairCost(ItemStack proto) {
+        ItemStack base = withoutRepairCost(proto);
+        return s -> {
+            if (s.isEmpty() || !s.is(proto.getItem())) return false;
+            if (ItemStack.isSameItemSameComponents(s, proto)) return true;
+            return s.has(net.minecraft.core.component.DataComponents.REPAIR_COST)
+                    && ItemStack.isSameItemSameComponents(withoutRepairCost(s), base);
+        };
+    }
+
+    private static ItemStack withoutRepairCost(ItemStack s) {
+        if (!s.has(net.minecraft.core.component.DataComponents.REPAIR_COST)) return s;
+        ItemStack c = s.copyWithCount(1);
+        c.remove(net.minecraft.core.component.DataComponents.REPAIR_COST);
+        return c;
+    }
+
     /** Gleiches Item, unbeschädigt (Aufträge, Ankauf: Daten wie Namen egal). */
     public static Predicate<ItemStack> item(Item item) {
         return s -> !s.isEmpty() && s.is(item) && !s.isDamaged();

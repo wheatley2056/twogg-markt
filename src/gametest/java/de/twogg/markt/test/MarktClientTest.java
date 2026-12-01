@@ -651,6 +651,17 @@ public final class MarktClientTest implements FabricClientGameTest {
             return st.getItem() + " " + st.getComponentsPatch().isEmpty() + " " + w.stock;
         });
         check(book.contains("enchanted_book false 1"), "Buch mit Reparatur und Bestand 1: " + book);
+        // seit 0.7.0.s1: am Amboss kombiniertes Buch (repair_cost) ist dieselbe Ware; anderes Buch nicht
+        String anvil = sp.getServer().computeOnServer(server -> {
+            var l = MarktRuntime.data().laeden.get("lager");
+            ItemStack proto = de.twogg.markt.data.Stacks.fromJson(server.registryAccess(), l.waren.get(1).item);
+            var m = de.twogg.markt.server.LadenService.matcher(proto);
+            ItemStack combined = proto.copy();
+            combined.set(net.minecraft.core.component.DataComponents.REPAIR_COST, 1);
+            ItemStack plain = new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+            return m.test(proto) + " " + m.test(combined) + " " + m.test(plain);
+        });
+        check(anvil.equals("true true false"), "Ankauf erkennt Amboss-Buch, nicht aber ein leeres Buch: " + anvil);
         String flow = sp.getServer().computeOnServer(server -> {
             ServerPlayer p = player(server);
             var l = MarktRuntime.data().laeden.get("lager");

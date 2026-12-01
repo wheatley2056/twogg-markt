@@ -225,9 +225,12 @@ public final class LadenService {
 
     // ------------------------------------------------------------------ Waren mit Lager (seit 0.5.0)
 
-    /** Items mit Daten (Verzauberung …) müssen genau passen, einfache Items nur nach Art. */
-    static java.util.function.Predicate<ItemStack> matcher(ItemStack proto) {
-        return proto.getComponentsPatch().isEmpty() ? Inv.item(proto.getItem()) : Inv.same(proto);
+    /**
+     * Items mit Daten (Verzauberung …) müssen genau passen, einfache Items nur nach Art. Amboss-Reparaturkosten zählen
+     * seit 0.7.0.s1 nicht (am Amboss kombinierte Bücher).
+     */
+    public static java.util.function.Predicate<ItemStack> matcher(ItemStack proto) {
+        return proto.getComponentsPatch().isEmpty() ? Inv.item(proto.getItem()) : Inv.sameIgnoringRepairCost(proto);
     }
 
     static String stockNote(Laden.Ware w) {

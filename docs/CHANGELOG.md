@@ -31,6 +31,9 @@ Reines Server-Update (Kennung `.s1`): Die Clients behalten 0.7.0, der Kit-Update
 - Tests: Einheitentests (Ankauf bis zum Soll, Ankauf je Ware, Umstellung nur für Bücher ohne `spread`, Mindestabstand,
   Inventarplatz, Bestenliste), Spieltests (Brandt nimmt über dem Wochenbestand nichts an, Bücher kaufen ja / verkaufen
   nein, volles Inventar kauft und zahlt nichts, alte Standkasse geht an den Vormieter).
+- **Amboss-Bücher:** Brandt kauft am Amboss kombinierte Bücher (z. B. zwei Haltbarkeit II → III) an. Die
+  Reparaturkosten (`minecraft:repair_cost`) zählen beim Ankauf nicht mehr als „andere Ware“ (`Inv.sameIgnoringRepairCost`,
+  Spieltest in `MarktClientTest`). Live-Meldung 01.12.
 
 ## 0.7.0+26.1.2 – 30.11.2026 – Brandts Fenster: Werkstatt, Farmwelt-Zeit, Tierheim
 
