@@ -1,6 +1,7 @@
 package de.twogg.markt.server;
 
 import de.twogg.markt.core.Box;
+import de.twogg.markt.core.Fit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -51,6 +52,26 @@ public final class Inv {
         p.getInventory().setChanged();
         return out;
     }
+
+    /**
+     * Wie viele Stück von {@code proto} noch ins Hauptinventar passen (seit 0.7.0.s1, siehe {@link Fit}). Schildhand und
+     * Rüstung zählen nicht mit – lieber einmal „kein Platz“ zu viel als Ware auf dem Boden.
+     */
+    public static long room(ServerPlayer p, ItemStack proto) {
+        if (proto.isEmpty()) return 0;
+        var inv = p.getInventory();
+        int max = Math.max(1, Math.min(proto.getMaxStackSize(), inv.getMaxStackSize()));
+        int free = 0;
+        List<Integer> same = new ArrayList<>();
+        for (ItemStack s : inv.getNonEquipmentItems()) {
+            if (s.isEmpty()) free++;
+            else if (proto.isStackable() && ItemStack.isSameItemSameComponents(s, proto)) same.add(Math.min(max, s.getCount()));
+        }
+        return Fit.room(free, max, same.stream().mapToInt(Integer::intValue).toArray());
+    }
+
+    /** Meldung, wenn gekaufte Ware nicht ins Inventar passt (seit 0.7.0.s1). */
+    public static final String NO_ROOM = "Nicht genug Platz im Inventar.";
 
     /** Ins Inventar, was nicht passt, fällt vor die Füße. */
     public static void give(ServerPlayer p, ItemStack stack) {

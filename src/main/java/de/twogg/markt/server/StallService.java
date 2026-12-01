@@ -188,6 +188,8 @@ public final class StallService {
             send(p, "Diesen Stand gibt es nicht mehr.", true, "");
             return;
         }
+        // Seit 0.7.0.s1: Mieten, Kaufen, Kasse leeren höchstens alle 120 ms je Spieler
+        if (switch (act.a) { case "rent", "buy", "collect", "buy_counter" -> true; default -> false; } && Sessions.actionTooSoon(p)) return;
         Result r = switch (act.a) {
             case "rent" -> rent(p, plot, Math.max(1, act.count), act.cash);
             case "buy" -> buy(p, plot, act.cash);
@@ -243,7 +245,7 @@ public final class StallService {
         TxResult tx = Pay.charge(p, total, cash, "markt:miete", what);
         if (!tx.ok()) return Result.fail(tx.message());
         if (!mine) {
-            plot.release();
+            takeOver(plot, "abgelaufen und wieder frei");
             plot.owner = me;
             plot.ownerName = p.getGameProfile().name();
             plot.since = now;
@@ -274,7 +276,7 @@ public final class StallService {
         TxResult tx = Pay.charge(p, price, cash, "markt:kauf", "Kauf " + plot.name);
         if (!tx.ok()) return Result.fail(tx.message());
         if (!mine) {
-            plot.release();
+            takeOver(plot, "abgelaufen und wieder frei");
             plot.owner = me;
             plot.ownerName = p.getGameProfile().name();
             plot.since = now;
@@ -369,6 +371,20 @@ public final class StallService {
     }
 
     // ------------------------------------------------------------------ Ablauf
+
+    /**
+     * Freien Stand für einen neuen Mieter/Käufer vorbereiten (seit 0.7.0.s1). Hat ihn noch ein alter Besitzer (Miete
+     * abgelaufen, der Ablauf-Takt kam noch nicht), läuft er über {@link #release}: Kasse an den alten Besitzer (online
+     * sofort, sonst beim Login). Eine Kasse ohne Besitzer erbt der Neue nie – sie wird geleert und geloggt.
+     */
+    static void takeOver(Plot plot, String why) {
+        if (plot.hasOwner()) release(plot, why);
+        if (plot.till > 0) {
+            TwoggMarkt.LOGGER.warn("Stand {}: Kasse ohne Besitzer ({}) vor der Neuvergabe geleert", plot.id, MarktRuntime.fmt(plot.till));
+            plot.till = 0;
+        }
+        plot.release();
+    }
 
     /**
      * Stand wird frei: Kasse an den Besitzer (online sofort, sonst beim nächsten Login), auf Wunsch zurücksetzen.

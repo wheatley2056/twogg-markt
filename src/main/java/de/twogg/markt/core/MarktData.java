@@ -81,6 +81,8 @@ public final class MarktData {
             if (l.waren == null) l.waren = new ArrayList<>();
             // NaN/unendlich aus Hand-Edits ließe das Speichern scheitern; Ankauf höchstens 0,95 × Preis (seit 0.5.2)
             l.spread = Double.isFinite(l.spread) ? StockMath.spread(l.spread) : 0.6;
+            l.waren.removeIf(java.util.Objects::isNull);
+            for (Laden.Ware w : l.waren) w.spread = MarktConfig.wareSpread(w.spread);
         }
         if (zones == null) zones = new LinkedHashMap<>();
         if (jobs == null) jobs = new ArrayList<>();

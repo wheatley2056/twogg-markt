@@ -45,6 +45,24 @@ public final class Sessions {
     public static void forget(UUID id) {
         OPEN.remove(id);
         LAST_VIEW.remove(id);
+        ACTIONS.forget(id);
+    }
+
+    /**
+     * Mindestabstand zwischen Kauf, Verkauf, Liefern, Aushängen und Kasse leeren je Spieler (seit 0.7.0.s1). Öffentlich,
+     * damit Spieltests ihn abschalten können ({@code gapMs = 0}).
+     */
+    public static final de.twogg.markt.core.Throttle ACTIONS = new de.twogg.markt.core.Throttle(120);
+
+    /**
+     * Kam die letzte Aktion dieses Spielers zu kurz vorher? Dann kurze Meldung in der Aktionsleiste (ersetzt sich selbst,
+     * kein Chat) und {@code true} – der Aufrufer verwirft die Aktion ohne neue Ansicht.
+     */
+    public static boolean actionTooSoon(ServerPlayer p) {
+        if (!ACTIONS.tooSoon(p.getUUID(), System.currentTimeMillis())) return false;
+        p.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Nicht so schnell – einen Moment.")
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
+        return true;
     }
 
     public static Map<UUID, Session> all() {

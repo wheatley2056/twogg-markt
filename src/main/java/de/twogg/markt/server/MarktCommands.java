@@ -439,8 +439,10 @@ public final class MarktCommands {
                     for (var w : l.waren) say(c, " " + w.id + " Ware: " + w.name + " · " + w.unit + " Stück, Grundpreis " + MarktRuntime.fmt(w.base)
                             + " · Bestand " + w.stock + "/" + w.capacity + " (Soll " + w.target + ") · jetzt " + MarktRuntime.fmt(
                             de.twogg.markt.core.StockMath.nextSellPrice(w.base, w.stock, w.target, w.capacity, w.unit)) + " / Ankauf "
-                            + MarktRuntime.fmt(de.twogg.markt.core.StockMath.nextBuyPrice(w.base, w.stock, w.target, w.capacity, l.spread, w.unit)));
-                    if (!l.waren.isEmpty()) say(c, " Lieferung jede Woche " + l.deliveryDay + " " + l.deliveryTime + " · Ankauf = Preis × " + l.spread);
+                            + (!l.buysBack(w) ? "keiner" : MarktRuntime.fmt(de.twogg.markt.core.StockMath.nextBuyPrice(w.base, w.stock, w.target,
+                            w.capacity, l.spreadOf(w), w.unit)) + (w.spread >= 0 ? " (× " + w.spread + ")" : "") + " bis " + l.buyLimit(w)));
+                    if (!l.waren.isEmpty()) say(c, " Lieferung jede Woche " + l.deliveryDay + " " + l.deliveryTime + " · Ankauf = Preis × " + l.spread
+                            + (l.buybackToTarget ? ", nur bis zum Soll" : ", bis zum Lagerplatz"));
                     for (var b : l.buys) say(c, " " + b.id + " Ankauf: " + b.count + "× " + b.name + " für " + MarktRuntime.fmt(b.price)
                             + (b.dailyLimit > 0 ? " · " + b.dailyLimit + "/Tag" : "") + " · " + b.bought + "× angekauft");
                     return 1;
@@ -779,7 +781,7 @@ public final class MarktCommands {
         }
         ServerPlayer target = EntityArgument.getPlayer(c, "spieler");
         long now = MarktRuntime.now();
-        if (plot.hasOwner()) StallService.release(plot, "an jemand anderen vergeben");
+        StallService.takeOver(plot, "an jemand anderen vergeben");   // alte Kasse an den alten Besitzer (seit 0.7.0.s1)
         plot.owner = target.getUUID().toString();
         plot.ownerName = target.getGameProfile().name();
         plot.since = now;

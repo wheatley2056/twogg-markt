@@ -110,6 +110,8 @@ public final class ShopService {
         MarktConfig c = MarktRuntime.config();
         String msg;
         boolean error = false;
+        // Seit 0.7.0.s1: Kauf und Kasse leeren höchstens alle 120 ms je Spieler
+        if (("buy".equals(act.a) || "collect".equals(act.a)) && Sessions.actionTooSoon(p)) return;
         switch (act.a) {
             case "buy" -> {
                 String[] r = buy(p, plot, act.id, Math.max(1, Math.min(64, act.count)), act.cash, act.amount, act.value);
@@ -210,15 +212,24 @@ public final class ShopService {
         ItemStack proto = Stacks.fromJson(reg, o.item);
         if (proto.isEmpty()) return new String[]{"Diese Ware gibt es auf dem Server nicht mehr.", "x"};
         List<Container> storage = Inv.storage((ServerLevel) p.level(), plot.box);
+        if (Inv.count(storage, Inv.same(proto)) < o.count * times) return new String[]{"So viel ist nicht mehr da.", "x"};
+        // Seit 0.7.0.s1: nur so viel, wie ins Inventar passt – nichts fällt mehr bezahlt vor die Füße
+        int wanted = times;
+        times = de.twogg.markt.core.Fit.buys(Inv.room(p, proto), o.count, times);
+        if (times <= 0) return new String[]{Inv.NO_ROOM, "x"};
         int need = o.count * times;
-        if (Inv.count(storage, Inv.same(proto)) < need) return new String[]{"So viel ist nicht mehr da.", "x"};
         long total = o.price * times;
         TxResult tx = Pay.charge(p, total, cash, "markt:stand", times + "× " + o.name + " bei " + plot.name);
         if (!tx.ok()) return new String[]{tx.message(), "x"};
+        if (Inv.room(p, proto) < need) {
+            // bar bezahlt: Wechselgeld belegt Plätze – Betrag zurück aufs Konto, nichts gekauft
+            Pay.payout(p, total, false, "markt:stand", "Rückzahlung " + o.name + " bei " + plot.name + " (kein Platz im Inventar)");
+            return new String[]{Inv.NO_ROOM, "x"};
+        }
         for (ItemStack s : Inv.take(storage, Inv.same(proto), need)) Inv.give(p, s);
         long fee = MarketMath.fee(total, MarktRuntime.config().shop.feePercent);
         plot.till += total - fee;
-        EventService.recordSale(plot.owner, plot.ownerName, total);
+        EventService.recordSale(p.getUUID().toString(), plot.owner, plot.ownerName, total);
         plot.salesTotal += total;
         o.sold += times;
         MarktRuntime.markDirty();
@@ -228,6 +239,7 @@ public final class ShopService {
             op.sendOverlayMessage(Component.literal(p.getGameProfile().name() + " kauft " + need + "× " + o.name + " – "
                     + MarktRuntime.fmt(total - fee) + " in die Kasse").withStyle(ChatFormatting.GOLD));
         }
-        return new String[]{"Gekauft: " + need + "× " + o.name + " für " + MarktRuntime.fmt(total) + ".", null};
+        return new String[]{"Gekauft: " + need + "× " + o.name + " für " + MarktRuntime.fmt(total) + "."
+                + (times < wanted ? " Mehr passt nicht ins Inventar." : ""), null};
     }
 }

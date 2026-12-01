@@ -2,6 +2,36 @@
 
 
 
+## 0.7.0+26.1.2.s1 – 01.12.2026 – Lücken in Brandts Lager, Ständen und Bestenliste geschlossen (nur Server)
+
+Reines Server-Update (Kennung `.s1`): Die Clients behalten 0.7.0, der Kit-Updater bietet kein Client-Update an. Keine
+Änderung an Paketen oder Ansichten – nur andere Werte und Texte in vorhandenen Feldern.
+
+- **Brandt kauft nur bis zum Wochenbestand zurück** (`lager.buybackToTarget`, Standard an): Vorher nahm er alles bis
+  zum Lagerplatz (doppelter Wochenbestand) an, Spieler füllten diesen Platz mit Gratis-Ware (Farmwelt-Bücher, Holz,
+  Erze). Jetzt füllen Verkäufe nur auf, was vorher bei Brandt gekauft wurde; „noch Platz für n“ und „Lager voll“ im
+  Fenster rechnen mit dem Wochenbestand. Andere Läden: wie bisher bis zum Lagerplatz.
+- **Ankauf je Ware** (`lager.items[].spread`): `-1` (Standard) = `lager.spread`, `0` = Brandt kauft die Ware nicht an
+  (Zeile unter „Verkaufen“ fehlt, Verkauf wird abgelehnt), sonst eigener Faktor. Gilt im Fenster, beim Verkauf und in
+  `/markt laden info`.
+- **Einmalige Umstellung** der Einstellungen (`configVersion` 2 → 3, Kopie `markt.json.vor-0.7.0.s1`): Verzauberungsbücher
+  ohne eigenen `spread` bekommen `spread: 0` (nur Verkauf). `lager.spread`, eigene `capacity`-Werte und alles andere
+  bleiben.
+- **Standkasse:** Wer einen Stand mietet oder kauft, dessen Miete gerade abgelaufen ist (vor dem Ablauf-Takt), erbte
+  bisher die Kasse des Vormieters. Jetzt geht sie zuerst an den Vormieter (offline: beim nächsten Login); eine Kasse
+  ohne Besitzer wird geleert und geloggt. Gilt auch für `/markt stand vergeben`.
+- **Kein Platz im Inventar:** Laden und Verkaufstheke verkaufen nur, was ins Inventar passt („Nicht genug Platz im
+  Inventar.“ bzw. „Mehr passt nicht ins Inventar.“), und buchen nur dafür ab. Belegt Wechselgeld beim Barzahlen den
+  Platz, geht der Betrag aufs Konto zurück. Nichts fällt mehr bezahlt vor die Füße.
+- **Mindestabstand:** Kaufen, Verkaufen, Liefern, Aushängen, Abholen, Kasse leeren, Mieten/Kaufen eines Stands höchstens
+  alle 120 ms je Spieler; zu schnelle Klicks werden mit „Nicht so schnell – einen Moment.“ über der Hotbar verworfen.
+- **Faire Bestenliste:** „Bester Umsatz“ zählt je Käufer und Verkäufer höchstens einen Kauf pro Eventtag.
+  „Fleißigste Helfer“ zählt Aufträge erst ab 1 WLC Belohnung, nie den eigenen, und je Auftraggeber und Lieferant
+  höchstens einen Spielerauftrag pro Eventtag. Bezahlt wird weiter alles wie bisher.
+- Tests: Einheitentests (Ankauf bis zum Soll, Ankauf je Ware, Umstellung nur für Bücher ohne `spread`, Mindestabstand,
+  Inventarplatz, Bestenliste), Spieltests (Brandt nimmt über dem Wochenbestand nichts an, Bücher kaufen ja / verkaufen
+  nein, volles Inventar kauft und zahlt nichts, alte Standkasse geht an den Vormieter).
+
 ## 0.7.0+26.1.2 – 30.11.2026 – Brandts Fenster: Werkstatt, Farmwelt-Zeit, Tierheim
 
 **Client-Update** (keine `.sN`-Kennung): Der TwoGG-Kit-Updater verteilt die neue Markt-Version beim Betreten des

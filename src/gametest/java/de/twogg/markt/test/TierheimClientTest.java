@@ -59,6 +59,8 @@ public final class TierheimClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
+        de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
             if (!overlay) CHAT.add(msg);
         });

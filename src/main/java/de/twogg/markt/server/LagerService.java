@@ -67,6 +67,7 @@ public final class LagerService {
         l.deliveryTime = c.restockTime;
         l.zone = c.zone;
         l.trimSurplus = c.trimSurplus;
+        l.buybackToTarget = c.buybackToTarget;
         Set<Laden.Ware> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         int added = 0;
         List<String> skipped = new ArrayList<>();
@@ -97,10 +98,13 @@ public final class LagerService {
             w.capacity = cap;
             w.target = target;
             w.stock = Math.max(0, Math.min(w.stock, w.capacity));
+            w.spread = MarktConfig.wareSpread(it.spread);   // seit 0.7.0.s1: −1 = lager.spread, 0 = kein Ankauf
             seen.add(w);
         }
         // Waren aus der Config, die dort nicht mehr stehen, gehen weg; Waren ohne lesbares Item (Mod fehlt) bleiben liegen
         int removed = 0;
+        int buyOnly = 0;
+        for (Laden.Ware w : l.waren) if (w.managed && seen.contains(w) && !l.buysBack(w)) buyOnly++;
         for (Laden.Ware w : List.copyOf(l.waren)) {
             if (!w.managed || seen.contains(w) || Stacks.fromJson(reg, w.item).isEmpty()) continue;
             l.waren.remove(w);
@@ -112,6 +116,7 @@ public final class LagerService {
         MarktRuntime.markDirty();
         out.add(l.waren.size() + " Waren in „" + l.name + "“ (" + l.id + ")" + (added > 0 ? ", " + added + " neu" : "")
                 + (removed > 0 ? ", " + removed + " entfernt" : "") + (skipped.isEmpty() ? "" : ", " + skipped.size() + " übersprungen")
+                + (buyOnly > 0 ? ", " + buyOnly + " ohne Ankauf" : "") + (l.buybackToTarget ? " · Ankauf bis zum Wochenbestand" : " · Ankauf bis zum Lagerplatz")
                 + " · Nachschub " + when(l) + ", nächster " + nextText(l, now) + ".");
         for (String s : skipped) out.add("unbekanntes Item (Mod fehlt oder ID falsch), übersprungen: " + s);
         if (!l.sells.isEmpty()) out.add("Achtung: " + l.sells.size() + " Verkaufszeilen ohne Bestand (unbegrenzt) – entfernen mit /markt laden entfernen " + l.id + " <zeile>.");

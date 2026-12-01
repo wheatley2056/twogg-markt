@@ -30,7 +30,7 @@ Werte, leere Listeneinträge, Prozente außerhalb 0–100).
 
 | Feld | Typ | Standard | Bedeutung |
 |---|---|---|---|
-| `configVersion` | int | `2` | Stand der Datei (seit 0.6.0). Fehlt das Feld (Datei von vor 0.6.0), läuft beim Start einmal die Umstellung, siehe unten. Nicht von Hand ändern. |
+| `configVersion` | int | `3` | Stand der Datei (2 seit 0.6.0, 3 seit 0.7.0.s1). Fehlt das Feld (Datei von vor 0.6.0) oder ist es kleiner, läuft beim Start einmal die Umstellung, siehe unten. Nicht von Hand ändern. |
 | `title` | String | `"Weihnachtsmarkt"` | Fenstertitel der Standübersicht, Untertitel von Ankauf und Auftragsbrett |
 | `subtitle` | String | `"Winterland"` | Untertitel der Standübersicht |
 | `accent` | `#RRGGBB` | `"#EE5A4F"` | Akzentfarbe aller Markt-Fenster |
@@ -179,7 +179,8 @@ verkauf|ankauf`) sind in diesem Laden gesperrt.
 | `name` / `subtitle` | String | `"Materiallager"` / `"Brandts Lager"` | Fenstertitel und Untertitel (dahinter steht automatisch „Nachschub jeden Sonntag 06:00“) |
 | `restockDay` / `restockTime` / `zone` | String | `"SUNDAY"` / `"06:00"` / `"Europe/Berlin"` | Wöchentlicher Nachschub. Ortszeit, auch über Sommer-/Winterzeit. War der Server zum Termin aus, kommt der Nachschub einmal beim nächsten Start. |
 | `trimSurplus` | boolean | `false` | Nachschub füllt jede Ware bis zum Wochenbestand auf (nicht obendrauf). `false`: Was Spieler darüber hinaus verkauft haben, bleibt liegen. `true`: Überschuss geht mit dem Schiff zurück. |
-| `spread` | double | `0.6` | Rückkauf = Verkaufspreis beim gleichen Bestand × `spread` (höchstens 0,95) |
+| `spread` | double | `0.6` | Rückkauf = Verkaufspreis beim gleichen Bestand × `spread` (höchstens 0,95). Einzelne Waren können eigene Werte haben (`items[].spread`). |
+| `buybackToTarget` | boolean | `true` | Seit 0.7.0.s1: Brandt kauft eine Ware nur an, bis ihr Bestand wieder beim Wochenbestand (`weekly`) steht – nicht bis zum Lagerplatz. Spieler füllen per Verkauf also nur auf, was vorher bei Brandt gekauft wurde. `false`: bis zum Lagerplatz (Verhalten bis 0.7.0). |
 | `capacityFactor` | double | `2.0` | Lagerplatz = Wochenbestand × Faktor, wenn eine Ware keinen eigenen `capacity` hat |
 | `items` | Liste | 107 Waren | siehe unten |
 
@@ -187,12 +188,15 @@ verkauf|ankauf`) sind in diesem Laden gesperrt.
 `{"id": "minecraft:enchanted_book", "count": 1, "components": {"minecraft:stored_enchantments": {"minecraft:mending": 1}}}`
 – gehandelt wird dann nur genau dieses Item), `name` (Anzeige, leer = Item-Name), `unit` (Stück pro Kauf/Verkauf),
 `price` (Coins für die erste Einheit, wenn der Bestand beim Wochenbestand steht), `weekly` (Wochenbestand in Stück),
-`capacity` (Lagerplatz in Stück, 0 = `weekly × capacityFactor`).
+`capacity` (Lagerplatz in Stück, 0 = `weekly × capacityFactor`), `spread` (seit 0.7.0.s1, eigener Ankauffaktor:
+`-1` = Standard, `lager.spread` gilt; `0` = Brandt kauft die Ware **nicht** an, sie steht nur unter „Kaufen“; sonst wie
+`lager.spread`, höchstens 0,95). Die Vorlage setzt die Verzauberungsbücher auf `spread: 0`.
 
 **Preis nach Bestand** (wie seit 0.5.0): Beim Wochenbestand gilt `price`. Je weniger da ist, desto teurer (leer etwa
 doppelt), je voller durch Verkäufe der Spieler, desto billiger (voller Lagerplatz etwa halb). Jede Einheit einzeln zum
 Bestand nach dem Handel, gerundet zugunsten von Brandt – Kaufen und Zurückverkaufen bringt nie Gewinn. Spieler können
-alles von der Liste an Brandt verkaufen, bis der Lagerplatz voll ist. Beim Abgleich prüft der Server, dass die
+alles von der Liste (außer Waren mit `spread: 0`) an Brandt verkaufen – seit 0.7.0.s1 bis der Wochenbestand wieder
+erreicht ist (`buybackToTarget`), sonst bis der Lagerplatz voll ist. Beim Abgleich prüft der Server, dass die
 Ankaufstelle (`buyer.items`) je Stück nicht mehr zahlt, als Brandt mindestens verlangt (auch Roherz → Barren); sonst
 steht eine „Warnung Geldpumpe“ im Log und bei `/markt lager`.
 
@@ -441,6 +445,18 @@ Besitzer = eingetragener Besitzer (zähmbare), sonst der Tag.
 Das Log zeigt jede Änderung (`Markt-Einstellungen: …`, `Markt-Weltdaten: …`, `Brandts Lager: …`). Zurück auf 0.5.2:
 Server stoppen, die `.vor-0.6.0`-Dateien zurückkopieren.
 
+## Umstellung auf 0.7.0.s1 (einmalig beim ersten Start)
+
+Einstellungen mit `configVersion: 2`: Kopie `config/twogg-markt/markt.json.vor-0.7.0.s1`, dann bekommt jede Ware in
+`lager.items`, die ein **Verzauberungsbuch** ist (`item` oder `stack.id` = `minecraft:enchanted_book`) und **noch
+keinen eigenen `spread`** hat, `spread: 0` (nur Verkauf). Bücher mit eigenem Wert (z. B. `0.2`) und alle anderen Waren
+bleiben, wie sie sind; ebenso `lager.spread`, die eigenen `capacity`-Werte, Preise und Wochenbestände.
+`lager.buybackToTarget` fehlt in der alten Datei und gilt damit als `true`. Die Datei wird mit `configVersion: 3`
+(dabei jede Ware mit ihrem `spread`, Standard `-1`) neu geschrieben; die Umstellung läuft nur einmal – wer ein Buch
+danach wieder auf Ankauf stellt, behält das. Das Log zeigt „Markt-Einstellungen: n Verzauberungsbücher in Brandts
+Lager auf „nur Verkauf“ gestellt (spread 0).“ Zurück auf 0.7.0: Server stoppen, `.vor-0.7.0.s1` zurückkopieren (0.7.0
+ignoriert die neuen Felder aber auch einfach).
+
 ## Weltdaten `<welt>/twogg-markt/markt.json`
 
 Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), Zeiten in ms seit Epoch.
@@ -448,7 +464,7 @@ Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), 
 | Feld | Inhalt |
 |---|---|
 | `version` | Stand der Weltdaten (2 seit 0.6.0) |
-| `laeden` | Server-Läden: ID → `name`, `subtitle`, `open`, `sells`/`buys` (feste Zeilen), `waren` (`id`, `item`, `name`, `unit`, `base` Zehntel bei Soll, `capacity`, `target`, `stock`, `sold`, `bought`, `managed` = aus `lager.items`), `spread`, `deliveryDay`/`deliveryTime`/`zone`, `lastDelivery`, `trimSurplus` |
+| `laeden` | Server-Läden: ID → `name`, `subtitle`, `open`, `sells`/`buys` (feste Zeilen), `waren` (`id`, `item`, `name`, `unit`, `base` Zehntel bei Soll, `capacity`, `target`, `stock`, `sold`, `bought`, `managed` = aus `lager.items`, `spread` = eigener Ankauffaktor seit 0.7.0.s1, −1 = der des Ladens), `spread`, `deliveryDay`/`deliveryTime`/`zone`, `lastDelivery`, `trimSurplus`, `buybackToTarget` (seit 0.7.0.s1; Brandts Lager aus der Config, andere Läden `false`) |
 | `plots` | Stand-ID → Stand: `name`, `note`, `box` (`dim`, `minX`…`maxZ`, Grenzen einschließlich), `mode` (`RENT`, `BUY`, `BOTH`, `LOCKED`), `rentPrice`/`buyPrice` (€), `maxPeriods`, `owner` (UUID), `ownerName`, `bought`, `rentedUntil`, `periodPaid`, `boughtFor`, `since`, `warned`, `helpers` (UUID → Name), `shopOpen` (Stand geöffnet, Standard `true`), `offers`, `till` (Kasse), `salesTotal`, `nextOffer` |
 | `offers[]` | `id`, `item` (ItemStack als JSON mit allen Daten-Komponenten, Anzahl 1), `name`, `count`, `price` (Zehntel), `sold` |
 | `zones` | Räumzonen: ID → `name`, `box` |
@@ -458,7 +474,7 @@ Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), 
 | `day`, `daily` | Tageszähler pro Spieler (Ankauf je Item, Schnee); werden bei Datumswechsel (Serverzeit) geleert |
 | `pending` | Vorgemerkte Auszahlungen pro UUID: `amount`, `name`, `reasons` |
 | `pickup` | Abholfächer pro UUID: Liste von ItemStacks als JSON (Aufträge, Wichteln) |
-| `event` | `phase` (`CLOSED`, `OPENING`, `OPEN`, `FINALE`), `round`, `startedAt`, `endsAt`, `phaseUntil`, `windowKey`, `stats` (UUID → `name`, `sales`, `snow`, `jobs`, `gifts`), `votes` (UUID → Stand), `tickets`, `pot`, `wichtel`, `giftsFound`, `lastResults`, `lastEnded` |
+| `event` | `phase` (`CLOSED`, `OPENING`, `OPEN`, `FINALE`), `round`, `startedAt`, `endsAt`, `phaseUntil`, `windowKey`, `stats` (UUID → `name`, `sales`, `snow`, `jobs`, `gifts`), `votes` (UUID → Stand), `tickets`, `pot`, `wichtel`, `giftsFound`, `counted` (seit 0.7.0.s1: schon gezählte Paare je Eventtag für die Bestenliste, `s|Tag|Käufer|Verkäufer` und `j|Tag|Auftraggeber|Lieferant`), `lastResults`, `lastEnded` |
 | `area` | Marktgelände (Box) oder null |
 | `leaderboard`, `leaderboardHolo` | Ort und UUID der Bestenliste-Tafel |
 | `adventYear`, `advent` | Jahr und geöffnete Türchen pro Spieler (`/markt advent zuruecksetzen` leert sie) |

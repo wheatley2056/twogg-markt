@@ -11,8 +11,11 @@ import java.util.List;
  * Nachkommastelle, Preise für Stände in der Referenzwährung (€) des Economy-Profils.
  */
 public final class MarktConfig {
-    /** Stand der Einstellungsdatei: 0 = vor 0.6.0 (Feld fehlt), 2 = seit 0.6.0. Siehe {@link #migrate()}. */
-    public static final int VERSION = 2;
+    /**
+     * Stand der Einstellungsdatei: 0 = vor 0.6.0 (Feld fehlt), 2 = seit 0.6.0, 3 = seit 0.7.0.s1 (Verzauberungsbücher in
+     * Brandts Lager ohne Ankauf). Siehe {@link #migrate()}.
+     */
+    public static final int VERSION = 3;
     public int configVersion;
 
     public String title = "Weihnachtsmarkt";
@@ -400,8 +403,14 @@ public final class MarktConfig {
         public String zone = "Europe/Berlin";
         /** Überschuss (von Spielern über den Wochenbestand verkauft) beim Nachschub mitnehmen; Standard: bleibt liegen. */
         public boolean trimSurplus = false;
-        /** Rückkauf = Verkaufspreis × spread (höchstens 0,95). */
+        /** Rückkauf = Verkaufspreis × spread (höchstens 0,95). Einzelne Waren können eigene Werte haben ({@link LagerItem#spread}). */
         public double spread = 0.6;
+        /**
+         * Seit 0.7.0.s1: Brandt kauft eine Ware nur an, bis ihr Bestand wieder beim Wochenbestand ({@code weekly}) steht –
+         * nicht mehr bis zum Lagerplatz. Kaufen Spieler bei Brandt, sinkt der Bestand, und Spieler füllen ihn per Verkauf
+         * höchstens wieder bis zum Wochenbestand auf. {@code false} = bis zum Lagerplatz (Verhalten bis 0.7.0).
+         */
+        public boolean buybackToTarget = true;
         /** Lagerplatz = Wochenbestand × capacityFactor, wenn eine Ware keinen eigenen {@code capacity} hat. */
         public double capacityFactor = 2.0;
         public List<LagerItem> items = new ArrayList<>();
@@ -426,6 +435,11 @@ public final class MarktConfig {
         public long weekly = 64;
         /** Lagerplatz in Stück (Obergrenze für Verkäufe der Spieler); 0 = weekly × capacityFactor. */
         public long capacity;
+        /**
+         * Eigener Ankauffaktor (seit 0.7.0.s1): −1 = {@code lager.spread} gilt, 0 = Brandt kauft die Ware nicht an (nur
+         * Verkauf), sonst wie {@code lager.spread} (höchstens 0,95).
+         */
+        public double spread = -1;
 
         public LagerItem() {}
 
@@ -476,6 +490,7 @@ public final class MarktConfig {
     private static LagerItem bookItem(String enchantment, int level, String name, double price, long weekly) {
         LagerItem i = new LagerItem("minecraft:enchanted_book", name, 1, price, weekly);
         i.stack = book(enchantment, level);
+        i.spread = 0;   // seit 0.7.0.s1: Bücher nur verkaufen (Dorfbewohner der Farmwelt liefern sie fast umsonst)
         return i;
     }
 
@@ -612,20 +627,52 @@ public final class MarktConfig {
     public List<String> migrate() {
         List<String> out = new ArrayList<>();
         if (configVersion >= VERSION) return out;
-        if (lager == null) {
-            lager = defaultLager();
-            out.add("Brandts Lager eingerichtet: " + lager.items.size() + " Waren mit Wochenbestand, Nachschub jeden Sonntag "
-                    + lager.restockTime + " (" + lager.zone + "), Laden „" + lager.laden + "“.");
+        if (configVersion < 2) {
+            if (lager == null) {
+                lager = defaultLager();
+                out.add("Brandts Lager eingerichtet: " + lager.items.size() + " Waren mit Wochenbestand, Nachschub jeden Sonntag "
+                        + lager.restockTime + " (" + lager.zone + "), Laden „" + lager.laden + "“.");
+            }
+            if (jobs != null && jobs.pool != null) {
+                int before = jobs.pool.size();
+                jobs.pool.removeIf(t -> t != null && isSampleJob(t.title, t.item));
+                int removed = before - jobs.pool.size();
+                if (removed > 0) out.add(removed + " Beispielaufträge aus dem Auftrags-Pool entfernt (eigene Vorlagen: " + jobs.pool.size() + ").");
+            }
         }
-        if (jobs != null && jobs.pool != null) {
-            int before = jobs.pool.size();
-            jobs.pool.removeIf(t -> t != null && isSampleJob(t.title, t.item));
-            int removed = before - jobs.pool.size();
-            if (removed > 0) out.add(removed + " Beispielaufträge aus dem Auftrags-Pool entfernt (eigene Vorlagen: " + jobs.pool.size() + ").");
+        if (configVersion < 3 && lager != null && lager.items != null) {
+            // Seit 0.7.0.s1: Verzauberungsbücher kauft Brandt nicht mehr an – nur Bücher ohne eigenen Ankauffaktor
+            int books = 0;
+            for (LagerItem i : lager.items) {
+                if (i == null || !isEnchantedBook(i) || (Double.isFinite(i.spread) && i.spread >= 0)) continue;
+                i.spread = 0;
+                books++;
+            }
+            if (books > 0) out.add(books + " Verzauberungsbücher in Brandts Lager auf „nur Verkauf“ gestellt (spread 0).");
         }
         out.add("Einstellungen von Version " + configVersion + " auf " + VERSION + " gebracht.");
         configVersion = VERSION;
         return out;
+    }
+
+    /** Ware ist ein Verzauberungsbuch (Item-ID oder Stapel mit {@code "id": "minecraft:enchanted_book"}). */
+    static boolean isEnchantedBook(LagerItem i) {
+        String book = "minecraft:enchanted_book";
+        if (book.equals(i.item) || "enchanted_book".equals(i.item)) return true;
+        if (i.stack != null && i.stack.isJsonObject() && i.stack.getAsJsonObject().has("id")) {
+            try {
+                String id = i.stack.getAsJsonObject().get("id").getAsString();
+                return book.equals(id) || "enchanted_book".equals(id);
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /** Ankauffaktor einer Ware säubern: NaN/negativ = −1 (Laden gilt), sonst höchstens 0,95 (seit 0.7.0.s1). */
+    public static double wareSpread(double v) {
+        return Double.isFinite(v) && v >= 0 ? StockMath.spread(v) : -1;
     }
 
     /** Vorlage mit Weihnachtsmarkt-Werten für Winterland (Kurs 10 €: 1 WLC ≈ 10 €, Stundenlohn 1,5 WLC). */
@@ -803,6 +850,7 @@ public final class MarktConfig {
             i.price = Double.isFinite(i.price) ? Math.max(0.1, Math.min(1_000_000, i.price)) : 0.1;
             i.weekly = Math.max(0, Math.min(10_000_000, i.weekly));
             i.capacity = Math.max(0, Math.min(20_000_000, i.capacity));
+            i.spread = wareSpread(i.spread);
         }
     }
 

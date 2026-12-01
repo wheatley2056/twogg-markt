@@ -29,6 +29,14 @@ public final class MarktEvent {
     public List<Gift> wichtel = new ArrayList<>();
     /** „uuid@x,y,z“ gefundener Geschenke in diesem Event. */
     public List<String> giftsFound = new ArrayList<>();
+    /**
+     * Seit 0.7.0.s1: schon gezählte Paare je Eventtag für die Bestenliste – {@code s|Tag|Käufer|Verkäufer} (Umsatz) und
+     * {@code j|Tag|Auftraggeber|Lieferant} (Spieleraufträge). Jedes Paar zählt höchstens einmal am Tag.
+     */
+    public java.util.Set<String> counted = new java.util.HashSet<>();
+
+    /** Aufträge zählen für die Bestenliste erst ab dieser Belohnung (Zehntel, 1 WLC, seit 0.7.0.s1). */
+    public static final long MIN_JOB_REWARD = 10;
 
     /** Ergebnisse des letzten Events (für die Anzeige). */
     public List<String> lastResults = new ArrayList<>();
@@ -58,9 +66,31 @@ public final class MarktEvent {
         return s;
     }
 
+    /**
+     * Zählt dieser Verkauf für „Bester Umsatz“? (seit 0.7.0.s1) Nur der erste Kauf je Käufer bei diesem Verkäufer und
+     * Eventtag, nie beim eigenen Stand – Scheinkäufe zwischen zwei Spielern bringen so höchstens einen Kauf am Tag.
+     */
+    public boolean countSale(String buyer, String seller, String day) {
+        if (buyer == null || seller == null || buyer.isEmpty() || seller.isEmpty() || buyer.equals(seller)) return false;
+        return counted.add("s|" + day + "|" + buyer + "|" + seller);
+    }
+
+    /**
+     * Zählt dieser erledigte Auftrag für „Fleißigste Helfer“? (seit 0.7.0.s1) Nur mit Belohnung ab 1 WLC
+     * ({@link #MIN_JOB_REWARD}), nie der eigene Auftrag, und bei Spieleraufträgen höchstens einer je Auftraggeber,
+     * Lieferant und Eventtag. Marktaufträge ({@code poster} leer) zählen ab 1 WLC immer.
+     */
+    public boolean countJob(long rewardTenths, String poster, String deliverer, String day) {
+        if (rewardTenths < MIN_JOB_REWARD || deliverer == null || deliverer.isEmpty()) return false;
+        if (poster == null || poster.isEmpty()) return true;
+        if (poster.equals(deliverer)) return false;
+        return counted.add("j|" + day + "|" + poster + "|" + deliverer);
+    }
+
     /** Neues Event: Zähler leeren. */
     public void reset() {
         stats.clear();
+        counted.clear();
         votes.clear();
         tickets.clear();
         pot = 0;
@@ -84,6 +114,7 @@ public final class MarktEvent {
         if (wichtel == null) wichtel = new ArrayList<>();
         wichtel.removeIf(g -> g == null || g.item == null || g.from == null);
         if (giftsFound == null) giftsFound = new ArrayList<>();
+        if (counted == null) counted = new java.util.HashSet<>();
         if (lastResults == null) lastResults = new ArrayList<>();
     }
 }

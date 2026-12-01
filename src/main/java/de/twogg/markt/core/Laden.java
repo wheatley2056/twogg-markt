@@ -38,6 +38,11 @@ public final class Laden {
      * Lager setzt es aus der Config ({@code lager.trimSurplus}, Standard aus: nur auffüllen).
      */
     public boolean trimSurplus = true;
+    /**
+     * Ankauf nur bis zum Soll statt bis zum Lagerplatz (seit 0.7.0.s1). Brandts Lager setzt es aus der Config
+     * ({@code lager.buybackToTarget}, Standard an); andere Läden: aus (wie bisher).
+     */
+    public boolean buybackToTarget;
 
     /** Eine Ware mit Lager: Preise in Zehnteln je Einheit ({@code unit} Stück), Bestände in Stück. */
     public static final class Ware {
@@ -53,6 +58,23 @@ public final class Laden {
         public long bought;
         /** Seit 0.6.0: Ware kommt aus {@code lager.items} der Config (wird beim Abgleich geändert oder entfernt). */
         public boolean managed;
+        /** Eigener Ankauffaktor (seit 0.7.0.s1): −1 = der des Ladens, 0 = kein Ankauf (nur Verkauf). */
+        public double spread = -1;
+    }
+
+    /** Ankauffaktor dieser Ware (eigener oder der des Ladens, seit 0.7.0.s1). */
+    public double spreadOf(Ware w) {
+        return StockMath.wareSpread(w.spread, spread);
+    }
+
+    /** Kauft der Laden diese Ware überhaupt an? (seit 0.7.0.s1: Ware mit {@code spread} 0 nicht) */
+    public boolean buysBack(Ware w) {
+        return spreadOf(w) > 0;
+    }
+
+    /** Bis zu welchem Bestand der Laden diese Ware ankauft (Soll oder Lagerplatz, seit 0.7.0.s1). */
+    public long buyLimit(Ware w) {
+        return StockMath.buyLimit(w.target, w.capacity, buybackToTarget);
     }
 
     public Ware ware(String id) {

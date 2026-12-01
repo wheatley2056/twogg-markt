@@ -52,6 +52,8 @@ public final class StandkaufClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
+        de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
         TestWorldSave save;
         BlockPos base;
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
@@ -94,6 +96,15 @@ public final class StandkaufClientTest implements FabricClientGameTest {
             ctx.waitTicks(10);
             press(ctx, "Kaufen", true);
             ctx.waitTicks(3);
+            // 0.7.0.s1: Vormieter, dessen Miete gerade abgelaufen ist (der Ablauf-Takt kam noch nicht), mit 5,5 WLC in der Kasse
+            sp.getServer().runOnServer(s -> {
+                Plot p = MarktRuntime.data().plots.get("lebkuchen");
+                p.owner = OLD_OWNER;
+                p.ownerName = "Altmieter";
+                p.rentedUntil = MarktRuntime.now() - 1000;
+                p.periodPaid = 10;
+                p.till = 55;
+            });
             press(ctx, "Wirklich kaufen", true);
             ctx.waitTicks(15);
             ctx.takeScreenshot("standkauf-01-gekauft");
@@ -102,6 +113,13 @@ public final class StandkaufClientTest implements FabricClientGameTest {
                 return p.isOwner(player(s).getUUID().toString(), MarktRuntime.now()) && p.bought;
             });
             check(owned, "Stand wurde nicht gekauft");
+            // 0.7.0.s1: Die alte Kasse geht an den Vormieter (offline: vorgemerkt), nie an den neuen Besitzer
+            String till = sp.getServer().computeOnServer(s -> {
+                Plot p = MarktRuntime.data().plots.get("lebkuchen");
+                var pend = MarktRuntime.data().pending.get(OLD_OWNER);
+                return p.till + ":" + (pend == null ? -1 : pend.amount);
+            });
+            check(till.equals("0:55"), "Alte Standkasse an den Vormieter (Kasse:vorgemerkt): " + till);
             counters(ctx, sp, 1, "direkt nach dem Kauf");
             press(ctx, "Fertig", false);
             ctx.waitFor(mc -> mc.screen == null, 100);
@@ -315,6 +333,9 @@ public final class StandkaufClientTest implements FabricClientGameTest {
         System.out.println("[STANDKAUF-TEST] " + when + ": Theken Server " + server + ", Client " + client);
         check(server == want && client == want, "Theken " + when + ": Server " + server + ", Client " + client + " (erwartet " + want + ")");
     }
+
+    /** Vormieter des Teststands (offline). */
+    private static final String OLD_OWNER = "00000000-0000-4000-8000-00000000a17e";
 
     private static void check(boolean ok, String msg) {
         if (!ok) throw new AssertionError(msg);

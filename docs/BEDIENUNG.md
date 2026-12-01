@@ -56,6 +56,9 @@ Regeln beim Mieten und Kaufen:
 - **Zurückgeben** (Kauf): Der Markt zahlt `buybackPercent` (50 %) des Kaufpreises zurück.
 - Kurz vor Ablauf kommt eine Nachricht (1 Stunde und 10 Minuten vorher). Danach ist der Stand frei, die Kasse wird
   ausgezahlt (offline: beim nächsten Login), Angebote und Helfer werden gelöscht.
+- Seit 0.7.0.s1: Mietet oder kauft jemand einen Stand, dessen Miete gerade erst abgelaufen ist (bevor der Server ihn
+  freigegeben hat), geht die alte Kasse zuerst an den Vormieter (offline: beim nächsten Login). Der neue Besitzer
+  übernimmt nie eine fremde Kasse.
 
 ### Bauen im Stand
 
@@ -139,6 +142,13 @@ Statt fester Preise kann ein Laden **Waren mit Lagerbestand** führen. Jede Ware
   Läden mit (wie bisher); in Brandts Lager bleibt er liegen (`lager.trimSurplus`). War der Server zum Termin aus, kommt
   die Lieferung einmal beim nächsten Start.
 - Im Fenster steht je Ware „Lager knapp/normal/gut gefüllt/voll“, beim Ankauf „noch Platz für n“.
+- **Kein Platz im Inventar (seit 0.7.0.s1):** Gekauft wird nur, was ins Inventar passt (freie Plätze und angefangene
+  Stapel derselben Ware). Passt nichts: „Nicht genug Platz im Inventar.“ und es wird nichts abgebucht; passt nur ein
+  Teil, wird nur dieser Teil gekauft und bezahlt („Mehr passt nicht ins Inventar.“). Nichts fällt mehr bezahlt vor die
+  Füße. Das gilt auch an den Verkaufstheken der Stände.
+- **Nicht so schnell (seit 0.7.0.s1):** Zwischen zwei Käufen, Verkäufen, Lieferungen, Aushängen oder Kasse leeren
+  liegen je Spieler mindestens 120 ms. Ein zu schneller Klick wird verworfen, über der Hotbar steht kurz „Nicht so
+  schnell – einen Moment.“
 
 #### Brandts Lager (seit 0.6.0)
 
@@ -151,10 +161,14 @@ bemessen), der **jeden Sonntag um 06:00 (Europe/Berlin)** wieder aufgefüllt wir
 
 - **Preis:** Im Fenster steht beim vollen Wochenbestand der Preis aus der Liste. Je weniger noch da ist, desto teurer
   (leer etwa doppelt), je voller durch Verkäufe der Spieler, desto billiger.
-- **Verkaufen an Brandt:** Alles von der Liste nimmt er zurück, zu etwa 60 % des Verkaufspreises beim gleichen Bestand
-  (`lager.spread`), und das hebt seinen Bestand – aber nur bis zum **Lagerplatz** (doppelter Wochenbestand). Danach
-  „Lager voll“. Was Spieler über den Wochenbestand hinaus verkauft haben, bleibt beim Nachschub liegen und wird billiger
-  weiterverkauft.
+- **Verkaufen an Brandt:** Was auf der Liste steht, nimmt er zurück, zum Verkaufspreis beim gleichen Bestand ×
+  `lager.spread` (auf dem Server 0,4), und das hebt seinen Bestand – seit 0.7.0.s1 aber nur, bis wieder der
+  **Wochenbestand** da ist (`lager.buybackToTarget`). Brandt kauft also nur zurück, was Spieler vorher bei ihm gekauft
+  haben; danach „Lager voll – nimmt nichts mehr an“, und die Zeile „noch Platz für n“ zeigt, wie viel bis zum
+  Wochenbestand fehlt. (Bis 0.7.0 ging es bis zum Lagerplatz, dem doppelten Wochenbestand.)
+- **Nur Verkauf (seit 0.7.0.s1):** Waren mit eigenem `spread` 0 kauft Brandt nicht an – sie stehen nur unter „Kaufen“,
+  nicht unter „Verkaufen“. Das gilt für die **Verzauberungsbücher** (Dorfbewohner der Farmwelt liefern sie fast
+  umsonst).
 - **Kein Gewinn aus Hin und Her:** Kaufen und sofort zurückverkaufen (oder umgekehrt) bringt nie Geld (wie seit 0.5.2).
   Die Ankaufstelle zahlt je Stück nie mehr, als Brandt mindestens verlangt (auch Roherz → Barren).
 - Seltenes ist knapp und teuer: Reparatur 25 WLC (4 pro Woche), Huschen III 20 WLC, Schallplatten etwa 12–15 WLC,
@@ -351,7 +365,17 @@ vorgemerkt). Lose werden seit 0.6.1 sofort gespeichert. Ein neues Event leert Lo
 
 Kategorien: **Schönster Stand** (Stimmen, Preis an den Besitzer), **Bester Umsatz** (Verkäufe an der eigenen Theke),
 **Fleißigste Helfer** (erledigte Aufträge), **Räumdienst** (geräumte Schneeblöcke), **Geschenkesuche**. Gezählt
-wird nur während des Events. Platz 1–3 bekommen `event.prizes` (10 / 5 / 2,5 WLC). Wer offline ist, bekommt den
+wird nur während des Events.
+
+Fair zählen (seit 0.7.0.s1), damit zwei Spieler sich nicht gegenseitig nach oben schieben:
+
+- **Bester Umsatz:** Jeder Käufer zählt bei einem Verkäufer höchstens **einmal pro Eventtag** (der erste Kauf mit
+  seinem Betrag). Weitere Käufe desselben Käufers am selben Stand werden normal bezahlt und landen in der Kasse, zählen
+  aber an diesem Tag nicht mehr für die Bestenliste. Viele verschiedene Kunden zählen also, Scheinkäufe hin und her nicht.
+- **Fleißigste Helfer:** Ein Auftrag zählt nur mit mindestens **1 WLC** Belohnung und nie der eigene. Von
+  Spieleraufträgen zählt höchstens **einer je Auftraggeber und Lieferant pro Eventtag**; Marktaufträge (ab 1 WLC)
+  zählen immer.
+- Eventtag = Kalendertag (Serverzeit) innerhalb des laufenden Events. Platz 1–3 bekommen `event.prizes` (10 / 5 / 2,5 WLC). Wer offline ist, bekommt den
 Preis beim nächsten Login. Die Seite **Event** in `/markt` zeigt Restzeit, Öffnungszeiten, eigene Lose, Stimme,
 Wichtelgeschenk und die Bestenlisten (Pfeile blättern); nach dem Event das letzte Ergebnis.
 

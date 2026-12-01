@@ -47,10 +47,12 @@ public final class Store {
             // Seit 0.6.1.s2: ebenso Abschnitt „tierheim“ (Brandts Tierheim)
             boolean addTierheim = !top.has("tierheim");
             // Seit 0.6.0: Datei von vor 0.6.0 einmal hochziehen (Brandts Lager, Auftrags-Pool), Original als Kopie behalten
+            int from = c.configVersion;
             java.util.List<String> migrated = c.migrate();
             c.sanitize();
             if (!migrated.isEmpty()) {
-                keepCopy(f, MIGRATION_SUFFIX);
+                // Kopie vor der Umstellung: vor 0.6.0 (Version 0/1) bzw. vor 0.7.0.s1 (Version 2)
+                keepCopy(f, from < 2 ? MIGRATION_SUFFIX : MIGRATION_SUFFIX_S1);
                 saveConfig(c);
                 for (String m : migrated) TwoggMarkt.LOGGER.info("Markt-Einstellungen: {}", m);
             } else if (addWerkstatt || addTierheim) {
@@ -85,6 +87,8 @@ public final class Store {
 
     /** Endung der Kopie vor der einmaligen Umstellung auf 0.6.0 ({@code markt.json.vor-0.6.0}). */
     public static final String MIGRATION_SUFFIX = ".vor-0.6.0";
+    /** Endung der Kopie vor der Umstellung auf 0.7.0.s1 (Bücher ohne Ankauf, {@code markt.json.vor-0.7.0.s1}). */
+    public static final String MIGRATION_SUFFIX_S1 = ".vor-0.7.0.s1";
 
     /** Kopie {@code <datei><suffix>} anlegen, wenn es sie noch nicht gibt (eine ältere Kopie wird nie überschrieben). */
     public static void keepCopy(Path f, String suffix) {

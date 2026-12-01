@@ -467,10 +467,20 @@ public final class EventService {
 
     // ------------------------------------------------------------------ Statistik, Stimmen
 
-    public static void recordSale(String owner, String name, long amount) {
-        if (!running() || owner.isEmpty()) return;
+    /**
+     * Verkauf am Stand für die Bestenliste (seit 0.7.0.s1 mit Käufer): Jedes Paar Käufer → Verkäufer zählt höchstens einmal
+     * je Eventtag ({@link MarktEvent#countSale}), damit zwei Spieler keine Scheinkäufe hin und her schieben.
+     */
+    public static void recordSale(String buyer, String owner, String name, long amount) {
+        if (!running() || owner == null || owner.isEmpty()) return;
+        if (!ev().countSale(buyer, owner, statsDay())) return;
         ev().stats(owner, name).sales += amount;
         MarktRuntime.markDirty();
+    }
+
+    /** Eventtag für die Paar-Regel der Bestenliste: Runde und Kalendertag (Zeitzone des Servers wie die Öffnungszeiten). */
+    static String statsDay() {
+        return ev().round + ":" + java.time.LocalDate.now(java.time.ZoneId.systemDefault());
     }
 
     public static void recordSnow(ServerPlayer p) {
@@ -478,9 +488,16 @@ public final class EventService {
         ev().stats(p.getUUID().toString(), p.getGameProfile().name()).snow++;
     }
 
-    public static void recordJob(ServerPlayer p) {
+    /**
+     * Erledigter Auftrag für die Bestenliste (seit 0.7.0.s1): nur ab 1 WLC Belohnung, nie der eigene, Spieleraufträge
+     * höchstens einer je Auftraggeber und Lieferant am Eventtag ({@link MarktEvent#countJob}).
+     */
+    public static void recordJob(ServerPlayer p, de.twogg.markt.core.Job j) {
         if (!running()) return;
-        ev().stats(p.getUUID().toString(), p.getGameProfile().name()).jobs++;
+        String me = p.getUUID().toString();
+        if (!ev().countJob(j.reward, j.system ? "" : j.poster, me, statsDay())) return;
+        ev().stats(me, p.getGameProfile().name()).jobs++;
+        MarktRuntime.markDirty();
     }
 
     public static void recordGift(ServerPlayer p) {

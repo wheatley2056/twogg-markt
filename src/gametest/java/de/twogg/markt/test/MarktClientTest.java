@@ -49,6 +49,8 @@ public final class MarktClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
+        de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
         try (TestSingleplayerContext sp = ctx.worldBuilder().adjustSettings(ui -> ui.setAllowCommands(true)).create()) {
             sp.getClientLevel().waitForChunksRender();
             sp.getServer().runCommand("time set noon");
@@ -731,7 +733,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             buy.count = 2;
             de.twogg.markt.server.LadenService.handle(p, buy);
             String r = w.stock + ":" + (bal - Economy.balance(p) == expect) + ":" + p.getInventory().countItem(Items.DIAMOND);
-            // 200 Diamanten verkaufen: nur bis zum Lagerplatz (2 × Wochenbestand)
+            // 192 Diamanten verkaufen: seit 0.7.0.s1 nur bis zum Wochenbestand (lager.buybackToTarget), nicht bis zum Lagerplatz
             p.getInventory().add(new ItemStack(Items.DIAMOND, 64));
             p.getInventory().add(new ItemStack(Items.DIAMOND, 64));
             p.getInventory().add(new ItemStack(Items.DIAMOND, 64));
@@ -748,7 +750,95 @@ public final class MarktClientTest implements FabricClientGameTest {
             r += "/" + w.stock;
             return r;
         });
-        check(flow.equals("82:true:2/168:168:108/168/84"), "Brandt: Kauf, Verkauf bis Lagerplatz, Nachschub: " + flow);
+        check(flow.equals("82:true:2/84:168:192/84/84"), "Brandt: Kauf, Verkauf nur bis zum Wochenbestand, Nachschub: " + flow);
+        brandtS1(sp);
+    }
+
+    /**
+     * 0.7.0.s1: Verzauberungsbücher nur kaufen (kein Ankauf), volles Inventar kauft nichts und zahlt nichts, Verkauf über
+     * dem Wochenbestand abgelehnt, Mindestabstand zwischen zwei Aktionen.
+     */
+    private static void brandtS1(TestSingleplayerContext sp) {
+        String books = sp.getServer().computeOnServer(server -> {
+            ServerPlayer p = player(server);
+            var l = MarktRuntime.data().laeden.get("materiallager");
+            var w = l.waren.stream().filter(x -> x.name.equals("Verzauberungsbuch: Reparatur")).findFirst().orElseThrow();
+            Economy.pay(p, Money.ofCoins(60), "test", "Bücher");
+            p.getInventory().clearContent();
+            de.twogg.markt.server.Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
+            ItemStack book = de.twogg.markt.data.Stacks.fromJson(server.registryAccess(), w.item);
+            String r = l.spreadOf(w) + ":" + l.buysBack(w) + ":" + w.stock;
+            // Buch verkaufen: abgelehnt, Buch bleibt, kein Geld
+            p.getInventory().add(book.copyWithCount(1));
+            long bal = Economy.balance(p);
+            Views.Action sell = Views.Action.of("sell");
+            sell.screen = "laden";
+            sell.id = w.id;
+            sell.flag = true;
+            de.twogg.markt.server.LadenService.handle(p, sell);
+            r += "/" + w.stock + ":" + (Economy.balance(p) == bal) + ":" + p.getInventory().countItem(Items.ENCHANTED_BOOK);
+            // Buch kaufen: geht
+            Views.Action buy = Views.Action.of("buy");
+            buy.screen = "laden";
+            buy.id = w.id;
+            buy.count = 1;
+            de.twogg.markt.server.LadenService.handle(p, buy);
+            r += "/" + w.stock + ":" + (Economy.balance(p) < bal) + ":" + p.getInventory().countItem(Items.ENCHANTED_BOOK);
+            return r;
+        });
+        check(books.equals("0.0:false:4/4:true:1/3:true:2"), "Brandt: Bücher nur kaufen, nicht verkaufen: " + books);
+        String full = sp.getServer().computeOnServer(server -> {
+            ServerPlayer p = player(server);
+            var l = MarktRuntime.data().laeden.get("materiallager");
+            var w = l.waren.stream().filter(x -> x.name.equals("Diamant")).findFirst().orElseThrow();
+            var cobble = l.waren.stream().filter(x -> x.name.equals("Bruchstein")).findFirst().orElseThrow();
+            Economy.pay(p, Money.ofCoins(40), "test", "Voll");
+            p.getInventory().clearContent();
+            for (int i = 0; i < 36; i++) p.getInventory().add(new ItemStack(Items.DIRT, 64));
+            de.twogg.markt.server.Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
+            long bal = Economy.balance(p);
+            long stock = w.stock;
+            int before = p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4)).size();
+            Views.Action buy = Views.Action.of("buy");
+            buy.screen = "laden";
+            buy.id = w.id;
+            buy.count = 3;
+            de.twogg.markt.server.LadenService.handle(p, buy);
+            int dropped = p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4)).size() - before;
+            String r = (Economy.balance(p) == bal) + ":" + (w.stock == stock) + ":" + p.getInventory().countItem(Items.DIAMOND) + ":" + dropped;
+            // Platz für einen Stapel: von 3 × 64 Bruchstein kommt genau einer
+            p.getInventory().removeItem(0, 64);
+            long cs = cobble.stock;
+            bal = Economy.balance(p);
+            buy.id = cobble.id;
+            de.twogg.markt.server.LadenService.handle(p, buy);
+            dropped = p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4)).size() - before;
+            r += "/" + p.getInventory().countItem(Items.COBBLESTONE) + ":" + (cs - cobble.stock) + ":" + (Economy.balance(p) < bal) + ":" + dropped;
+            p.getInventory().clearContent();
+            return r;
+        });
+        check(full.equals("true:true:0:0/64:64:true:0"), "Volles Inventar: nichts gekauft, nichts bezahlt, nichts fällt: " + full);
+        String throttle = sp.getServer().computeOnServer(server -> {
+            ServerPlayer p = player(server);
+            var l = MarktRuntime.data().laeden.get("materiallager");
+            var w = l.waren.stream().filter(x -> x.name.equals("Diamant")).findFirst().orElseThrow();
+            Economy.pay(p, Money.ofCoins(40), "test", "Takt");
+            p.getInventory().clearContent();
+            de.twogg.markt.server.Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
+            de.twogg.markt.server.Sessions.ACTIONS.gapMs = 120;
+            de.twogg.markt.server.Sessions.ACTIONS.forget(p.getUUID());
+            Views.Action buy = Views.Action.of("buy");
+            buy.screen = "laden";
+            buy.id = w.id;
+            buy.count = 1;
+            de.twogg.markt.server.LadenService.handle(p, buy);
+            de.twogg.markt.server.LadenService.handle(p, buy);   // im selben Tick: verworfen
+            int n = p.getInventory().countItem(Items.DIAMOND);
+            de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
+            de.twogg.markt.server.LadenService.handle(p, buy);
+            return n + ":" + p.getInventory().countItem(Items.DIAMOND);
+        });
+        check(throttle.equals("1:2"), "Mindestabstand: zweiter Kauf im selben Tick verworfen: " + throttle);
     }
 
     /**

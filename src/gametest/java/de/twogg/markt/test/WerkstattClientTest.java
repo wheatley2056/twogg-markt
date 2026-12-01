@@ -54,6 +54,8 @@ public final class WerkstattClientTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext ctx) {
+        // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
+        de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
             if (!overlay) CHAT.add(msg);
         });
@@ -234,7 +236,9 @@ public final class WerkstattClientTest implements FabricClientGameTest {
                 Views.View z4 = (Views.View) ctx.computeOnClient(mc -> field(mc.screen, "view"));
                 check(bought.get() == 1 && !z4.error && z4.message.contains("gekauft"), "Zeitkauf: " + bought.get() + " · " + z4.message);
                 check(button(ctx, "Kaufen · 25 WLC", false).equals("inaktiv"), "Nach dem Kauf noch einmal kaufbar");
-                check(chatHas("Farmwelt-Zeit gekauft"), "Erfolgsmeldung fehlt im Chat");
+                // Seit bd798e7 schickt die Farmwelt die Erfolgszeile selbst (buyJson); der Markt meldet nur im Fenster –
+                // die nachgestellte Farmwelt hier schreibt nichts in den Chat, also darf die Zeile nicht (doppelt) vom Markt kommen
+                check(!chatHas("Farmwelt-Zeit gekauft"), "Zeitkauf-Erfolg doppelt im Chat (Markt meldet zusätzlich zur Farmwelt)");
             } finally {
                 FarmweltCompat.testStatus = null;
                 FarmweltCompat.testBuy = null;

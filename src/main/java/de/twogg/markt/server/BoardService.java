@@ -181,6 +181,8 @@ public final class BoardService {
             if (!Sessions.tooSoon(p)) send(p, "", false);
             return;
         }
+        // Seit 0.7.0.s1: Liefern, Aushängen, Abholen höchstens alle 120 ms je Spieler
+        if (("deliver".equals(act.a) || "post".equals(act.a) || "pickup".equals(act.a)) && Sessions.actionTooSoon(p)) return;
         String[] r = switch (act.a) {
             case "deliver" -> deliver(p, act.id);
             case "post" -> post(p, Math.max(1, act.count), act.amount, act.text, act.cash);
@@ -219,7 +221,7 @@ public final class BoardService {
             }
         }
         j.doneBy.add(me);
-        EventService.recordJob(p);
+        EventService.recordJob(p, j);
         if (!j.system && j.remaining() <= 0) MarktRuntime.data().jobs.remove(j);
         MarktRuntime.markDirty();
         Pay.payout(p, j.reward, false, "markt:auftrag", "Auftrag: " + j.title);

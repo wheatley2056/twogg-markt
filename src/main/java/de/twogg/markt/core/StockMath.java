@@ -80,11 +80,41 @@ public final class StockMath {
      * Einheit noch etwas einbringt (seit 0.5.2).
      */
     public static int buyable(long baseTenths, long stock, long target, long capacity, double spread, int unit, int wanted) {
+        return buyable(baseTenths, stock, target, capacity, capacity, spread, unit, wanted);
+    }
+
+    /**
+     * Wie {@link #buyable(long, long, long, long, double, int, int)}, aber nur bis zum Bestand {@code limit} (seit
+     * 0.7.0.s1: mit {@code lager.buybackToTarget} der Wochenbestand statt des Lagerplatzes, siehe {@link #buyLimit}).
+     */
+    public static int buyable(long baseTenths, long stock, long target, long capacity, long limit, double spread, int unit, int wanted) {
         int u = Math.max(1, unit);
-        int n = (int) Math.max(0, Math.min(wanted, (capacity - stock) / u));
+        if (spread(spread) <= 0) return 0;
+        int n = (int) Math.max(0, Math.min(wanted, (Math.min(limit, capacity) - stock) / u));
         int paid = 0;
         while (paid < n && buyPrice(baseTenths, stock + (long) (paid + 1) * u, target, capacity, spread) > 0) paid++;
         return paid;
+    }
+
+    /**
+     * Bis zu welchem Bestand der Laden ankauft (seit 0.7.0.s1): mit {@code toTarget} nur bis zum Soll (Wochenbestand),
+     * sonst bis zum Lagerplatz. Verkäufe an Spieler senken den Bestand, Ankäufe füllen ihn höchstens wieder bis hierher.
+     */
+    public static long buyLimit(long target, long capacity, boolean toTarget) {
+        return toTarget ? Math.max(0, Math.min(target, capacity)) : capacity;
+    }
+
+    /** Einheiten, die bis {@code limit} noch angekauft würden (Anzeige „noch Platz für …“). */
+    public static int room(long stock, long limit, int unit) {
+        return (int) Math.max(0, Math.min(Integer.MAX_VALUE, (limit - stock) / Math.max(1, unit)));
+    }
+
+    /**
+     * Ankauffaktor einer Ware (seit 0.7.0.s1): eigener Wert der Ware ({@code ware ≥ 0}, begrenzt wie {@link #spread}) oder,
+     * bei {@code ware < 0} (Standard −1), der des Ladens. 0 = die Ware wird nicht angekauft (nur Verkauf).
+     */
+    public static double wareSpread(double ware, double shop) {
+        return Double.isFinite(ware) && ware >= 0 ? spread(ware) : spread(shop);
     }
 
     /**
