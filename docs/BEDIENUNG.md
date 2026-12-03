@@ -52,10 +52,19 @@ Regeln beim Mieten und Kaufen:
 - Mieten: höchstens `maxPeriods` Zeiträume im Voraus (pro Stand, Standard 7). Verlängern hängt hinten an.
 - Ein gemieteter Stand kann gekauft werden; die restliche Miete verfällt.
 - Beim ersten Anmieten oder Kaufen gibt es eine **Verkaufstheke** ins Inventar.
-- **Kündigen** (Miete): Erstattung `rentRefundPercent` (50 %) der ganzen, noch nicht angefangenen Zeiträume.
+- **Kündigen** (Miete): Erstattung `rentRefundPercent` (50 %) der ganzen, noch nicht angefangenen Zeiträume. Seit
+  0.7.1.s1 gerechnet mit dem tatsächlich gezahlten Betrag und der beim Buchen gültigen Zeitraumlänge (anteilig nach
+  Restzeit, höchstens das Gezahlte). Ändert ein Admin später Preis oder Zeitraum, ändert das die Erstattung laufender
+  Mieten nicht mehr.
 - **Zurückgeben** (Kauf): Der Markt zahlt `buybackPercent` (50 %) des Kaufpreises zurück.
-- Kurz vor Ablauf kommt eine Nachricht (1 Stunde und 10 Minuten vorher). Danach ist der Stand frei, die Kasse wird
+- Kurz vor Ablauf kommt eine Nachricht (1 Stunde und 10 Minuten vorher). Seit 0.7.1.s1 bekommen auch Mieter, die
+  gerade offline sind, sie beim nächsten Login (solange die Miete noch läuft). Danach ist der Stand frei, die Kasse wird
   ausgezahlt (offline: beim nächsten Login), Angebote und Helfer werden gelöscht.
+- Seit 0.7.1.s1: Wird ein Stand frei (Ablauf, Kündigung, Zurückgeben, Räumung oder Löschen durch die Marktleitung),
+  kommt die **Ware aus allen Kisten des Stands** (Truhen, Fässer, Shulkerkisten, Öfen, Trichter …) ins **Abholfach** des
+  bisherigen Besitzers – abholen am Auftragsbrett oder an der Losbude. Vorher blieb sie in den Kisten und gehörte dem
+  Nachmieter. Ebenso beim Zurücksetzen eines vergebenen Stands durch die Marktleitung; Zurücksetzen leert jetzt immer
+  alle Kisten, auch wenn sie schon im Leerzustand stehen.
 - Seit 0.7.0.s1: Mietet oder kauft jemand einen Stand, dessen Miete gerade erst abgelaufen ist (bevor der Server ihn
   freigegeben hat), geht die alte Kasse zuerst an den Vormieter (offline: beim nächsten Login). Der neue Besitzer
   übernimmt nie eine fremde Kasse.
@@ -67,6 +76,14 @@ Rüstungsständer im Stand gesperrt („Das ist der Stand von …“). Tiere und
 Die Markt-Blöcke (Theke, Standschild, Ankauf, Auftragsbrett) kann jeder benutzen. Die Verkaufstheke lässt sich nur im
 eigenen Stand aufstellen; daneben gibt es den Hinweis „… sie bleibt im Inventar“. Seit 0.6.1 bekommt der Client
 nach jedem abgelehnten Bauversuch das Inventar neu, vorher war das Item bis zum Neu-Einloggen unsichtbar.
+
+An der Standgrenze (seit 0.7.1.s1):
+
+- Eine Truhe direkt neben einer Truhe eines fremden Stands lässt sich nicht aufstellen – sie würde sich mit ihr zur
+  Doppeltruhe verbinden und deren Inhalt von außen zugänglich machen. Eine schon vorhandene Doppeltruhe über die Grenze
+  öffnet von außen nur, wer im Stand bauen darf.
+- Trichter und Trichterloren außerhalb eines Stands saugen nichts aus dessen Kisten (auch nicht über die äußere Hälfte
+  einer Doppeltruhe). Trichter im eigenen Stand funktionieren wie gewohnt; Trichterloren saugen nie aus Ständen.
 
 ### Verkaufstheke
 
@@ -310,7 +327,8 @@ nur genau so; einfache Items nach Art.
 
 In **Räumzonen** zahlt der Markt fürs Schneeschippen: Jede abgebaute Schneeschicht oder jeder Schneeblock zählt, nach
 `snow.blocksPerPay` (8) Blöcken gibt es `snow.pay` (0,1), höchstens `snow.dailyMax` (3) pro Tag. Über der Hotbar steht
-der Zähler. Nur im Überlebensmodus. Selbst gesetzter Schnee zählt nicht. Nachschub kommt durch Schneefall
+der Zähler. Nur im Überlebensmodus. Selbst gesetzter Schnee zählt nicht. Für die Event-Bestenliste zählen seit
+0.7.1.s1 nur Schneeschichten (keine Schneeblöcke) und nur, solange der Tageslohn noch nicht voll ist. Nachschub kommt durch Schneefall
 (`/weather`, Schneebiome); Schnee häuft sich laut Spielregel `snowAccumulationHeight` an.
 
 ### Vorgemerkte Beträge
@@ -364,14 +382,16 @@ vorgemerkt). Lose werden seit 0.6.1 sofort gespeichert. Ein neues Event leert Lo
 ### Bestenliste und Preise
 
 Kategorien: **Schönster Stand** (Stimmen, Preis an den Besitzer), **Bester Umsatz** (Verkäufe an der eigenen Theke),
-**Fleißigste Helfer** (erledigte Aufträge), **Räumdienst** (geräumte Schneeblöcke), **Geschenkesuche**. Gezählt
+**Fleißigste Helfer** (erledigte Aufträge), **Räumdienst** (geräumte Schneeschichten), **Geschenkesuche**. Gezählt
 wird nur während des Events.
 
 Fair zählen (seit 0.7.0.s1), damit zwei Spieler sich nicht gegenseitig nach oben schieben:
 
-- **Bester Umsatz:** Jeder Käufer zählt bei einem Verkäufer höchstens **einmal pro Eventtag** (der erste Kauf mit
-  seinem Betrag). Weitere Käufe desselben Käufers am selben Stand werden normal bezahlt und landen in der Kasse, zählen
-  aber an diesem Tag nicht mehr für die Bestenliste. Viele verschiedene Kunden zählen also, Scheinkäufe hin und her nicht.
+- **Bester Umsatz:** Die Käufe eines Käufers bei einem Verkäufer zählen pro Eventtag zusammen höchstens bis
+  `event.saleCapPerPair` (**20 WLC**, seit 0.7.1.s1; vorher zählte der erste Kauf mit vollem Betrag). Was darüber liegt,
+  wird normal bezahlt und landet in der Kasse, zählt an diesem Tag aber nicht mehr für die Bestenliste. Viele
+  verschiedene Kunden zählen also, Scheinkäufe hin und her nur bis zum Deckel.
+- **Räumdienst:** nur Schneeschichten, und nur solange der Räumdienst zahlt (`snow.dailyMax` je Tag) – seit 0.7.1.s1.
 - **Fleißigste Helfer:** Ein Auftrag zählt nur mit mindestens **1 WLC** Belohnung und nie der eigene. Von
   Spieleraufträgen zählt höchstens **einer je Auftraggeber und Lieferant pro Eventtag**; Marktaufträge (ab 1 WLC)
   zählen immer.

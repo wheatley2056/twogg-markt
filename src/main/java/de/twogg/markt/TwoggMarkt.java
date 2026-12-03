@@ -60,6 +60,7 @@ public class TwoggMarkt implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
             if (!MarktRuntime.running()) return;
             Pay.settle(handler.getPlayer());
+            de.twogg.markt.server.StallService.join(handler.getPlayer());
             EventService.join(handler.getPlayer());
             de.twogg.markt.content.guide.GuideService.join(handler.getPlayer());
             de.twogg.markt.server.WerkstattService.join(handler.getPlayer());

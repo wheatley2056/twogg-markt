@@ -34,6 +34,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.List;
 import java.util.UUID;
@@ -183,6 +184,40 @@ public final class MarktClientTest implements FabricClientGameTest {
             press(ctx, "Fertig", false);
             ctx.waitFor(mc -> mc.screen == null, 100);
 
+            // 4b) Seit 0.7.1.s1: Shulkerkiste voller beschriebener Bücher als Angebot – das Fenster kommt (gekürzte
+            // Vorschau), der Spieler fliegt nicht vom Server
+            int previewLen = sp.getServer().computeOnServer(server -> {
+                var reg = server.registryAccess();
+                List<net.minecraft.server.network.Filterable<net.minecraft.network.chat.Component>> pages = new java.util.ArrayList<>();
+                for (int i = 0; i < 50; i++) pages.add(net.minecraft.server.network.Filterable.passThrough(net.minecraft.network.chat.Component.literal("Seite " + i + " " + "x".repeat(1000))));
+                ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
+                book.set(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT, new net.minecraft.world.item.component.WrittenBookContent(
+                        net.minecraft.server.network.Filterable.passThrough("Wälzer"), "Kunde", 0, pages, true));
+                List<ItemStack> books = new java.util.ArrayList<>();
+                for (int i = 0; i < 27; i++) books.add(book.copy());
+                ItemStack shulker = new ItemStack(Items.RED_SHULKER_BOX);
+                shulker.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(books));
+                Plot p = MarktRuntime.data().plots.get("gluehweinbude");
+                var o = new de.twogg.markt.core.Offer();
+                o.id = "big";
+                o.item = de.twogg.markt.data.Stacks.toJson(reg, shulker);
+                o.name = "Bücherkiste";
+                o.count = 1;
+                o.price = 10;
+                p.offers.add(o);
+                check(de.twogg.markt.data.Stacks.toString(reg, shulker).length() > de.twogg.markt.net.Payloads.MAX_JSON, "Testkiste zu klein");
+                ShopService.open(player(server), counter);
+                return de.twogg.markt.data.Stacks.preview(reg, shulker).length();
+            });
+            check(previewLen < de.twogg.markt.data.Stacks.PREVIEW_MAX, "Vorschau zu lang: " + previewLen);
+            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("ShopScreen"), 100);
+            ctx.waitTicks(10);
+            check(ctx.computeOnClient(mc -> mc.getConnection() != null && mc.player != null), "Verbindung nach großer Ansicht weg");
+            check(sp.getServer().computeOnServer(server -> server.getPlayerList().getPlayers().size() == 1), "Spieler nach großer Ansicht nicht mehr da");
+            press(ctx, "Fertig", false);
+            ctx.waitFor(mc -> mc.screen == null, 100);
+            sp.getServer().runOnServer(server -> MarktRuntime.data().plots.get("gluehweinbude").offers.removeIf(o -> o.id.equals("big")));
+
             // 5) Bauschutz: der Kunde darf im Stand nichts abbauen, außerhalb schon
             String prot = sp.getServer().computeOnServer(server -> {
                 FakePlayer f = FakePlayer.get(server.overworld(), new GameProfile(UUID.nameUUIDFromBytes("kunde".getBytes()), "Kunde"));
@@ -197,6 +232,70 @@ public final class MarktClientTest implements FabricClientGameTest {
             });
             check(prot.equals("true/true"), "Bauschutz (drinnen bleibt / draußen weg): " + prot);
             sp.getServer().runOnServer(server -> server.overworld().setBlockAndUpdate(base.offset(0, 0, 5), Blocks.AIR.defaultBlockState()));
+
+            // 5b) Seit 0.7.1.s1: Grenze des Stands – keine Truhe neben eine Standkiste (Doppeltruhe), keine Doppeltruhe über die
+            // Grenze öffnen, kein Trichter und keine Trichterlore saugt von unten; ein Trichter im eigenen Stand schon
+            BlockPos edge = base.offset(2, 0, 5), outEdge = base.offset(3, 0, 5), freeSpot = base.offset(3, 0, 0);
+            BlockPos dl = base.offset(2, 0, 4), dr = base.offset(3, 0, 4);
+            BlockPos under = chest.below(), underDouble = dr.below(), inChest = base.offset(-1, 1, 5), inHopper = base.offset(-1, 0, 5);
+            BlockPos cartChest = base.offset(0, 0, 6), rail = base.offset(0, -1, 6);
+            String edgeRes = sp.getServer().computeOnServer(server -> {
+                FakePlayer f = FakePlayer.get(server.overworld(), new GameProfile(UUID.nameUUIDFromBytes("kunde".getBytes()), "Kunde"));
+                f.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                ServerLevel l = server.overworld();
+                for (BlockPos g : new BlockPos[]{outEdge.below(), freeSpot.below(), rail.below()}) l.setBlockAndUpdate(g, Blocks.STONE.defaultBlockState());
+                for (BlockPos g : new BlockPos[]{outEdge, freeSpot}) l.setBlockAndUpdate(g, Blocks.AIR.defaultBlockState());
+                l.setBlockAndUpdate(edge, Blocks.CHEST.defaultBlockState());
+                f.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 2));
+                f.gameMode.useItemOn(f, l, f.getMainHandItem(), InteractionHand.MAIN_HAND,
+                        new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(outEdge.below()).add(0, 0.5, 0), Direction.UP, outEdge.below(), false));
+                boolean next = l.getBlockState(outEdge).is(Blocks.CHEST);
+                f.gameMode.useItemOn(f, l, f.getMainHandItem(), InteractionHand.MAIN_HAND,
+                        new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(freeSpot.below()).add(0, 0.5, 0), Direction.UP, freeSpot.below(), false));
+                boolean elsewhere = l.getBlockState(freeSpot).is(Blocks.CHEST);
+                // vorhandene Doppeltruhe über die Grenze: linke Hälfte im Stand, rechte draußen
+                var north = Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.NORTH);
+                l.setBlockAndUpdate(dl, north.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT));
+                l.setBlockAndUpdate(dr, north.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT));
+                ((ChestBlockEntity) l.getBlockEntity(dl)).setItem(0, new ItemStack(Items.EMERALD, 5));
+                f.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                var open = f.gameMode.useItemOn(f, l, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(dr), Direction.NORTH, dr, false));
+                // Trichter unter der Standkiste und unter der äußeren Hälfte, Trichter im Stand unter eigener Kiste
+                l.setBlockAndUpdate(under, Blocks.HOPPER.defaultBlockState());
+                l.setBlockAndUpdate(underDouble, Blocks.HOPPER.defaultBlockState());
+                l.setBlockAndUpdate(inChest, Blocks.CHEST.defaultBlockState());
+                ((ChestBlockEntity) l.getBlockEntity(inChest)).setItem(0, new ItemStack(Items.BREAD, 3));
+                l.setBlockAndUpdate(inHopper, Blocks.HOPPER.defaultBlockState());
+                // Trichterlore auf Schiene unter einer Standkiste
+                l.setBlockAndUpdate(cartChest, Blocks.CHEST.defaultBlockState());
+                ((ChestBlockEntity) l.getBlockEntity(cartChest)).setItem(0, new ItemStack(Items.APPLE, 4));
+                l.setBlockAndUpdate(rail, Blocks.RAIL.defaultBlockState());
+                return next + "/" + elsewhere + "/" + (open instanceof net.minecraft.world.InteractionResult.Fail);
+            });
+            check(edgeRes.equals("false/true/true"), "Grenze (Truhe neben Standkiste / anderswo / Doppeltruhe öffnen abgelehnt): " + edgeRes);
+            sp.getServer().runCommand("summon minecraft:hopper_minecart " + (rail.getX() + 0.5) + " " + rail.getY() + " " + (rail.getZ() + 0.5));
+            ctx.waitTicks(60);
+            String hoppers = sp.getServer().computeOnServer(server -> {
+                ServerLevel l = server.overworld();
+                int cookies = ((ChestBlockEntity) l.getBlockEntity(chest)).countItem(Items.COOKIE);
+                int emeralds = ((ChestBlockEntity) l.getBlockEntity(dl)).countItem(Items.EMERALD);
+                int apples = ((ChestBlockEntity) l.getBlockEntity(cartChest)).countItem(Items.APPLE);
+                int bread = ((net.minecraft.world.level.block.entity.HopperBlockEntity) l.getBlockEntity(inHopper)).countItem(Items.BREAD);
+                int carts = l.getEntities(net.minecraft.world.entity.EntityType.HOPPER_MINECART, new net.minecraft.world.phys.AABB(rail).inflate(2), e -> true).size();
+                return cookies + "/" + emeralds + "/" + apples + "/" + (bread > 0) + "/" + carts;
+            });
+            check(hoppers.equals("12/5/4/true/1"), "Trichter (Kekse/Smaragde/Äpfel bleiben, Trichter im Stand zieht, Lore da): " + hoppers);
+            sp.getServer().runCommand("kill @e[type=minecraft:hopper_minecart]");
+            sp.getServer().runOnServer(server -> {
+                ServerLevel l = server.overworld();
+                for (BlockPos g : new BlockPos[]{edge, freeSpot, dl, dr, under, underDouble, inChest, inHopper, cartChest, rail}) {
+                    if (l.getBlockEntity(g) instanceof net.minecraft.world.Clearable c) c.clearContent();
+                    l.setBlockAndUpdate(g, Blocks.AIR.defaultBlockState());
+                }
+                for (BlockPos g : new BlockPos[]{under, underDouble, rail}) l.setBlockAndUpdate(g, Blocks.STONE.defaultBlockState());
+                server.getAllLevels().forEach(lv -> lv.getEntities(net.minecraft.world.entity.EntityType.ITEM, e -> true).forEach(e -> e.discard()));
+            });
 
             // 6) Ankauf: 16 Fichtenstämme verkaufen
             BlockPos buyer = base.offset(MarktKulisse.BUYER);
@@ -325,16 +424,58 @@ public final class MarktClientTest implements FabricClientGameTest {
             });
             check(snowPay.equals("1/2") , "Räumdienst (Zonen/Lohn): " + snowPay + snow);
 
-            // 9) Ablauf: Miete endet, Stand wird frei, Kasse bleibt erhalten (vorgemerkt bzw. ausgezahlt)
+            // 9a) Seit 0.7.1.s1: Warnung vor Ablauf gilt erst als gesendet, wenn der Mieter online ist (sonst beim Login)
+            String warned = sp.getServer().computeOnServer(server -> {
+                Plot p = MarktRuntime.data().plots.get("gluehweinbude");
+                String me = p.owner;
+                long until = p.rentedUntil;
+                p.owner = "00000000-0000-4000-8000-0000000000ff";   // offline
+                p.rentedUntil = MarktRuntime.now() + 30 * 60_000L;
+                p.warned = 0;
+                StallService.checkExpiry();
+                int offline = p.warned;
+                p.owner = me;
+                StallService.join(player(server));
+                int online = p.warned;
+                p.rentedUntil = until;
+                p.warned = 0;
+                return offline + "/" + online;
+            });
+            check(warned.equals("0/1"), "Warnung (offline nicht gemerkt / beim Login nachgeholt): " + warned);
+
+            // 9) Ablauf: Miete endet, Stand wird frei, Kasse bleibt erhalten (vorgemerkt bzw. ausgezahlt), seit 0.7.1.s1
+            // landet die Ware aus den Kisten im Abholfach des Altmieters (nicht beim Nachmieter)
             String expired = sp.getServer().computeOnServer(server -> {
                 Plot p = MarktRuntime.data().plots.get("gluehweinbude");
                 p.till = 7;
                 p.rentedUntil = MarktRuntime.now() - 1;
                 long before = Economy.balance(player(server));
+                MarktRuntime.data().pickup.remove(player(server).getUUID().toString());
                 StallService.checkExpiry();
-                return p.status(MarktRuntime.now()) + "/" + p.owner.isEmpty() + "/" + (Economy.balance(player(server)) - before);
+                int left = ((ChestBlockEntity) server.overworld().getBlockEntity(chest)).countItem(Items.COOKIE);
+                var box = MarktRuntime.data().pickup.get(player(server).getUUID().toString());
+                int stashed = 0;
+                if (box != null) for (var j : box) stashed += de.twogg.markt.data.Stacks.fromJson(server.registryAccess(), j).getCount();
+                return p.status(MarktRuntime.now()) + "/" + p.owner.isEmpty() + "/" + (Economy.balance(player(server)) - before)
+                        + "/" + left + "/" + stashed;
             });
-            check(expired.equals("FREE/true/7"), "Ablauf (Status/Besitzer leer/Kasse ausgezahlt): " + expired);
+            check(expired.equals("FREE/true/7/0/12"), "Ablauf (Status/Besitzer leer/Kasse ausgezahlt/Kiste leer/im Abholfach): " + expired);
+
+            // 9a2) Seit 0.7.1.s1: Zurücksetzen leert auch Kisten, die schon im Leerzustand stehen
+            String reset = sp.getServer().computeOnServer(server -> {
+                ServerLevel l = server.overworld();
+                Plot p = MarktRuntime.data().plots.get("lebkuchenstand");
+                BlockPos c = base.offset(5, 0, 5);
+                l.setBlockAndUpdate(c, Blocks.CHEST.defaultBlockState());
+                de.twogg.markt.server.Snapshots.take(p);
+                ((ChestBlockEntity) l.getBlockEntity(c)).setItem(0, new ItemStack(Items.GOLD_INGOT, 9));
+                boolean ok = de.twogg.markt.server.Snapshots.restore(p);
+                String r = ok + "/" + l.getBlockState(c).is(Blocks.CHEST) + "/" + ((ChestBlockEntity) l.getBlockEntity(c)).countItem(Items.GOLD_INGOT);
+                l.setBlockAndUpdate(c, Blocks.AIR.defaultBlockState());
+                de.twogg.markt.server.Snapshots.take(p);
+                return r;
+            });
+            check(reset.equals("true/true/0"), "Zurücksetzen (geklappt/Kiste steht/leer): " + reset);
 
             // 9b) Käufer-Ansicht: Der Stand gehört jetzt dem Kunden, der Spieler kauft bar an der Theke
             sp.getServer().runOnServer(server -> {
@@ -349,6 +490,8 @@ public final class MarktClientTest implements FabricClientGameTest {
                 o.count = 3;
                 o.price = 15;
                 p.offers.add(o);
+                // Seit 0.7.1.s1 ist die Kiste nach dem Ablauf leer (Ware im Abholfach des Altmieters): der Kunde räumt neu ein
+                ((ChestBlockEntity) server.overworld().getBlockEntity(chest)).setItem(0, new ItemStack(Items.COOKIE, 12));
                 ServerPlayer pl = player(server);
                 pl.getInventory().clearContent();
             });
@@ -474,6 +617,35 @@ public final class MarktClientTest implements FabricClientGameTest {
                 return MarktRuntime.data().event.wichtel.size() + "/" + player(server).getMainHandItem().isEmpty();
             });
             check(wich2.equals("2/true"), "Wichtelgeschenke unter dem Baum / Hand leer: " + wich2 + wich);
+            // Seit 0.7.1.s1: Bestenliste – Räumdienst zählt nur Schneeschichten und nur, solange gezahlt wird; Umsatz je Paar und
+            // Tag höchstens 20 WLC
+            String ranking = sp.getServer().computeOnServer(server -> {
+                ServerPlayer p = player(server);
+                ServerLevel l = server.overworld();
+                var e = MarktRuntime.data().event;
+                String me = p.getUUID().toString();
+                java.util.function.LongSupplier snowCount = () -> e.stats.containsKey(me) ? e.stats.get(me).snow : 0;
+                long s0 = snowCount.getAsLong();
+                BlockPos layer = base.offset(-8, 0, 14), block = base.offset(-7, 0, 14);
+                l.setBlockAndUpdate(layer, Blocks.SNOW.defaultBlockState());
+                p.gameMode.destroyBlock(layer);
+                l.setBlockAndUpdate(block, Blocks.SNOW_BLOCK.defaultBlockState());
+                p.gameMode.destroyBlock(block);
+                long s1 = snowCount.getAsLong();
+                var daily = MarktRuntime.data().daily(me);
+                long paidBefore = daily.snowPaid;
+                daily.snowPaid = de.twogg.markt.core.MarketMath.tenths(MarktRuntime.config().snow.dailyMax);
+                l.setBlockAndUpdate(layer, Blocks.SNOW.defaultBlockState());
+                p.gameMode.destroyBlock(layer);
+                long s2 = snowCount.getAsLong();
+                daily.snowPaid = paidBefore;
+                String seller = UUID.nameUUIDFromBytes("verkaeufer".getBytes()).toString();
+                for (int i = 0; i < 3; i++) de.twogg.markt.server.EventService.recordSale(kunde.toString(), seller, "Verkäufer", 150);
+                long sales = e.stats.get(seller).sales;
+                e.stats.remove(seller);
+                return (s1 - s0) + "/" + (s2 - s1) + "/" + sales;
+            });
+            check(ranking.equals("1/0/200"), "Bestenliste (Schicht zählt, Block nicht / Lohn voll zählt nicht / Umsatz gedeckelt): " + ranking);
             String vote = sp.getServer().computeOnServer(server -> de.twogg.markt.server.EventService.vote(player(server), "gluehweinbude")[0]);
             check(vote.contains("Glühweinbude"), "Abstimmen: " + vote);
             sp.getServer().runOnServer(server -> {

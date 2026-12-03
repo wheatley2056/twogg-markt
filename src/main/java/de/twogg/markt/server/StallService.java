@@ -1,5 +1,6 @@
 package de.twogg.markt.server;
 
+import com.google.gson.JsonElement;
 import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
@@ -8,14 +9,17 @@ import de.twogg.markt.core.Box;
 import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.Plot;
+import de.twogg.markt.data.Stacks;
 import de.twogg.markt.net.Views;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -164,8 +168,10 @@ public final class StallService {
     /** Was man beim Kündigen bzw. Zurückgeben bekäme. */
     static long refund(Plot plot, long now, MarktConfig c) {
         if (plot.bought) return MarketMath.percent(plot.boughtFor, c.stalls.buybackPercent);
-        int unused = MarketMath.unusedPeriods(plot.rentedUntil, now, MarktRuntime.periodMs());
-        return MarketMath.percent(unused * plot.periodPaid, c.stalls.rentRefundPercent);
+        // Seit 0.7.1.s1: nach dem tatsächlich gezahlten Betrag und der gebuchten Dauer – ändert ein Admin danach Preis oder
+        // Zeitraum, entsteht kein Geld aus dem Nichts (vorher: aktueller Zeitraum × zuletzt gezahlter Preis)
+        long unused = MarketMath.unusedRent(plot.rentPaid, plot.rentMs, plot.rentPeriodMs, plot.rentedUntil, now);
+        return MarketMath.percent(unused, c.stalls.rentRefundPercent);
     }
 
     // ------------------------------------------------------------------ Aktionen
@@ -252,6 +258,7 @@ public final class StallService {
             giveCounter(p);
         }
         plot.rentedUntil = MarketMath.extend(mine ? plot.rentedUntil : 0, now, count, MarktRuntime.periodMs());
+        plot.booked(total, count, MarktRuntime.periodMs(), mine);
         plot.periodPaid = per;
         plot.warned = 0;
         MarktRuntime.saveSoon();
@@ -286,6 +293,9 @@ public final class StallService {
         plot.boughtFor = price;
         plot.rentedUntil = 0;
         plot.periodPaid = 0;
+        plot.rentPaid = 0;
+        plot.rentMs = 0;
+        plot.rentPeriodMs = 0;
         plot.warned = 0;
         MarktRuntime.saveSoon();
         coin(p);
@@ -387,7 +397,8 @@ public final class StallService {
     }
 
     /**
-     * Stand wird frei: Kasse an den Besitzer (online sofort, sonst beim nächsten Login), auf Wunsch zurücksetzen.
+     * Stand wird frei: Kasse an den Besitzer (online sofort, sonst beim nächsten Login), Ware aus den Kisten in sein
+     * Abholfach (seit 0.7.1.s1), auf Wunsch zurücksetzen.
      */
     public static void release(Plot plot, String why) {
         MinecraftServer server = MarktRuntime.server();
@@ -398,13 +409,80 @@ public final class StallService {
             else Pay.later(owner, name, plot.till, "Standkasse " + plot.name);
             plot.till = 0;
         }
+        int goods = stashGoods(plot);
         if (op != null) {
-            op.sendSystemMessage(Component.literal("Dein Stand „" + plot.name + "“ ist " + why + ".").withStyle(ChatFormatting.GOLD));
+            op.sendSystemMessage(Component.literal("Dein Stand „" + plot.name + "“ ist " + why + "."
+                    + (goods > 0 ? " Die Ware aus den Kisten (" + goods + " Stück) liegt in deinem Abholfach am Auftragsbrett." : ""))
+                    .withStyle(ChatFormatting.GOLD));
         }
         TwoggMarkt.LOGGER.info("Stand {} ({}) {}", plot.id, name, why);
         plot.release();
         if (MarktRuntime.config().stalls.resetOnRelease && Snapshots.exists(plot.id)) Snapshots.restore(plot);
         MarktRuntime.markDirty();
+    }
+
+    /**
+     * Ware aus allen Behältern des Stands (Truhen, Fässer, Shulkerkisten, Öfen, Trichter …) ins Abholfach des Besitzers
+     * (seit 0.7.1.s1; vorher blieb sie in den Kisten und gehörte dem Nachmieter). Lädt die Chunks des Stands bei Bedarf.
+     * Abholen am Auftragsbrett oder an der Losbude.
+     *
+     * @return Stückzahl
+     */
+    static int stashGoods(Plot plot) {
+        if (!plot.hasOwner()) return 0;
+        ServerLevel level = Snapshots.level(plot.box);
+        if (level == null) return 0;
+        var reg = level.registryAccess();
+        List<JsonElement> box = null;
+        int n = 0;
+        for (Container c : Inv.containers(level, plot.box)) {
+            boolean changed = false;
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack s = c.getItem(i);
+                if (s.isEmpty()) continue;
+                JsonElement e = Stacks.toJson(reg, s);
+                if (e == null) continue;   // nicht speicherbar: bleibt liegen
+                if (box == null) box = MarktRuntime.data().pickup.computeIfAbsent(plot.owner, k -> new ArrayList<>());
+                box.add(e);
+                n += s.getCount();
+                c.setItem(i, ItemStack.EMPTY);
+                changed = true;
+            }
+            if (changed) c.setChanged();
+        }
+        if (n > 0) {
+            // Ware ist aus der Welt genommen: Abholfach sofort speichern
+            MarktRuntime.saveSoon();
+            TwoggMarkt.LOGGER.info("Stand {}: {} Stück aus den Kisten ins Abholfach von {}", plot.id, n, plot.ownerName);
+        }
+        return n;
+    }
+
+    /** Warnstufe vor Ablauf: 2 bei höchstens zehn Minuten, 1 bei höchstens einer Stunde, sonst 0. */
+    private static int stage(long left) {
+        return left <= 10 * MarketMath.MINUTE ? 2 : left <= 60 * MarketMath.MINUTE ? 1 : 0;
+    }
+
+    /** Seit 0.7.1.s1 erst als gewarnt gemerkt, wenn der Mieter online ist und die Nachricht bekommt. */
+    private static void warn(Plot plot, ServerPlayer op, long left, int stage) {
+        if (op == null) return;
+        plot.warned = stage;
+        MarktRuntime.markDirty();
+        op.sendSystemMessage(Component.literal("Die Miete für „" + plot.name + "“ läuft in " + MarketMath.duration(left)
+                + " ab. Mit /markt verlängern.").withStyle(ChatFormatting.GOLD));
+    }
+
+    /** Login (seit 0.7.1.s1): Warnungen, die offline nicht ankamen, gleich nachholen. */
+    public static void join(ServerPlayer p) {
+        long now = MarktRuntime.now();
+        String me = p.getUUID().toString();
+        for (Plot plot : MarktRuntime.data().plots.values()) {
+            if (plot.bought || !me.equals(plot.owner)) continue;
+            long left = plot.rentedUntil - now;
+            if (left <= 0) continue;
+            int stage = stage(left);
+            if (stage > plot.warned) warn(plot, p, left, stage);
+        }
     }
 
     public static void checkExpiry() {
@@ -419,16 +497,8 @@ public final class StallService {
                 changed = true;
                 continue;
             }
-            int stage = left <= 10 * MarketMath.MINUTE ? 2 : left <= 60 * MarketMath.MINUTE ? 1 : 0;
-            if (stage > plot.warned) {
-                plot.warned = stage;
-                MarktRuntime.markDirty();
-                ServerPlayer op = server.getPlayerList().getPlayer(UUID.fromString(plot.owner));
-                if (op != null) {
-                    op.sendSystemMessage(Component.literal("Die Miete für „" + plot.name + "“ läuft in " + MarketMath.duration(left)
-                            + " ab. Mit /markt verlängern.").withStyle(ChatFormatting.GOLD));
-                }
-            }
+            int stage = stage(left);
+            if (stage > plot.warned) warn(plot, server.getPlayerList().getPlayer(UUID.fromString(plot.owner)), left, stage);
         }
         if (changed) refreshOpen();
     }

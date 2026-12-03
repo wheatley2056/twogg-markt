@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -25,6 +26,11 @@ import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.Hopper;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
@@ -35,7 +41,8 @@ import java.util.UUID;
 /**
  * Bauschutz in Ständen: Bauen, Abbauen, Kisten öffnen und Deko anfassen dürfen nur Besitzer, Helfer und Admins.
  * Freie Stände sind (einstellbar) ebenfalls geschützt. Die Markt-Blöcke (Theke, Schild …) darf jeder benutzen.
- * Außerhalb der Stände greift der Markt nicht ein.
+ * Außerhalb der Stände greift der Markt nur an der Grenze ein (seit 0.7.1.s1): keine Truhe neben eine Kiste eines fremden
+ * Stands (Doppeltruhe), keine Doppeltruhe über die Grenze öffnen, kein Trichter saugt von unten aus einem Stand.
  */
 public final class Protection {
     private static final Map<UUID, Long> LAST_HINT = new HashMap<>();
@@ -75,6 +82,19 @@ public final class Protection {
             if (!canBuild(sp, level, pos) || (!stack.isEmpty() && !canBuild(sp, level, target))) {
                 deny(sp, pos);
                 return refuse(sp);
+            }
+            // Seit 0.7.1.s1: Doppeltruhe über die Standgrenze – die Hälfte draußen öffnet auch die Kiste im Stand
+            BlockPos partner = chestPartner(level, pos);
+            if (partner != null && !canBuild(sp, level, partner)) {
+                deny(sp, partner);
+                return refuse(sp);
+            }
+            if (stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof ChestBlock) {
+                BlockPos foreign = foreignChestNextTo(sp, level, target);
+                if (foreign != null) {
+                    deny(sp, foreign);
+                    return refuse(sp);
+                }
             }
             if (!stack.isEmpty()) {
                 SnowService.notePlacement(sp, stack, pos, target);
@@ -135,6 +155,44 @@ public final class Protection {
     private static InteractionResult refuse(ServerPlayer sp) {
         sp.containerMenu.sendAllDataToRemote();
         return InteractionResult.FAIL;
+    }
+
+    /** Die andere Hälfte einer Doppeltruhe an {@code pos}, oder null (keine Truhe, einfache Truhe). */
+    static BlockPos chestPartner(Level level, BlockPos pos) {
+        BlockState s = level.getBlockState(pos);
+        if (!(s.getBlock() instanceof ChestBlock) || !s.hasProperty(ChestBlock.TYPE) || s.getValue(ChestBlock.TYPE) == ChestType.SINGLE) return null;
+        return ChestBlock.getConnectedBlockPos(pos, s);
+    }
+
+    /**
+     * Eine Truhe neben {@code target}, die in einem Stand steht, in dem der Spieler nicht bauen darf (seit 0.7.1.s1). Eine
+     * neue Truhe daneben würde sich mit ihr zur Doppeltruhe verbinden – darum wird das Setzen abgelehnt.
+     */
+    static BlockPos foreignChestNextTo(ServerPlayer p, Level level, BlockPos target) {
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            BlockPos n = target.relative(d);
+            if (level.getBlockState(n).getBlock() instanceof ChestBlock && !canBuild(p, level, n)) return n;
+        }
+        return null;
+    }
+
+    /**
+     * Darf dieser Trichter (oder diese Trichterlore) gerade nichts ansaugen? (seit 0.7.1.s1, aufgerufen vom
+     * {@code HopperBlockEntityMixin}) Gesperrt, wenn der Behälter darüber – oder die andere Hälfte einer Doppeltruhe
+     * darüber – in einem Stand liegt und der Trichter nicht im selben Stand steht. Trichterloren saugen nie aus Ständen.
+     * Sonst ließe sich die Ware eines Stands von unten durch den Boden abziehen.
+     */
+    public static boolean hopperBlocked(Level level, Hopper hopper) {
+        if (!MarktRuntime.running() || level.isClientSide() || MarktRuntime.data().plots.isEmpty()) return false;
+        BlockPos above = BlockPos.containing(hopper.getLevelX(), hopper.getLevelY() + 1.0, hopper.getLevelZ());
+        Plot source = plotAt(level, above);
+        if (source == null) {
+            BlockPos partner = chestPartner(level, above);
+            source = partner == null ? null : plotAt(level, partner);
+            if (source == null) return false;
+        }
+        if (!(hopper instanceof HopperBlockEntity)) return true;
+        return plotAt(level, BlockPos.containing(hopper.getLevelX(), hopper.getLevelY(), hopper.getLevelZ())) != source;
     }
 
     static Plot plotAt(Level level, BlockPos pos) {

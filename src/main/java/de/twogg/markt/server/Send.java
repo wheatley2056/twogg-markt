@@ -51,8 +51,15 @@ public final class Send {
     }
 
     public static void send(ServerPlayer p, Views.View v) {
-        if (ServerPlayNetworking.canSend(p, Payloads.View.TYPE)) {
-            ServerPlayNetworking.send(p, new Payloads.View(Views.GSON.toJson(v)));
+        if (!ServerPlayNetworking.canSend(p, Payloads.View.TYPE)) return;
+        String json = Views.GSON.toJson(v);
+        // Seit 0.7.1.s1: Ein zu großes Paket würde beim Senden scheitern und den Spieler vom Server werfen
+        if (json.length() > Payloads.MAX_JSON) {
+            de.twogg.markt.TwoggMarkt.LOGGER.warn("Ansicht „{}“ für {} ist zu groß ({} Zeichen) – nicht gesendet",
+                    v.screen, p.getGameProfile().name(), json.length());
+            p.sendOverlayMessage(Component.literal("Zu viele Daten für dieses Fenster.").withStyle(ChatFormatting.RED));
+            return;
         }
+        ServerPlayNetworking.send(p, new Payloads.View(json));
     }
 }

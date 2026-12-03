@@ -72,7 +72,7 @@ public final class ShopService {
             ItemStack proto = Stacks.fromJson(reg, o.item);
             Views.OfferLine l = new Views.OfferLine();
             l.id = o.id;
-            l.item = proto.isEmpty() ? "" : Stacks.toString(reg, proto);
+            l.item = proto.isEmpty() ? "" : Stacks.preview(reg, proto);
             l.name = proto.isEmpty() ? o.name + " (unbekannt)" : proto.getHoverName().getString();
             l.count = o.count;
             l.price = o.price;
@@ -82,7 +82,7 @@ public final class ShopService {
         }
         ItemStack hand = p.getMainHandItem();
         if (!hand.isEmpty() && v.member) {
-            v.hand = Stacks.toString(reg, hand.copyWithCount(1));
+            v.hand = Stacks.preview(reg, hand.copyWithCount(1));
             v.handName = hand.getHoverName().getString();
         }
         Send.send(p, v);
@@ -232,7 +232,8 @@ public final class ShopService {
         EventService.recordSale(p.getUUID().toString(), plot.owner, plot.ownerName, total);
         plot.salesTotal += total;
         o.sold += times;
-        MarktRuntime.markDirty();
+        // Geld ist schon abgebucht und die Ware weg: Kasse sofort speichern (seit 0.7.1.s1), sonst fehlt sie nach einem Absturz
+        MarktRuntime.saveSoon();
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.6f);
         ServerPlayer op = p.level().getServer().getPlayerList().getPlayer(UUID.fromString(plot.owner));
         if (op != null && op != p) {

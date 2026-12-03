@@ -468,13 +468,16 @@ public final class EventService {
     // ------------------------------------------------------------------ Statistik, Stimmen
 
     /**
-     * Verkauf am Stand für die Bestenliste (seit 0.7.0.s1 mit Käufer): Jedes Paar Käufer → Verkäufer zählt höchstens einmal
-     * je Eventtag ({@link MarktEvent#countSale}), damit zwei Spieler keine Scheinkäufe hin und her schieben.
+     * Verkauf an einer Theke für „Bester Umsatz“: seit 0.7.1.s1 zählen die Käufe eines Käufers beim selben Verkäufer je
+     * Eventtag zusammen höchstens bis {@code event.saleCapPerPair} ({@link MarktEvent#countSale}), damit zwei Spieler
+     * keine Scheinkäufe hin und her schieben.
      */
     public static void recordSale(String buyer, String owner, String name, long amount) {
         if (!running() || owner == null || owner.isEmpty()) return;
-        if (!ev().countSale(buyer, owner, statsDay())) return;
-        ev().stats(owner, name).sales += amount;
+        long cap = MarketMath.tenths(cfg().saleCapPerPair);
+        long add = ev().countSale(buyer, owner, statsDay(), amount, cap);
+        if (add <= 0) return;
+        ev().stats(owner, name).sales += add;
         MarktRuntime.markDirty();
     }
 

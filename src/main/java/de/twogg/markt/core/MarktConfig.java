@@ -346,6 +346,11 @@ public final class MarktConfig {
 
         // Wettbewerb
         public boolean vote = true;
+        /**
+         * „Bester Umsatz“ (seit 0.7.1.s1): Käufe eines Käufers beim selben Verkäufer zählen je Eventtag zusammen höchstens
+         * bis zu diesem Betrag in Coins. 0 = Umsatz zählt nicht für die Bestenliste.
+         */
+        public double saleCapPerPair = 20.0;
         /** Preise in Coins für Platz 1, 2, 3 in jeder Kategorie. */
         public List<Double> prizes = new ArrayList<>(List.of(10.0, 5.0, 2.5));
 
@@ -655,6 +660,25 @@ public final class MarktConfig {
         return out;
     }
 
+    /**
+     * Schlüssel, die in einer gelesenen Datei fehlen und mit Standardwerten ergänzt werden (ohne Versionswechsel, seit
+     * 0.7.1.s1). Gson setzt fehlende Felder schon beim Lesen auf den Standard; die Datei wird dann einmal neu geschrieben,
+     * vorhandene Werte bleiben, wie sie sind.
+     *
+     * @return Meldungen fürs Log; leer = nichts zu ergänzen
+     */
+    public static List<String> missingKeys(com.google.gson.JsonObject top) {
+        List<String> out = new ArrayList<>();
+        // Abschnitte „werkstatt“ (0.6.1.s1) und „tierheim“ (0.6.1.s2)
+        if (!top.has("werkstatt")) out.add("Abschnitt „werkstatt“ (Brandts Werkstatt) mit Standardwerten ergänzt.");
+        if (!top.has("tierheim")) out.add("Abschnitt „tierheim“ (Brandts Tierheim) mit Standardwerten ergänzt.");
+        com.google.gson.JsonElement ev = top.get("event");
+        if (ev == null || !ev.isJsonObject() || !ev.getAsJsonObject().has("saleCapPerPair")) {
+            out.add("„event.saleCapPerPair“ (Deckel für „Bester Umsatz“ je Paar und Tag) mit 20 ergänzt.");
+        }
+        return out;
+    }
+
     /** Ware ist ein Verzauberungsbuch (Item-ID oder Stapel mit {@code "id": "minecraft:enchanted_book"}). */
     static boolean isEnchantedBook(LagerItem i) {
         String book = "minecraft:enchanted_book";
@@ -752,6 +776,7 @@ public final class MarktConfig {
         e.maxTickets = Math.max(1, e.maxTickets);
         e.potPayoutPercent = clamp(e.potPayoutPercent, 0, 100);
         e.giftReward = Math.max(0, e.giftReward);
+        e.saleCapPerPair = Double.isFinite(e.saleCapPerPair) ? Math.max(0, e.saleCapPerPair) : 20.0;
         e.musicVolume = (float) clamp(e.musicVolume, 0, 4);
         e.musicPauseSeconds = Math.max(0, e.musicPauseSeconds);
         e.musicTicksPerEighth = Math.max(1, Math.min(20, e.musicTicksPerEighth));

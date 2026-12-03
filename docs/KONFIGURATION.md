@@ -5,7 +5,9 @@
 ```
 config/twogg-markt/
 ├── markt.json                 Einstellungen, Ankauf-Liste, Pool der Marktaufträge, Brandts Lager (Vorlage beim ersten Start)
-└── markt.json.vor-0.6.0       Kopie der Datei vor der einmaligen Umstellung auf 0.6.0 (nur auf älteren Servern)
+├── markt.json.vor-0.6.0       Kopie der Datei vor der einmaligen Umstellung auf 0.6.0 (nur auf älteren Servern)
+├── markt.json.vor-0.7.0.s1    Kopie vor der Umstellung auf 0.7.0.s1
+└── markt.json.vor-0.7.1.s1    Kopie, bevor fehlende Schlüssel ergänzt wurden (seit 0.7.1.s1)
 
 <welt>/twogg-markt/
 ├── markt.json                 Stände, Räumzonen, Aufträge, Zähler, vorgemerkte Beträge, Abholfächer, Werkstatt
@@ -44,7 +46,7 @@ Werte, leere Listeneinträge, Prozente außerhalb 0–100).
 | `maxPerPlayer` | int | `1` | Stände pro Spieler gleichzeitig (gemietet + gekauft), 0 = unbegrenzt |
 | `maxHelpers` | int | `4` | Helfer pro Stand |
 | `buybackPercent` | double | `50` | Rückkauf gekaufter Stände in % des Kaufpreises |
-| `rentRefundPercent` | double | `50` | Erstattung beim Kündigen in % der ganzen, nicht angefangenen Zeiträume |
+| `rentRefundPercent` | double | `50` | Erstattung beim Kündigen in % der ganzen, nicht angefangenen Zeiträume (seit 0.7.1.s1: vom tatsächlich gezahlten Betrag, Zeiträume in der beim Buchen gültigen Länge – spätere Änderungen an `periodMinutes` oder der Miete wirken nicht auf laufende Mieten) |
 | `resetOnRelease` | boolean | `false` | Stand beim Freiwerden (Ablauf, Kündigung, Räumen, Löschen) auf den Leerzustand setzen. **Kisteninhalte gehen dabei verloren.** |
 | `protectFree` | boolean | `true` | Freie und gesperrte Stände sind geschützt (nur Admins bauen) |
 | `allowCash` | boolean | `true` | Bezahlen mit Bargeld erlaubt |
@@ -122,7 +124,7 @@ Die 16 Beispielvorlagen bis 0.5.2 stehen in `MarktConfig.winterlandJobPool()`.
 | Feld | Typ | Standard | Bedeutung |
 |---|---|---|---|
 | `enabled` | boolean | `true` | Räumdienst an |
-| `blocksPerPay` | int | `8` | Bezahlt wird je so viele geräumte Schneeschichten/-blöcke |
+| `blocksPerPay` | int | `8` | Bezahlt wird je so viele geräumte Schneeschichten/-blöcke. Für die Event-Bestenliste zählen seit 0.7.1.s1 nur Schneeschichten und nur, solange `dailyMax` nicht erreicht ist |
 | `pay` | double | `0.1` | Lohn pro Paket in Coins |
 | `dailyMax` | double | `3.0` | Höchstens so viel pro Spieler und Tag |
 
@@ -147,6 +149,7 @@ Die 16 Beispielvorlagen bis 0.5.2 stehen in `MarktConfig.winterlandJobPool()`.
 | `advent` | boolean | `true` | Adventskalender |
 | `adventDays` | Liste | 24 Tage | `day` (1–24), `coins`, `item`, `count`, `text`, seit 0.6.0 `stack` (kompletter Stapel als ItemStack-JSON mit Anzahl und Daten, hat Vorrang vor `item`/`count`). Bearbeiten im Spiel: Marktverwaltung, Seite **Advent**, oder `/markt advent …` |
 | `vote` | boolean | `true` | Abstimmung „schönster Stand“ |
+| `saleCapPerPair` | double | `20.0` | Seit 0.7.1.s1: „Bester Umsatz“ – Käufe eines Käufers beim selben Verkäufer zählen je Eventtag zusammen höchstens bis zu diesem Betrag in Coins. `0` = Umsatz zählt nicht für die Bestenliste. Fehlt der Schlüssel, wird er beim Start mit 20 ergänzt |
 | `prizes` | Liste | `[10, 5, 2.5]` | Coins für Platz 1, 2, 3 in jeder Kategorie |
 | `atmosPreset` | String | `"draussen_klar"` | TwoGG-Atmos-Preset im Marktgelände; leer = aus |
 | `music` | boolean | `true` | Weihnachtslieder im Gelände |
@@ -457,6 +460,19 @@ danach wieder auf Ankauf stellt, behält das. Das Log zeigt „Markt-Einstellung
 Lager auf „nur Verkauf“ gestellt (spread 0).“ Zurück auf 0.7.0: Server stoppen, `.vor-0.7.0.s1` zurückkopieren (0.7.0
 ignoriert die neuen Felder aber auch einfach).
 
+## Ergänzung auf 0.7.1.s1 (einmalig beim ersten Start)
+
+Keine Versionsumstellung (`configVersion` bleibt 3). Fehlt `event.saleCapPerPair`, legt der Markt eine Kopie
+`config/twogg-markt/markt.json.vor-0.7.1.s1` an und schreibt die Datei mit dem neuen Schlüssel (`20.0`) neu. Alle
+vorhandenen Werte bleiben, wie sie sind (z. B. `lager.spread`, eigene `spread` der Bücher, `event.music`,
+`event.bossbar`). Log: „Markt-Einstellungen: „event.saleCapPerPair“ … mit 20 ergänzt.“
+
+Weltdaten: Stände bekommen `rentPaid`, `rentMs` und `rentPeriodMs` (siehe unten). In älteren Weltdaten fehlen sie; beim
+ersten Start wird jede laufende Miete einmal konservativ umgerechnet: `periodPaid` × ganze, nicht angefangene Zeiträume
+der dann eingestellten Länge – genau das, was bisher beim Kündigen als Grundlage galt, ab da nie mehr. Freie, gekaufte
+und abgelaufene Stände bekommen 0. Log: „Markt-Weltdaten: Mietbetrag für n laufende Mieten … übernommen.“ Zurück auf
+0.7.0.s1: Die neuen Felder werden dort ignoriert.
+
 ## Weltdaten `<welt>/twogg-markt/markt.json`
 
 Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), Zeiten in ms seit Epoch.
@@ -465,7 +481,7 @@ Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), 
 |---|---|
 | `version` | Stand der Weltdaten (2 seit 0.6.0) |
 | `laeden` | Server-Läden: ID → `name`, `subtitle`, `open`, `sells`/`buys` (feste Zeilen), `waren` (`id`, `item`, `name`, `unit`, `base` Zehntel bei Soll, `capacity`, `target`, `stock`, `sold`, `bought`, `managed` = aus `lager.items`, `spread` = eigener Ankauffaktor seit 0.7.0.s1, −1 = der des Ladens), `spread`, `deliveryDay`/`deliveryTime`/`zone`, `lastDelivery`, `trimSurplus`, `buybackToTarget` (seit 0.7.0.s1; Brandts Lager aus der Config, andere Läden `false`) |
-| `plots` | Stand-ID → Stand: `name`, `note`, `box` (`dim`, `minX`…`maxZ`, Grenzen einschließlich), `mode` (`RENT`, `BUY`, `BOTH`, `LOCKED`), `rentPrice`/`buyPrice` (€), `maxPeriods`, `owner` (UUID), `ownerName`, `bought`, `rentedUntil`, `periodPaid`, `boughtFor`, `since`, `warned`, `helpers` (UUID → Name), `shopOpen` (Stand geöffnet, Standard `true`), `offers`, `till` (Kasse), `salesTotal`, `nextOffer` |
+| `plots` | Stand-ID → Stand: `name`, `note`, `box` (`dim`, `minX`…`maxZ`, Grenzen einschließlich), `mode` (`RENT`, `BUY`, `BOTH`, `LOCKED`), `rentPrice`/`buyPrice` (€), `maxPeriods`, `owner` (UUID), `ownerName`, `bought`, `rentedUntil`, `periodPaid`, `rentPaid`/`rentMs`/`rentPeriodMs` (seit 0.7.1.s1: für die laufende Miete gezahlt in Zehnteln, gebuchte Dauer in ms bis `rentedUntil`, Zeitraumlänge beim Buchen; Grundlage der Erstattung; −1/fehlend = ältere Weltdaten, beim Start umgerechnet), `boughtFor`, `since`, `warned` (seit 0.7.1.s1 erst gesetzt, wenn die Warnung beim Mieter ankam), `helpers` (UUID → Name), `shopOpen` (Stand geöffnet, Standard `true`), `offers`, `till` (Kasse), `salesTotal`, `nextOffer` |
 | `offers[]` | `id`, `item` (ItemStack als JSON mit allen Daten-Komponenten, Anzahl 1), `name`, `count`, `price` (Zehntel), `sold` |
 | `zones` | Räumzonen: ID → `name`, `box` |
 | `jobs` | Aufträge: `id` (`m…` Markt, `s…` Spieler), `system`, `title`, `item`, `count`, `reward`, `slots`, `doneBy` (UUIDs), `created`, `expires`, `poster`, `posterName` |
@@ -473,8 +489,8 @@ Klasse `de.twogg.markt.core.MarktData`. Beträge in **Zehntel-Coins** (`long`), 
 | `sold`, `soldUpdated` | Ankauf: verkaufte Bündel pro Item (klingen ab) |
 | `day`, `daily` | Tageszähler pro Spieler (Ankauf je Item, Schnee); werden bei Datumswechsel (Serverzeit) geleert |
 | `pending` | Vorgemerkte Auszahlungen pro UUID: `amount`, `name`, `reasons` |
-| `pickup` | Abholfächer pro UUID: Liste von ItemStacks als JSON (Aufträge, Wichteln) |
-| `event` | `phase` (`CLOSED`, `OPENING`, `OPEN`, `FINALE`), `round`, `startedAt`, `endsAt`, `phaseUntil`, `windowKey`, `stats` (UUID → `name`, `sales`, `snow`, `jobs`, `gifts`), `votes` (UUID → Stand), `tickets`, `pot`, `wichtel`, `giftsFound`, `counted` (seit 0.7.0.s1: schon gezählte Paare je Eventtag für die Bestenliste, `s|Tag|Käufer|Verkäufer` und `j|Tag|Auftraggeber|Lieferant`), `lastResults`, `lastEnded` |
+| `pickup` | Abholfächer pro UUID: Liste von ItemStacks als JSON (Aufträge, Wichteln, seit 0.7.1.s1 Ware aus den Kisten eines frei gewordenen Stands) |
+| `event` | `phase` (`CLOSED`, `OPENING`, `OPEN`, `FINALE`), `round`, `startedAt`, `endsAt`, `phaseUntil`, `windowKey`, `stats` (UUID → `name`, `sales`, `snow`, `jobs`, `gifts`), `votes` (UUID → Stand), `tickets`, `pot`, `wichtel`, `giftsFound`, `counted` (seit 0.7.0.s1: schon gezählte Paare je Eventtag für die Bestenliste, `s|Tag|Käufer|Verkäufer` und `j|Tag|Auftraggeber|Lieferant`), `saleCounted` (seit 0.7.1.s1: für „Bester Umsatz“ schon gezählter Betrag je `Tag|Käufer|Verkäufer` in Zehnteln, höchstens `event.saleCapPerPair`), `lastResults`, `lastEnded` |
 | `area` | Marktgelände (Box) oder null |
 | `leaderboard`, `leaderboardHolo` | Ort und UUID der Bestenliste-Tafel |
 | `adventYear`, `advent` | Jahr und geöffnete Türchen pro Spieler (`/markt advent zuruecksetzen` leert sie) |

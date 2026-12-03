@@ -122,6 +122,24 @@ public final class Inv {
         return out;
     }
 
+    /**
+     * Alle Behälter (Block-Entities mit Inventar) innerhalb des Stands; lädt fehlende Chunks (seit 0.7.1.s1, für die
+     * Räumung – der Ablauf läuft auch, wenn niemand in der Nähe ist).
+     */
+    public static List<Container> containers(ServerLevel level, Box box) {
+        List<Container> out = new ArrayList<>();
+        for (int cx = box.minX >> 4; cx <= box.maxX >> 4; cx++) {
+            for (int cz = box.minZ >> 4; cz <= box.maxZ >> 4; cz++) {
+                LevelChunk chunk = level.getChunk(cx, cz);
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    BlockPos pos = be.getBlockPos();
+                    if (be instanceof Container c && box.contains(box.dim, pos.getX(), pos.getY(), pos.getZ())) out.add(c);
+                }
+            }
+        }
+        return out;
+    }
+
     public static int count(List<Container> containers, Predicate<ItemStack> f) {
         int n = 0;
         for (Container c : containers) {

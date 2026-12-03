@@ -42,10 +42,9 @@ public final class Store {
             MarktConfig c = GSON.fromJson(raw, MarktConfig.class);
             if (c == null) throw new IOException("leer");
             // Seit 0.6.1.s1: Abschnitt „werkstatt“ fehlt in älteren Dateien – Standardwerte gelten, Datei wird ergänzt
+            // Seit 0.6.1.s2: ebenso Abschnitt „tierheim“ (Brandts Tierheim); seit 0.7.1.s1 „event.saleCapPerPair“
             com.google.gson.JsonObject top = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
-            boolean addWerkstatt = !top.has("werkstatt");
-            // Seit 0.6.1.s2: ebenso Abschnitt „tierheim“ (Brandts Tierheim)
-            boolean addTierheim = !top.has("tierheim");
+            java.util.List<String> added = MarktConfig.missingKeys(top);
             // Seit 0.6.0: Datei von vor 0.6.0 einmal hochziehen (Brandts Lager, Auftrags-Pool), Original als Kopie behalten
             int from = c.configVersion;
             java.util.List<String> migrated = c.migrate();
@@ -55,10 +54,10 @@ public final class Store {
                 keepCopy(f, from < 2 ? MIGRATION_SUFFIX : MIGRATION_SUFFIX_S1);
                 saveConfig(c);
                 for (String m : migrated) TwoggMarkt.LOGGER.info("Markt-Einstellungen: {}", m);
-            } else if (addWerkstatt || addTierheim) {
+            } else if (!added.isEmpty()) {
+                keepCopy(f, MIGRATION_SUFFIX_S2);
                 saveConfig(c);
-                if (addWerkstatt) TwoggMarkt.LOGGER.info("Markt-Einstellungen: Abschnitt „werkstatt“ (Brandts Werkstatt) mit Standardwerten ergänzt.");
-                if (addTierheim) TwoggMarkt.LOGGER.info("Markt-Einstellungen: Abschnitt „tierheim“ (Brandts Tierheim) mit Standardwerten ergänzt.");
+                for (String m : added) TwoggMarkt.LOGGER.info("Markt-Einstellungen: {}", m);
             }
             return c;
         } catch (IOException | RuntimeException e) {
@@ -89,6 +88,8 @@ public final class Store {
     public static final String MIGRATION_SUFFIX = ".vor-0.6.0";
     /** Endung der Kopie vor der Umstellung auf 0.7.0.s1 (Bücher ohne Ankauf, {@code markt.json.vor-0.7.0.s1}). */
     public static final String MIGRATION_SUFFIX_S1 = ".vor-0.7.0.s1";
+    /** Endung der Kopie, bevor fehlende Schlüssel ergänzt werden (seit 0.7.1.s1, {@code markt.json.vor-0.7.1.s1}). */
+    public static final String MIGRATION_SUFFIX_S2 = ".vor-0.7.1.s1";
 
     /** Kopie {@code <datei><suffix>} anlegen, wenn es sie noch nicht gibt (eine ältere Kopie wird nie überschrieben). */
     public static void keepCopy(Path f, String suffix) {

@@ -52,6 +52,22 @@ public final class MarketMath {
         return (int) ((rentedUntil - now) / periodMs);
     }
 
+    /**
+     * Wert der noch nicht angefangenen Miete (seit 0.7.1.s1, Grundlage der Erstattung): {@code paid} wurde für
+     * {@code paidMs} bis {@code rentedUntil} gezahlt. Es zählen nur ganze, nicht angefangene Zeiträume der beim Buchen
+     * gültigen Länge {@code periodMs}, anteilig nach Zeit (ms) und höchstens {@code paid}. Unabhängig vom aktuellen Preis
+     * und vom aktuell eingestellten Zeitraum.
+     */
+    public static long unusedRent(long paid, long paidMs, long periodMs, long rentedUntil, long now) {
+        if (paid <= 0 || paidMs <= 0 || rentedUntil <= now) return 0;
+        long left = rentedUntil - now;
+        if (periodMs > 0) left = left / periodMs * periodMs;
+        left = Math.min(left, paidMs);
+        if (left <= 0) return 0;
+        return java.math.BigInteger.valueOf(paid).multiply(java.math.BigInteger.valueOf(left))
+                .divide(java.math.BigInteger.valueOf(paidMs)).longValueExact();
+    }
+
     /** Anteil (Prozent) eines Betrags, abgerundet auf 0,1 Coin. */
     public static long percent(long tenths, double percent) {
         if (tenths <= 0 || percent <= 0) return 0;

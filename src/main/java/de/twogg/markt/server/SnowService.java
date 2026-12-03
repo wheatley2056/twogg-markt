@@ -20,7 +20,8 @@ import java.util.Set;
 
 /**
  * Räumdienst: In Räumzonen (Gassen und Plätze des Markts) zahlt der Markt fürs Schneeschippen. Gezählt werden
- * Schneeschichten und Schneeblöcke im Überlebensmodus. Selbst gesetzter Schnee zählt nicht.
+ * Schneeschichten und Schneeblöcke im Überlebensmodus. Selbst gesetzter Schnee zählt nicht. Für die Bestenliste des
+ * Events zählen seit 0.7.1.s1 nur Schneeschichten, und nur solange der Tageslohn noch nicht voll ist.
  */
 public final class SnowService {
     /** Von Spielern gesetzter Schnee in Räumzonen (nur im Speicher; nach einem Neustart zählt er wieder). */
@@ -51,7 +52,6 @@ public final class SnowService {
         MarktData.Zone zone = MarktRuntime.data().zoneAt(dim, pos.getX(), pos.getY(), pos.getZ());
         if (zone == null) return;
         if (PLACED.remove(GlobalPos.of(level.dimension(), pos.immutable()))) return;
-        EventService.recordSnow(p);
         MarktData.Daily d = MarktRuntime.data().daily(p.getUUID().toString());
         long pay = MarketMath.tenths(cfg.pay), max = MarketMath.tenths(cfg.dailyMax);
         if (pay <= 0 || d.snowPaid + pay > max) {
@@ -62,6 +62,9 @@ public final class SnowService {
             return;
         }
         d.snowBlocks++;
+        // Bestenliste (seit 0.7.1.s1): nur Schneeschichten und nur, solange der Räumdienst heute noch zahlt – so ist sie
+        // je Spieler und Tag begrenzt; Schneeblöcke (mit Kolben verschiebbar) zählen dort nicht
+        if (state.is(Blocks.SNOW)) EventService.recordSnow(p);
         MarktRuntime.markDirty();
         if (d.snowBlocks % cfg.blocksPerPay != 0) {
             p.sendOverlayMessage(Component.literal("Räumdienst " + zone.name + ": " + (d.snowBlocks % cfg.blocksPerPay) + "/"

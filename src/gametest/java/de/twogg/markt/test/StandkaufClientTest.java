@@ -97,6 +97,8 @@ public final class StandkaufClientTest implements FabricClientGameTest {
             press(ctx, "Kaufen", true);
             ctx.waitTicks(3);
             // 0.7.0.s1: Vormieter, dessen Miete gerade abgelaufen ist (der Ablauf-Takt kam noch nicht), mit 5,5 WLC in der Kasse
+            // 0.7.1.s1: und mit Ware in einer Kiste im Stand
+            BlockPos oldChest = b0.offset(-1, 0, 7);
             sp.getServer().runOnServer(s -> {
                 Plot p = MarktRuntime.data().plots.get("lebkuchen");
                 p.owner = OLD_OWNER;
@@ -104,6 +106,8 @@ public final class StandkaufClientTest implements FabricClientGameTest {
                 p.rentedUntil = MarktRuntime.now() - 1000;
                 p.periodPaid = 10;
                 p.till = 55;
+                s.overworld().setBlockAndUpdate(oldChest, Blocks.CHEST.defaultBlockState());
+                ((ChestBlockEntity) s.overworld().getBlockEntity(oldChest)).setItem(0, new ItemStack(Items.PUMPKIN_PIE, 7));
             });
             press(ctx, "Wirklich kaufen", true);
             ctx.waitTicks(15);
@@ -120,6 +124,16 @@ public final class StandkaufClientTest implements FabricClientGameTest {
                 return p.till + ":" + (pend == null ? -1 : pend.amount);
             });
             check(till.equals("0:55"), "Alte Standkasse an den Vormieter (Kasse:vorgemerkt): " + till);
+            // 0.7.1.s1: Die Ware des Vormieters liegt in seinem Abholfach, die Kiste ist für den neuen Besitzer leer
+            String goods = sp.getServer().computeOnServer(s -> {
+                int left = ((ChestBlockEntity) s.overworld().getBlockEntity(oldChest)).countItem(Items.PUMPKIN_PIE);
+                var box = MarktRuntime.data().pickup.get(OLD_OWNER);
+                int stashed = 0;
+                if (box != null) for (var j : box) stashed += Stacks.fromJson(s.registryAccess(), j).getCount();
+                s.overworld().setBlockAndUpdate(oldChest, Blocks.AIR.defaultBlockState());
+                return left + ":" + stashed;
+            });
+            check(goods.equals("0:7"), "Ware des Vormieters (Kiste:Abholfach): " + goods);
             counters(ctx, sp, 1, "direkt nach dem Kauf");
             press(ctx, "Fertig", false);
             ctx.waitFor(mc -> mc.screen == null, 100);

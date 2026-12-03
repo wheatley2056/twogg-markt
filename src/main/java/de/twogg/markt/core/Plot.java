@@ -31,8 +31,18 @@ public final class Plot {
     public String ownerName = "";
     public boolean bought;
     public long rentedUntil;
-    /** Zuletzt pro Zeitraum gezahlt (für die Erstattung beim Kündigen). */
+    /** Zuletzt pro Zeitraum gezahlt (Anzeige; bis 0.7.1.s1 Grundlage der Erstattung). */
     public long periodPaid;
+    /**
+     * Seit 0.7.1.s1: für die laufende Miete tatsächlich gezahlt (Zehntel) – Grundlage der Erstattung beim Kündigen. Deckt
+     * die Mietdauer {@link #rentMs} bis {@link #rentedUntil}. −1 = Weltdaten von vorher, beim Start umgerechnet
+     * ({@link #migrateRent}).
+     */
+    public long rentPaid = -1;
+    /** Seit 0.7.1.s1: Mietdauer in ms, für die {@link #rentPaid} gezahlt wurde (endet bei {@link #rentedUntil}). */
+    public long rentMs;
+    /** Seit 0.7.1.s1: Länge eines Zeitraums beim Buchen (ms); erstattet werden nur ganze, nicht angefangene Zeiträume. */
+    public long rentPeriodMs;
     /** Beim Kauf gezahlt (für den Rückkauf). */
     public long boughtFor;
     public long since;
@@ -89,12 +99,53 @@ public final class Plot {
         bought = false;
         rentedUntil = 0;
         periodPaid = 0;
+        rentPaid = 0;
+        rentMs = 0;
+        rentPeriodMs = 0;
         boughtFor = 0;
         since = 0;
         warned = 0;
         helpers.clear();
         offers.clear();
         shopOpen = true;
+    }
+
+    /**
+     * Miete gebucht (seit 0.7.1.s1): {@code paid} für {@code periods} Zeiträume à {@code periodMs}. Eine Verlängerung der
+     * eigenen, laufenden Miete kommt hinzu (die Mietdauer schließt lückenlos an), sonst beginnt die Rechnung neu.
+     */
+    public void booked(long paid, int periods, long periodMs, boolean extension) {
+        long ms = periods * periodMs;
+        if (extension && rentPaid > 0 && rentMs > 0) {
+            rentPaid += paid;
+            rentMs += ms;
+            rentPeriodMs = Math.max(rentPeriodMs, periodMs);
+        } else {
+            rentPaid = paid;
+            rentMs = ms;
+            rentPeriodMs = periodMs;
+        }
+    }
+
+    /**
+     * Weltdaten von vor 0.7.1.s1 umrechnen (einmal beim Start, {@code rentPaid} −1): Der gezahlte Betrag ist nicht bekannt.
+     * Konservativ gilt {@code periodPaid} × ganze, nicht angefangene Zeiträume der jetzt eingestellten Länge – genau das,
+     * was bisher beim Kündigen zählte, und ab hier nie mehr, auch wenn ein Admin später Preis oder Zeitraum ändert.
+     *
+     * @return true, wenn umgerechnet wurde
+     */
+    public boolean migrateRent(long now, long periodMs) {
+        if (rentPaid >= 0) return false;
+        rentPaid = 0;
+        rentMs = 0;
+        rentPeriodMs = 0;
+        if (hasOwner() && !bought && rentedUntil > now && periodPaid > 0 && periodMs > 0) {
+            int unused = MarketMath.unusedPeriods(rentedUntil, now, periodMs);
+            rentPaid = unused * periodPaid;
+            rentMs = unused * periodMs;
+            rentPeriodMs = periodMs;
+        }
+        return true;
     }
 
     public Offer offer(String offerId) {

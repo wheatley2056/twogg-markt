@@ -30,7 +30,9 @@ import java.util.Map;
 
 /**
  * Leerzustand eines Stands: Beim Einzeichnen werden die Blöcke gesichert ({@code <welt>/twogg-markt/snapshots/<id>.nbt}),
- * beim Zurücksetzen wieder hergestellt. Kisteninhalte und Block-Daten (Schilder-Texte) werden nicht gesichert.
+ * beim Zurücksetzen wieder hergestellt. Kisteninhalte und Block-Daten (Schilder-Texte) werden nicht gesichert; beim
+ * Zurücksetzen werden alle Kisten geleert (Ware eines Besitzers kommt vorher in sein Abholfach, siehe
+ * {@link StallService#stashGoods}).
  */
 public final class Snapshots {
     private Snapshots() {}
@@ -50,7 +52,7 @@ public final class Snapshots {
         }
     }
 
-    private static ServerLevel level(Box b) {
+    static ServerLevel level(Box b) {
         Identifier id = Identifier.tryParse(b.dim);
         if (id == null) return null;
         return MarktRuntime.server().getLevel(ResourceKey.create(Registries.DIMENSION, id));
@@ -91,7 +93,7 @@ public final class Snapshots {
         }
     }
 
-    /** Stand auf den gesicherten Zustand setzen. Kisten werden vorher geleert (nichts fällt heraus). */
+    /** Stand auf den gesicherten Zustand setzen. Alle Kisten werden geleert (nichts fällt heraus, seit 0.7.1.s1 auch gleiche). */
     public static boolean restore(Plot plot) {
         ServerLevel level = level(plot.box);
         if (level == null || !exists(plot.id)) return false;
@@ -116,10 +118,11 @@ public final class Snapshots {
                         BlockState want = data[i] >= 0 && data[i] < palette.size() ? palette.get(data[i]) : Blocks.AIR.defaultBlockState();
                         i++;
                         pos.set(x, y, z);
-                        BlockState have = level.getBlockState(pos);
-                        if (have == want) continue;
+                        // Seit 0.7.1.s1 immer leeren, auch wenn der Block schon stimmt (sonst bliebe die Ware in der Kiste)
                         BlockEntity be = level.getBlockEntity(pos);
                         if (be instanceof Clearable c) c.clearContent();
+                        BlockState have = level.getBlockState(pos);
+                        if (have == want) continue;
                         level.setBlock(pos, want, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     }
             return true;

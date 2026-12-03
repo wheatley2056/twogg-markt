@@ -10,7 +10,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
  * Zwei Pakete, Inhalt JSON ({@link Views}). Der Server entscheidet alles; der Client zeigt nur an und schickt Wünsche.
  */
 public final class Payloads {
-    private static final StreamCodec<ByteBuf, String> JSON = ByteBufCodecs.stringUtf8(262_144);
+    /** Höchstlänge des JSON-Inhalts in Zeichen (Server und Client gleich). Längere Ansichten schickt der Server nicht. */
+    public static final int MAX_JSON = 262_144;
+    private static final StreamCodec<ByteBuf, String> JSON = ByteBufCodecs.stringUtf8(MAX_JSON);
 
     private Payloads() {}
 

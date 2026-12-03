@@ -2,6 +2,43 @@
 
 
 
+## 0.7.1+26.1.2.s1 – 03.12.2026 – Standgrenze, Mietablauf, Erstattung und Bestenliste abgesichert (nur Server)
+
+Reines Server-Update (Kennung `.s1`): Die Clients behalten 0.7.0, der Kit-Updater bietet kein Client-Update an. Keine
+Änderung an Paketen oder Ansichten – nur andere Werte in vorhandenen Feldern.
+
+- **Standgrenze:** Eine Truhe direkt neben einer Truhe eines fremden Stands lässt sich nicht mehr aufstellen (sie
+  verband sich zur Doppeltruhe, die äußere Hälfte öffnete die Ware im Stand). Vorhandene Doppeltruhen über die Grenze
+  öffnet von außen nur, wer im Stand bauen darf. Trichter außerhalb eines Stands und Trichterloren saugen nichts mehr
+  aus Kisten im Stand (auch nicht über die äußere Hälfte einer Doppeltruhe); Trichter im eigenen Stand gehen weiter.
+  Dafür ein schlanker Mixin auf `HopperBlockEntity.suckInItems`.
+- **Mietablauf:** Die Warnung vor Ablauf (1 Stunde / 10 Minuten) gilt erst als gesendet, wenn der Mieter online ist;
+  offline wird sie beim Login nachgeholt. Wird ein Stand frei (Ablauf, Kündigung, Zurückgeben, Räumung, Löschen, auch
+  bei Neuvergabe eines gerade abgelaufenen Stands), kommt die Ware aus allen Kisten ins **Abholfach** des Altbesitzers
+  (Auftragsbrett oder Losbude) – vorher bekam sie der Nachmieter. Zurücksetzen leert jetzt immer alle Kisten, auch
+  wenn sie schon im Leerzustand stehen; bei einem vergebenen Stand kommt die Ware vorher ins Abholfach.
+- **Erstattung beim Kündigen:** gerechnet mit dem tatsächlich gezahlten Betrag und der beim Buchen gültigen
+  Zeitraumlänge (neue Felder `rentPaid`, `rentMs`, `rentPeriodMs` im Stand), anteilig nach Restzeit, nur ganze, nicht
+  angefangene Zeiträume, höchstens das Gezahlte. Vorher rechnete sie mit aktuellem Zeitraum und zuletzt gezahltem
+  Preis: Kürzte ein Admin den Zeitraum oder verlängerte jemand nach einer Preiserhöhung, entstand Geld aus dem Nichts.
+  Laufende Mieten aus älteren Weltdaten werden beim ersten Start einmal konservativ umgerechnet.
+- **Große Items in Fenstern:** Theke (Angebote, Hand) und Losbude (Hand, Adventstürchen) schicken eine gekürzte Vorschau
+  ohne Behälter-, Bündel- und Buchinhalt (`Stacks.preview`). Eine Shulkerkiste voller beschriebener Bücher sprengte das
+  Ansichtspaket und warf den Spieler vom Server. Zusätzlich prüft der Server jede Ansicht vor dem Senden auf die
+  Paketgrenze (zu groß: nicht senden, Meldung, Log).
+- **Bester Umsatz:** Die Käufe eines Käufers bei einem Verkäufer zählen je Eventtag zusammen höchstens bis
+  `event.saleCapPerPair` (neu, Standard 20 WLC); vorher zählte der erste Kauf mit vollem Betrag.
+- **Räumdienst-Bestenliste:** zählt nur Schneeschichten (keine Schneeblöcke, die sich mit Kolben verschieben lassen) und
+  nur, solange der Räumdienst an dem Tag noch zahlt. Bezahlt wird wie bisher.
+- **Speichern nach Abbuchung:** Kauf an der Theke und Aushängen eines Auftrags speichern sofort (`saveSoon`), wie die
+  Lose – nach einem Absturz fehlen sonst Kasse bzw. hinterlegte Belohnung.
+- **Einstellungen:** `event.saleCapPerPair` wird in vorhandenen Dateien ergänzt (Kopie `markt.json.vor-0.7.1.s1`),
+  alle anderen Werte bleiben, wie sie sind. Keine Versionsumstellung.
+- Tests: Einheitentests (Erstattung nach gezahltem Betrag bei Admin-Änderungen, Umrechnung alter Weltdaten,
+  Umsatz-Deckel, Ergänzung der Einstellungen ohne Wertänderung), Spieltests (Truhe an der Grenze, Doppeltruhe öffnen,
+  Trichter/Trichterlore unter Standkisten, Trichter im eigenen Stand, Warnung offline/Login, Ware ins Abholfach bei Ablauf
+  und Neuvergabe, Zurücksetzen leert gleiche Kisten, Bücher-Shulker an der Theke, Bestenliste Schnee und Umsatz).
+
 ## 0.7.0+26.1.2.s1 – 01.12.2026 – Lücken in Brandts Lager, Ständen und Bestenliste geschlossen (nur Server)
 
 Reines Server-Update (Kennung `.s1`): Die Clients behalten 0.7.0, der Kit-Updater bietet kein Client-Update an. Keine

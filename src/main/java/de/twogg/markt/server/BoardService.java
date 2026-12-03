@@ -260,7 +260,8 @@ public final class BoardService {
         j.poster = me;
         j.posterName = p.getGameProfile().name();
         MarktRuntime.data().jobs.add(j);
-        MarktRuntime.markDirty();
+        // Belohnung ist schon abgebucht: Auftrag sofort speichern (seit 0.7.1.s1), sonst wäre sie nach einem Absturz weg
+        MarktRuntime.saveSoon();
         return ok("Ausgehängt: " + count + "× " + itemName + " für " + MarktRuntime.fmt(reward) + ". Die Belohnung ist hinterlegt.");
     }
 

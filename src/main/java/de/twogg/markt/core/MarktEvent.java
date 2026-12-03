@@ -34,6 +34,11 @@ public final class MarktEvent {
      * {@code j|Tag|Auftraggeber|Lieferant} (Spieleraufträge). Jedes Paar zählt höchstens einmal am Tag.
      */
     public java.util.Set<String> counted = new java.util.HashSet<>();
+    /**
+     * Seit 0.7.1.s1: für „Bester Umsatz“ schon gezählter Betrag (Zehntel) je Paar und Eventtag – {@code Tag|Käufer|Verkäufer}.
+     * Höchstens {@code event.saleCapPerPair} je Paar und Tag (siehe {@link #countSale}).
+     */
+    public Map<String, Long> saleCounted = new HashMap<>();
 
     /** Aufträge zählen für die Bestenliste erst ab dieser Belohnung (Zehntel, 1 WLC, seit 0.7.0.s1). */
     public static final long MIN_JOB_REWARD = 10;
@@ -67,12 +72,21 @@ public final class MarktEvent {
     }
 
     /**
-     * Zählt dieser Verkauf für „Bester Umsatz“? (seit 0.7.0.s1) Nur der erste Kauf je Käufer bei diesem Verkäufer und
-     * Eventtag, nie beim eigenen Stand – Scheinkäufe zwischen zwei Spielern bringen so höchstens einen Kauf am Tag.
+     * Wie viel von diesem Verkauf zählt für „Bester Umsatz“? (seit 0.7.1.s1, vorher zählte der erste Kauf je Paar und Tag
+     * voll) Käufe eines Käufers beim selben Verkäufer zählen am Eventtag zusammen höchstens bis {@code capTenths}, nie
+     * beim eigenen Stand – Scheinkäufe zwischen zwei Spielern bringen so höchstens den Deckel am Tag.
+     *
+     * @return zählbarer Betrag in Zehnteln (0 = zählt nicht)
      */
-    public boolean countSale(String buyer, String seller, String day) {
-        if (buyer == null || seller == null || buyer.isEmpty() || seller.isEmpty() || buyer.equals(seller)) return false;
-        return counted.add("s|" + day + "|" + buyer + "|" + seller);
+    public long countSale(String buyer, String seller, String day, long amount, long capTenths) {
+        if (amount <= 0 || capTenths <= 0) return 0;
+        if (buyer == null || seller == null || buyer.isEmpty() || seller.isEmpty() || buyer.equals(seller)) return 0;
+        String key = day + "|" + buyer + "|" + seller;
+        // Weltdaten von 0.7.0.s1: Hat das Paar heute schon seinen (vollen) ersten Kauf gezählt, ist der Deckel erreicht
+        long done = saleCounted.getOrDefault(key, counted.contains("s|" + key) ? capTenths : 0L);
+        long add = Math.min(amount, Math.max(0, capTenths - done));
+        if (add > 0) saleCounted.put(key, done + add);
+        return add;
     }
 
     /**
@@ -91,6 +105,7 @@ public final class MarktEvent {
     public void reset() {
         stats.clear();
         counted.clear();
+        saleCounted.clear();
         votes.clear();
         tickets.clear();
         pot = 0;
@@ -115,6 +130,8 @@ public final class MarktEvent {
         wichtel.removeIf(g -> g == null || g.item == null || g.from == null);
         if (giftsFound == null) giftsFound = new ArrayList<>();
         if (counted == null) counted = new java.util.HashSet<>();
+        if (saleCounted == null) saleCounted = new HashMap<>();
+        saleCounted.values().removeIf(java.util.Objects::isNull);
         if (lastResults == null) lastResults = new ArrayList<>();
     }
 }

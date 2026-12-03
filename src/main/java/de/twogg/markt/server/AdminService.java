@@ -224,6 +224,7 @@ public final class AdminService {
             case "plot_reset" -> {
                 Plot plot = plot(act);
                 if (!Snapshots.exists(plot.id)) throw err("Für diesen Stand gibt es keinen Leerzustand.");
+                StallService.stashGoods(plot);   // vergeben: Ware vorher ins Abholfach des Besitzers (seit 0.7.1.s1)
                 if (!Snapshots.restore(plot)) throw err("Zurücksetzen fehlgeschlagen (siehe Log).");
                 return "Stand „" + plot.name + "“ zurückgesetzt.";
             }
@@ -454,7 +455,7 @@ public final class AdminService {
         door.note = a.text;
         ItemStack gift = ActivityService.gift(reg, a);
         if (!gift.isEmpty()) {
-            door.item = Stacks.toString(reg, gift.copyWithCount(1));
+            door.item = Stacks.preview(reg, gift.copyWithCount(1));
             door.count = gift.getCount();
             door.itemName = gift.getHoverName().getString();
         } else if (!a.item.isBlank() && a.count > 0) {

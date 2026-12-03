@@ -115,4 +115,38 @@ class MigrationTest {
         assertEquals(1, d.laeden.get("materiallager").sells.size());
         assertEquals(2, d.jobs.size(), "Beispielaufträge gehen trotzdem");
     }
+
+    /** 0.7.1.s1: „event.saleCapPerPair“ fehlt in der Live-Datei – wird mit 20 ergänzt, eigene Werte bleiben, wie sie sind. */
+    @Test
+    void saleCapIsAddedWithoutTouchingOwnValues() {
+        String raw = """
+                {"configVersion": 3, "werkstatt": {}, "tierheim": {},
+                 "lager": {"spread": 0.4, "items": [{"item": "minecraft:enchanted_book", "price": 5, "spread": 0.4}]},
+                 "event": {"music": false, "bossbar": false}}""";
+        List<String> added = MarktConfig.missingKeys(com.google.gson.JsonParser.parseString(raw).getAsJsonObject());
+        assertEquals(1, added.size(), added.toString());
+        assertTrue(added.getFirst().contains("saleCapPerPair"));
+        MarktConfig c = GSON.fromJson(raw, MarktConfig.class);
+        assertTrue(c.migrate().isEmpty(), "kein Versionswechsel");
+        c.sanitize();
+        assertEquals(20.0, c.event.saleCapPerPair, 0);
+        // so schreibt Store die Datei zurück
+        String out = de.twogg.markt.data.Store.GSON.toJson(c);
+        MarktConfig back = GSON.fromJson(out, MarktConfig.class);
+        assertEquals(0.4, back.lager.spread, 0);
+        assertEquals(0.4, back.lager.items.getFirst().spread, 0);
+        assertFalse(back.event.music);
+        assertFalse(back.event.bossbar);
+        assertEquals(20.0, back.event.saleCapPerPair, 0);
+        assertTrue(MarktConfig.missingKeys(com.google.gson.JsonParser.parseString(out).getAsJsonObject()).isEmpty(), "danach nichts mehr");
+        // eigener Wert bleibt; Unsinn wird repariert
+        MarktConfig own = GSON.fromJson("{\"event\": {\"saleCapPerPair\": 7.5}}", MarktConfig.class);
+        own.sanitize();
+        assertEquals(7.5, own.event.saleCapPerPair, 0);
+        MarktConfig neg = GSON.fromJson("{\"event\": {\"saleCapPerPair\": -3}}", MarktConfig.class);
+        neg.sanitize();
+        assertEquals(0, neg.event.saleCapPerPair, 0);
+        // Abschnitte von 0.6.1.s1/s2 werden wie bisher erkannt
+        assertEquals(3, MarktConfig.missingKeys(new com.google.gson.JsonObject()).size());
+    }
 }

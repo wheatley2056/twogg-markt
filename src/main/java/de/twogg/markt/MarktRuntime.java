@@ -40,6 +40,14 @@ public final class MarktRuntime {
             dirty = true;
             saveSoon = true;
         }
+        // Seit 0.7.1.s1: Stände ohne gespeicherten Mietbetrag (ältere Weltdaten) einmal konservativ umrechnen
+        int rents = 0;
+        for (var p : data.plots.values()) {
+            if (!p.migrateRent(now(), periodMs())) continue;
+            dirty = true;
+            if (p.rentPaid > 0) rents++;
+        }
+        if (rents > 0) TwoggMarkt.LOGGER.info("Markt-Weltdaten: Mietbetrag für {} laufende Mieten aus Restzeit und Zeitraumpreis übernommen.", rents);
         for (String m : de.twogg.markt.server.LagerService.sync()) TwoggMarkt.LOGGER.info("Brandts Lager: {}", m);
         rollDay();
         BoardService.refreshIfDue(true);

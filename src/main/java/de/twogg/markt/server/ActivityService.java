@@ -92,7 +92,7 @@ public final class ActivityService {
                 v.subtitle = MarktRuntime.config().title + " · Lose und Wichteln, Auflösung bei der Siegerehrung";
                 ItemStack hand = p.getMainHandItem();
                 if (!hand.isEmpty()) {
-                    v.hand = Stacks.toString(p.level().registryAccess(), hand);
+                    v.hand = Stacks.preview(p.level().registryAccess(), hand);
                     v.handName = hand.getCount() + "× " + hand.getHoverName().getString();
                 }
             }
@@ -120,7 +120,7 @@ public final class ActivityService {
                 MarktConfig.AdventDay a = MarktRuntime.config().advent(d);
                 door.text = a == null ? "" : reward(a);
                 ItemStack gift = a == null ? ItemStack.EMPTY : gift(reg, a);
-                if (!gift.isEmpty()) door.item = Stacks.toString(reg, gift.copyWithCount(1));
+                if (!gift.isEmpty()) door.item = Stacks.preview(reg, gift.copyWithCount(1));
             }
             v.advent.add(door);
         }
