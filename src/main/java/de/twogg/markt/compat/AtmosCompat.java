@@ -45,7 +45,8 @@ public final class AtmosCompat {
         if (!loaded()) return;
         try {
             clearOverride.invoke(null, p, fade);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            TwoggMarkt.LOGGER.debug("TwoGG Atmos: Stimmung nicht zurückgesetzt ({}).", e.toString());
         }
     }
 

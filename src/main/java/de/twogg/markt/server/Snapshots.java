@@ -48,7 +48,8 @@ public final class Snapshots {
     public static void delete(String id) {
         try {
             Files.deleteIfExists(file(id));
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            TwoggMarkt.LOGGER.debug("Schnappschuss {} nicht gelöscht ({}).", id, e.toString());
         }
     }
 

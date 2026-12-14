@@ -10,8 +10,6 @@ import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.net.Payloads;
 import de.twogg.markt.net.Views;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.HashMap;

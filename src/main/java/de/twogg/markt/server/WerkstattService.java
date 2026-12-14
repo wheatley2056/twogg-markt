@@ -4,6 +4,7 @@ import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.MarktConfig;
+import de.twogg.markt.core.Uuids;
 import de.twogg.markt.core.Werkstatt;
 import de.twogg.markt.data.Stacks;
 import net.minecraft.ChatFormatting;
@@ -16,7 +17,6 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 
@@ -554,12 +554,8 @@ public final class WerkstattService {
         long now = MarktRuntime.now();
         for (Map.Entry<String, Werkstatt.Kunde> e : MarktRuntime.data().werkstatt.entrySet()) {
             Werkstatt.Kunde k = e.getValue();
-            UUID id;
-            try {
-                id = UUID.fromString(e.getKey());
-            } catch (IllegalArgumentException ex) {
-                continue;
-            }
+            UUID id = Uuids.parse(e.getKey());
+            if (id == null) continue;
             ServerPlayer p = server.getPlayerList().getPlayer(id);
             if (p == null) continue;
             boolean joined = JOINED.remove(id);
@@ -625,15 +621,7 @@ public final class WerkstattService {
         var server = MarktRuntime.server();
         ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(name);
         if (online != null) return online.getUUID();
-        for (Map.Entry<String, Werkstatt.Kunde> e : MarktRuntime.data().werkstatt.entrySet()) {
-            if (e.getValue().name.equalsIgnoreCase(name)) {
-                try {
-                    return UUID.fromString(e.getKey());
-                } catch (IllegalArgumentException ignored) {
-                }
-            }
-        }
-        return null;
+        return Uuids.byName(MarktRuntime.data().werkstatt, k -> k.name, name);
     }
 
     public static List<String> names() {

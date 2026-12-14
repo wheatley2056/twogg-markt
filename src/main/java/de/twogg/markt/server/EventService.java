@@ -11,6 +11,7 @@ import de.twogg.markt.core.MarktEvent;
 import de.twogg.markt.core.Melodies;
 import de.twogg.markt.core.Plot;
 import de.twogg.markt.core.Schedule;
+import de.twogg.markt.core.Uuids;
 import de.twogg.markt.data.Stacks;
 import de.twogg.markt.net.Views;
 import it.unimi.dsi.fastutil.ints.IntList;
@@ -633,11 +634,8 @@ public final class EventService {
     }
 
     static ServerPlayer online(String uuid) {
-        try {
-            return MarktRuntime.server().getPlayerList().getPlayer(UUID.fromString(uuid));
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        UUID id = Uuids.parse(uuid);
+        return id == null ? null : MarktRuntime.server().getPlayerList().getPlayer(id);
     }
 
     static void payTo(String uuid, long amount, String reason) {

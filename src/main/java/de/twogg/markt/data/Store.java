@@ -129,7 +129,8 @@ public final class Store {
             Path broken = dir.resolve("markt.json.broken-" + stamp);
             try {
                 Files.move(f, broken);
-            } catch (IOException ignored) {
+            } catch (IOException moveFailed) {
+                TwoggMarkt.LOGGER.warn("markt.json konnte nicht nach {} verschoben werden ({}).", broken.getFileName(), moveFailed.toString());
             }
             TwoggMarkt.LOGGER.error("""
 

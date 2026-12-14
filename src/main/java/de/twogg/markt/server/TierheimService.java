@@ -9,6 +9,7 @@ import de.twogg.markt.core.Restock;
 import de.twogg.markt.core.Tierheim;
 import de.twogg.markt.core.Tierheim.Art;
 import de.twogg.markt.core.Tierheim.Variante;
+import de.twogg.markt.core.Uuids;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -671,11 +672,7 @@ public final class TierheimService {
         String tag = Tierheim.ownerFromTags(e.entityTags());
         if (tag == null) return null;
         if (e instanceof TamableAnimal t && t.getOwnerReference() != null) return t.getOwnerReference().getUUID();
-        try {
-            return UUID.fromString(tag);
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
+        return Uuids.parse(tag);
     }
 
     /** Darf der Spieler das Tier anfassen (schlagen, anleinen, reiten, benutzen)? Besitzer und Admins ja, Fremde nein. */
@@ -726,13 +723,11 @@ public final class TierheimService {
         MarktRuntime.saveSoon();
         TwoggMarkt.LOGGER.info("Tierheim: {} von {} ist gestorben ({}), noch {} Haustiere", t.name, h.name, id, h.tiere.size());
         var server = MarktRuntime.server();
-        try {
-            ServerPlayer p = server.getPlayerList().getPlayer(UUID.fromString(owner));
-            if (p != null) {
-                p.sendSystemMessage(Component.literal("Dein Haustier " + t.name + " ist gestorben. Du hast jetzt " + h.tiere.size() + "/" + cfg().maxPets
-                        + " Haustiere.").withStyle(ChatFormatting.GRAY));
-            }
-        } catch (IllegalArgumentException ignored) {
+        UUID ownerId = Uuids.parse(owner);
+        ServerPlayer p = ownerId == null ? null : server.getPlayerList().getPlayer(ownerId);
+        if (p != null) {
+            p.sendSystemMessage(Component.literal("Dein Haustier " + t.name + " ist gestorben. Du hast jetzt " + h.tiere.size() + "/" + cfg().maxPets
+                    + " Haustiere.").withStyle(ChatFormatting.GRAY));
         }
     }
 
@@ -777,15 +772,7 @@ public final class TierheimService {
         var server = MarktRuntime.server();
         ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(name);
         if (online != null) return online.getUUID();
-        for (Map.Entry<String, Tierheim.Halter> e : MarktRuntime.data().tierheim.entrySet()) {
-            if (e.getValue().name.equalsIgnoreCase(name)) {
-                try {
-                    return UUID.fromString(e.getKey());
-                } catch (IllegalArgumentException ignored) {
-                }
-            }
-        }
-        return null;
+        return Uuids.byName(MarktRuntime.data().tierheim, h -> h.name, name);
     }
 
     public static List<String> names() {
