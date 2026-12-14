@@ -4,10 +4,13 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.content.ModContent;
+import de.twogg.markt.content.guide.GuideBook;
 import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.Plot;
 import de.twogg.markt.net.Views;
@@ -21,6 +24,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
@@ -40,7 +44,7 @@ public final class MarktCommands {
             (ctx, b) -> SharedSuggestionProvider.suggest(List.of("miete", "kauf", "beides", "gesperrt"), b);
 
     public static void register(CommandDispatcher<CommandSourceStack> d) {
-        java.util.function.Predicate<CommandSourceStack> admin = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
+        Predicate<CommandSourceStack> admin = Commands.hasPermission(Commands.LEVEL_GAMEMASTERS);
         d.register(BrandtCommands.werkstattPlayer());
         d.register(BrandtCommands.tierheimPlayer());
         d.register(literal("markt")
@@ -59,7 +63,7 @@ public final class MarktCommands {
                 .then(literal("handbuch").executes(c -> {
                     ServerPlayer p = CommandSupport.player(c);
                     if (p == null) return 0;
-                    de.twogg.markt.content.guide.GuideBook.give(p);
+                    GuideBook.give(p);
                     c.getSource().sendSuccess(() -> Component.literal("Das Markt-Handbuch liegt in deinem Inventar – Rechtsklick zum Lesen."), false);
                     return 1;
                 }))
@@ -102,7 +106,7 @@ public final class MarktCommands {
     }
 
     /** {@code /markt event …} (Admin): Weihnachtsmarkt-Event steuern. */
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> event() {
+    private static LiteralArgumentBuilder<CommandSourceStack> event() {
         return literal("event")
                 .then(literal("start").executes(c -> CommandSupport.admin(c, Views.Action.of("event_start")))
                         .then(argument("minuten", IntegerArgumentType.integer(1, 24 * 60)).executes(c -> {
@@ -127,7 +131,7 @@ public final class MarktCommands {
     }
 
     /** {@code /markt zone …} (Admin): Räumzonen für den Räumdienst. */
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> zone() {
+    private static LiteralArgumentBuilder<CommandSourceStack> zone() {
         return literal("zone")
                 .then(literal("neu").then(argument("name", StringArgumentType.greedyString()).executes(c -> {
                     Views.Action a = Views.Action.of("zone_create");
@@ -148,7 +152,7 @@ public final class MarktCommands {
     }
 
     /** {@code /markt stand …} (Admin): Stände anlegen, ändern, vergeben. */
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> stand() {
+    private static LiteralArgumentBuilder<CommandSourceStack> stand() {
         return literal("stand")
                 .then(literal("neu").then(argument("name", StringArgumentType.greedyString()).executes(c -> {
                     ServerPlayer p = CommandSupport.player(c);
@@ -207,7 +211,7 @@ public final class MarktCommands {
                                         .executes(c -> assign(c, IntegerArgumentType.getInteger(c, "zeitraeume")))))));
     }
 
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> plotAction(String name, String action) {
+    private static LiteralArgumentBuilder<CommandSourceStack> plotAction(String name, String action) {
         return literal(name).then(argument("id", StringArgumentType.word()).suggests(PLOTS).executes(c -> {
             Views.Action a = Views.Action.of(action);
             a.plot = StringArgumentType.getString(c, "id");
@@ -226,7 +230,7 @@ public final class MarktCommands {
      * {@code /markt advent …} (seit 0.6.0): Inhalte der Türchen bearbeiten. Gespeichert in
      * {@code config/twogg-markt/markt.json} unter {@code event.adventDays}.
      */
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> advent() {
+    private static LiteralArgumentBuilder<CommandSourceStack> advent() {
         var tag = argument("tag", IntegerArgumentType.integer(1, 24));
         return literal("advent")
                 .executes(MarktCommands::adventList)
@@ -281,7 +285,7 @@ public final class MarktCommands {
         return 1;
     }
 
-    private static int helper(CommandContext<CommandSourceStack> c, boolean add) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int helper(CommandContext<CommandSourceStack> c, boolean add) throws CommandSyntaxException {
         ServerPlayer p = CommandSupport.player(c);
         if (p == null) return 0;
         long now = MarktRuntime.now();
@@ -344,7 +348,7 @@ public final class MarktCommands {
     }
 
     /** Admin vergibt einen Stand ohne Bezahlung: mit Zeiträumen als Miete, ohne als Kauf. */
-    private static int assign(CommandContext<CommandSourceStack> c, int periods) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int assign(CommandContext<CommandSourceStack> c, int periods) throws CommandSyntaxException {
         Plot plot = MarktRuntime.data().plots.get(StringArgumentType.getString(c, "id"));
         if (plot == null) {
             c.getSource().sendFailure(Component.literal("Diesen Stand gibt es nicht."));

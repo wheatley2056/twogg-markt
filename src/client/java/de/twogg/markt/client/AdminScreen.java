@@ -1,27 +1,41 @@
 package de.twogg.markt.client;
 
-import de.twogg.markt.net.Views;
 import de.twogg.kit.KitButton;
 import de.twogg.kit.KitColors;
 import de.twogg.kit.KitDraw;
 import de.twogg.kit.KitIcon;
 import de.twogg.kit.KitNav;
 import de.twogg.kit.KitToggle;
+import de.twogg.markt.net.Screens;
+import de.twogg.markt.net.Views;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * Marktverwaltung: Stände anlegen (aus der Marktplaner-Auswahl), Preise und Art, räumen, zurücksetzen; Ankauf,
  * Aufträge, Räumzonen und Regeln. Jede Aktion prüft der Server.
  */
 public class AdminScreen extends MarktScreen {
-    private enum Page { STALLS, NEW, EVENT, ADVENT, BUYER, JOBS, ZONES, RULES }
+    private enum Page {
+        STALLS("Stände", KitIcon.MAP), NEW("Neu", KitIcon.PLUS), EVENT("Event", KitIcon.BOLT), ADVENT("Advent", KitIcon.LOCK),
+        BUYER("Ankauf", KitIcon.BOX), JOBS("Aufträge", KitIcon.GRID), ZONES("Räumzonen", KitIcon.CURSOR), RULES("Regeln", KitIcon.GEAR);
 
-    private static final String[] NAMES = {"Stände", "Neu", "Event", "Advent", "Ankauf", "Aufträge", "Räumzonen", "Regeln"};
-    private static final KitIcon[] ICONS = {KitIcon.MAP, KitIcon.PLUS, KitIcon.BOLT, KitIcon.LOCK, KitIcon.BOX, KitIcon.GRID, KitIcon.CURSOR, KitIcon.GEAR};
+        final String title;
+        final KitIcon icon;
+
+        Page(String title, KitIcon icon) {
+            this.title = title;
+            this.icon = icon;
+        }
+    }
+
     private static final String[] MODES = {"BOTH", "RENT", "BUY", "LOCKED"};
     private static final String[] MODE_NAMES = {"Miete + Kauf", "nur Miete", "nur Kauf", "gesperrt"};
 
@@ -50,7 +64,7 @@ public class AdminScreen extends MarktScreen {
 
     @Override
     String screenId() {
-        return "admin";
+        return Screens.ADMIN;
     }
 
     @Override
@@ -116,10 +130,8 @@ public class AdminScreen extends MarktScreen {
 
     @Override
     protected void build() {
-        for (int i = 0; i < NAMES.length; i++) {
-            Page p = Page.values()[i];
-            int idx = i;
-            addNav(i, new KitNav(0, 0, 0, ICONS[i], NAMES[i], () -> count(idx), () -> page == p, () -> go(p)));
+        for (Page p : Page.values()) {
+            addNav(p.ordinal(), new KitNav(0, 0, 0, p.icon, p.title, () -> count(p), () -> page == p, () -> go(p)));
         }
         addFooterButton(KitButton.primary(0, 0, 70, "Fertig", b -> onClose()));
         addFooterButton(KitButton.second(0, 0, 80, "Aktualisieren", b -> send("refresh")));
@@ -137,19 +149,19 @@ public class AdminScreen extends MarktScreen {
         }
     }
 
-    private String count(int idx) {
-        return switch (idx) {
-            case 0 -> String.valueOf(view.plots.size());
-            case 2 -> view.event != null && ("OPEN".equals(view.event.phase) || "OPENING".equals(view.event.phase)) ? "●" : "";
-            case 4 -> String.valueOf(view.buyerItems.size());
-            case 5 -> String.valueOf(view.jobs.size());
-            case 6 -> String.valueOf(view.zones.size());
+    private String count(Page p) {
+        return switch (p) {
+            case STALLS -> String.valueOf(view.plots.size());
+            case EVENT -> view.event != null && ("OPEN".equals(view.event.phase) || "OPENING".equals(view.event.phase)) ? "●" : "";
+            case BUYER -> String.valueOf(view.buyerItems.size());
+            case JOBS -> String.valueOf(view.jobs.size());
+            case ZONES -> String.valueOf(view.zones.size());
             default -> "";
         };
     }
 
     /** Linke Auswahlliste mit Blättern. */
-    private void list(int x, int y, int lw, List<String> ids, List<String> labels, String sel, java.util.function.Consumer<String> pick) {
+    private void list(int x, int y, int lw, List<String> ids, List<String> labels, String sel, Consumer<String> pick) {
         int rows = listRows();
         pager(x + lw, y - 2, ids.size(), rows);
         for (int i = 0; i < rows && offset + i < ids.size(); i++) {
@@ -584,7 +596,7 @@ public class AdminScreen extends MarktScreen {
             int idx = i;
             int nx = x + (k % 2) * (colW + 8), yy = ny + (k / 2) * rhN;
             if (settingText[idx] == null) settingText[idx] = num(number(key));
-            var box = new net.minecraft.client.gui.components.EditBox(font, nx + colW - 74, yy + 3, 40, 10, Component.literal(key));
+            var box = new EditBox(font, nx + colW - 74, yy + 3, 40, 10, Component.literal(key));
             box.setBordered(false);
             box.setMaxLength(8);
             box.setTextColor(KitColors.TEXT);
@@ -602,7 +614,7 @@ public class AdminScreen extends MarktScreen {
             }));
         }
         addHeaderButton(KitButton.second(0, 0, 90, "Neu laden", b -> {
-            java.util.Arrays.fill(settingText, null);
+            Arrays.fill(settingText, null);
             send("reload");
         }));
     }
@@ -701,7 +713,7 @@ public class AdminScreen extends MarktScreen {
         item(g, sel.item, dx, y + 12);
         text(g, KitDraw.fit(sel.name, dw - 22), dx + 20, y + 16, KitColors.TEXT);
         text(g, sel.bundle + " Stück für " + money(sel.basePrice) + " · heute " + money(sel.price), dx, y + 32, KitColors.TEXT_SOFT);
-        text(g, String.format(java.util.Locale.GERMANY, "verkauft %.1f von %d Bedarf · Spieler-Limit %d", sel.sold, sel.demand, sel.left),
+        text(g, String.format(Locale.GERMANY, "verkauft %.1f von %d Bedarf · Spieler-Limit %d", sel.sold, sel.demand, sel.left),
                 dx, y + 44, KitColors.MUTED);
     }
 

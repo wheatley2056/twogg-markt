@@ -3,6 +3,7 @@ package de.twogg.markt.content.guide;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.MarktConfig;
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import de.twogg.markt.server.Send;
 import java.util.LinkedHashMap;
@@ -32,6 +33,11 @@ import net.minecraft.world.level.Level;
 public final class GuideBook {
 
     public static final ResourceKey<Item> KEY = ResourceKey.create(Registries.ITEM, TwoggMarkt.id("handbuch"));
+    /**
+     * Gesetzt von {@link #init()} in {@code TwoggMarkt.onInitialize}, direkt nach {@code ModContent.init()} – also vor
+     * jedem Zugriff aus dem Spiel. Bewusst nicht beim Laden der Klasse wie in {@code ModContent}: Unit-Tests benutzen
+     * {@link #values} und {@link #fill} ohne Minecraft-Registries.
+     */
     public static Item ITEM;
 
     private GuideBook() {
@@ -62,7 +68,7 @@ public final class GuideBook {
         if (!Send.canOpen(p)) {
             return;
         }
-        Views.View v = Send.base(p, "handbuch", "", false);
+        Views.View v = Send.base(p, Screens.HANDBUCH, "", false);
         v.guide = values(MarktRuntime.config());
         Send.send(p, v);
         p.level().playSound(null, p.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.8f, 1f);

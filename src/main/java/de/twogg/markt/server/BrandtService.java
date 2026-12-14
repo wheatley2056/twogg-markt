@@ -7,13 +7,12 @@ import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.compat.FarmweltCompat;
 import de.twogg.markt.core.Laden;
 import de.twogg.markt.core.LagerConfig;
+import de.twogg.markt.core.Throttle;
 import de.twogg.markt.net.Payloads;
 import de.twogg.markt.net.Views;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerPlayer;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -35,8 +34,8 @@ public final class BrandtService {
     /** Nur für Tests: so tun, als hätte kein Client die Reiter (alter Client → Chat-Menüs). */
     public static volatile boolean forceChat;
 
-    /** Gegen Doppelklicks beim Tierkauf und Zeitkauf (ms je Spieler). */
-    private static final Map<UUID, Long> LAST_BUY = new HashMap<>();
+    /** Gegen Doppelklicks beim Tierkauf und Zeitkauf (1 s je Spieler). */
+    private static final Throttle BUYS = new Throttle(1000);
 
     /** Kann der Client Brandts Fenster mit Reitern zeigen (Markt-Client ab 0.7.0)? */
     public static boolean hasWindow(ServerPlayer p) {
@@ -65,7 +64,7 @@ public final class BrandtService {
     }
 
     public static void forget(UUID id) {
-        LAST_BUY.remove(id);
+        BUYS.forget(id);
     }
 
     // ------------------------------------------------------------------ Ansicht
@@ -129,24 +128,14 @@ public final class BrandtService {
                 LadenService.send(p, l, out.message, out.error, "");
             }
             case "zeit_buy" -> {
-                String msg;
-                boolean error;
-                if (tooFast(p)) {
-                    msg = "Einen Moment …";
-                    error = true;
-                } else {
+                Result r;
+                if (tooFast(p)) r = Result.fail("Einen Moment …");
+                else {
                     String json = FarmweltCompat.buy(p);
-                    if (json == null) {
-                        msg = "Farmwelt nicht verfügbar.";
-                        error = true;
-                    } else {
-                        String[] r = buyResult(json);
-                        msg = r[0];
-                        error = r[1] != null;
-                        // Erfolgszeilen im Chat schickt die Farmwelt selbst (buyJson), hier nur die Meldung im Fenster
-                    }
+                    // Erfolgszeilen im Chat schickt die Farmwelt selbst (buyJson), hier nur die Meldung im Fenster
+                    r = json == null ? Result.fail("Farmwelt nicht verfügbar.") : buyResult(json);
                 }
-                LadenService.send(p, l, msg, error, "");
+                LadenService.send(p, l, r.msg(), r.error(), "");
             }
             default -> {
                 return false;
@@ -155,24 +144,20 @@ public final class BrandtService {
         return true;
     }
 
-    /** {"ok":bool,"message":string,…} → {Meldung, null = ok}. */
-    static String[] buyResult(String json) {
+    /** Antwort der Farmwelt {@code {"ok":bool,"message":string,…}} als Meldung fürs Fenster. */
+    static Result buyResult(String json) {
         try {
             JsonObject o = JsonParser.parseString(json).getAsJsonObject();
             boolean ok = o.has("ok") && o.get("ok").getAsBoolean();
             String m = o.has("message") && !o.get("message").isJsonNull() ? o.get("message").getAsString() : "";
             if (m.isBlank()) m = ok ? "Gekauft." : "Das hat nicht geklappt.";
-            return new String[]{m, ok ? null : "x"};
+            return ok ? Result.ok(m) : Result.fail(m);
         } catch (RuntimeException e) {
-            return new String[]{"Antwort der Farmwelt nicht lesbar.", "x"};
+            return Result.fail("Antwort der Farmwelt nicht lesbar.");
         }
     }
 
     private static boolean tooFast(ServerPlayer p) {
-        long now = System.currentTimeMillis();
-        Long last = LAST_BUY.get(p.getUUID());
-        if (last != null && now - last >= 0 && now - last < 1000) return true;
-        LAST_BUY.put(p.getUUID(), now);
-        return false;
+        return BUYS.tooSoon(p.getUUID(), System.currentTimeMillis());
     }
 }

@@ -5,6 +5,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.lang.reflect.Method;
+import java.util.function.Function;
 
 /**
  * TwoGG Farmwelt per Reflection (optional, seit 0.7.0): Zusatzzeit bei Brandt kaufen. Erwartet in
@@ -18,7 +19,7 @@ public final class FarmweltCompat {
     private static Method status;
     private static Method buy;
     /** Nur für Tests: statt der Farmwelt antworten diese Funktionen ({@code null} = echte Farmwelt). */
-    public static volatile java.util.function.Function<ServerPlayer, String> testStatus, testBuy;
+    public static volatile Function<ServerPlayer, String> testStatus, testBuy;
 
     private FarmweltCompat() {}
 

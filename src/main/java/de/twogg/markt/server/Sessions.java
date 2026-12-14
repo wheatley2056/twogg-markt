@@ -1,7 +1,10 @@
 package de.twogg.markt.server;
 
+import de.twogg.markt.core.Throttle;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
 
@@ -16,7 +19,8 @@ import java.util.UUID;
 public final class Sessions {
     private static final double RANGE_SQ = 8 * 8;
     private static final Map<UUID, Session> OPEN = new HashMap<>();
-    private static final Map<UUID, Long> LAST_VIEW = new HashMap<>();
+    /** Ansichten ohne Aktion höchstens alle 200 ms je Spieler (Paketflut). */
+    private static final Throttle VIEWS = new Throttle(200);
 
     public record Session(String screen, GlobalPos pos, Block block, String plot, int id) {}
 
@@ -44,7 +48,7 @@ public final class Sessions {
 
     public static void forget(UUID id) {
         OPEN.remove(id);
-        LAST_VIEW.remove(id);
+        VIEWS.forget(id);
         ACTIONS.forget(id);
     }
 
@@ -52,7 +56,7 @@ public final class Sessions {
      * Mindestabstand zwischen Kauf, Verkauf, Liefern, Aushängen und Kasse leeren je Spieler (seit 0.7.0.s1). Öffentlich,
      * damit Spieltests ihn abschalten können ({@code gapMs = 0}).
      */
-    public static final de.twogg.markt.core.Throttle ACTIONS = new de.twogg.markt.core.Throttle(120);
+    public static final Throttle ACTIONS = new Throttle(120);
 
     /**
      * Kam die letzte Aktion dieses Spielers zu kurz vorher? Dann kurze Meldung in der Aktionsleiste (ersetzt sich selbst,
@@ -60,8 +64,7 @@ public final class Sessions {
      */
     public static boolean actionTooSoon(ServerPlayer p) {
         if (!ACTIONS.tooSoon(p.getUUID(), System.currentTimeMillis())) return false;
-        p.sendOverlayMessage(net.minecraft.network.chat.Component.literal("Nicht so schnell – einen Moment.")
-                .withStyle(net.minecraft.ChatFormatting.GRAY));
+        p.sendOverlayMessage(Component.literal("Nicht so schnell – einen Moment.").withStyle(ChatFormatting.GRAY));
         return true;
     }
 
@@ -86,10 +89,6 @@ public final class Sessions {
 
     /** Ansichten ohne Aktion höchstens alle 200 ms (Paketflut). */
     public static boolean tooSoon(ServerPlayer p) {
-        long now = System.currentTimeMillis();
-        Long last = LAST_VIEW.get(p.getUUID());
-        if (last != null && now - last >= 0 && now - last < 200) return true;
-        LAST_VIEW.put(p.getUUID(), now);
-        return false;
+        return VIEWS.tooSoon(p.getUUID(), System.currentTimeMillis());
     }
 }

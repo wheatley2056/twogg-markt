@@ -1,5 +1,7 @@
 package de.twogg.markt.core;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import de.twogg.markt.core.MarktConfig.AdventDay;
 import de.twogg.markt.core.MarktConfig.Buyer;
 import de.twogg.markt.core.MarktConfig.BuyerItem;
@@ -11,8 +13,12 @@ import de.twogg.markt.core.MarktConfig.Shop;
 import de.twogg.markt.core.MarktConfig.Snow;
 import de.twogg.markt.core.MarktConfig.Stalls;
 
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 
 /** Einstellungen prüfen: alte Dateien hochziehen ({@link #migrate}), offensichtliche Fehler reparieren ({@link #sanitize}). */
 public final class MarktConfigCheck {
@@ -62,12 +68,12 @@ public final class MarktConfigCheck {
      *
      * @return Meldungen fürs Log; leer = nichts zu ergänzen
      */
-    public static List<String> missingKeys(com.google.gson.JsonObject top) {
+    public static List<String> missingKeys(JsonObject top) {
         List<String> out = new ArrayList<>();
         // Abschnitte „werkstatt“ (0.6.1.s1) und „tierheim“ (0.6.1.s2)
         if (!top.has("werkstatt")) out.add("Abschnitt „werkstatt“ (Brandts Werkstatt) mit Standardwerten ergänzt.");
         if (!top.has("tierheim")) out.add("Abschnitt „tierheim“ (Brandts Tierheim) mit Standardwerten ergänzt.");
-        com.google.gson.JsonElement ev = top.get("event");
+        JsonElement ev = top.get("event");
         if (ev == null || !ev.isJsonObject() || !ev.getAsJsonObject().has("saleCapPerPair")) {
             out.add("„event.saleCapPerPair“ (Deckel für „Bester Umsatz“ je Paar und Tag) mit 20 ergänzt.");
         }
@@ -212,14 +218,14 @@ public final class MarktConfigCheck {
     static void sanitizeTierheim(TierheimConfig t) {
         t.perWeek = Math.max(1, Math.min(7, t.perWeek));
         t.maxPets = Math.max(1, Math.min(20, t.maxPets));
-        t.weekStart = t.weekStart == null || t.weekStart.isBlank() ? "montag" : t.weekStart.trim().toLowerCase(java.util.Locale.ROOT);
-        t.weekTime = Restock.time(t.weekTime == null ? "" : t.weekTime, java.time.LocalTime.of(5, 0)).toString();
+        t.weekStart = t.weekStart == null || t.weekStart.isBlank() ? "montag" : t.weekStart.trim().toLowerCase(Locale.ROOT);
+        t.weekTime = Restock.time(t.weekTime == null ? "" : t.weekTime, LocalTime.of(5, 0)).toString();
         t.zone = Restock.zone(t.zone).getId();
         t.offerSeconds = Math.max(30, Math.min(1800, t.offerSeconds));
         if (t.npc == null || t.npc.isBlank()) t.npc = "Brandt";
-        if (t.arten == null) t.arten = new java.util.LinkedHashMap<>();
-        t.arten.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || de.twogg.markt.core.Tierheim.Art.of(e.getKey()) == null);
-        for (de.twogg.markt.core.Tierheim.Art a : de.twogg.markt.core.Tierheim.Art.values()) {
+        if (t.arten == null) t.arten = new LinkedHashMap<>();
+        t.arten.entrySet().removeIf(e -> e.getKey() == null || e.getValue() == null || Tierheim.Art.of(e.getKey()) == null);
+        for (Tierheim.Art a : Tierheim.Art.values()) {
             TierheimConfig.TierArt x = t.arten.computeIfAbsent(a.key, k -> new TierheimConfig.TierArt(TierheimConfig.defaultPrice(a), a.label));
             x.price = Double.isFinite(x.price) ? Math.max(0, Math.min(100_000, Math.round(x.price * 10) / 10.0)) : TierheimConfig.defaultPrice(a);
             if (x.name == null || x.name.isBlank()) x.name = a.label;
@@ -230,8 +236,8 @@ public final class MarktConfigCheck {
         if (l.laden == null || !l.laden.matches("[a-z0-9_]{1,32}")) l.laden = "materiallager";
         if (l.name == null) l.name = "";
         if (l.subtitle == null) l.subtitle = "";
-        l.restockDay = Restock.day(l.restockDay == null ? "" : l.restockDay, java.time.DayOfWeek.SUNDAY).name();
-        l.restockTime = Restock.time(l.restockTime == null ? "" : l.restockTime, java.time.LocalTime.of(6, 0)).toString();
+        l.restockDay = Restock.day(l.restockDay == null ? "" : l.restockDay, DayOfWeek.SUNDAY).name();
+        l.restockTime = Restock.time(l.restockTime == null ? "" : l.restockTime, LocalTime.of(6, 0)).toString();
         l.zone = Restock.zone(l.zone).getId();
         l.spread = StockMath.spread(l.spread);
         l.capacityFactor = Double.isFinite(l.capacityFactor) ? Math.max(1, Math.min(100, l.capacityFactor)) : 2.0;

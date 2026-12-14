@@ -2,7 +2,7 @@ package de.twogg.markt.test;
 
 import de.twogg.markt.client.HandbookScreen;
 import de.twogg.markt.content.guide.GuideBook;
-import de.twogg.markt.content.guide.GuideService;
+import de.twogg.markt.server.GuideService;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;

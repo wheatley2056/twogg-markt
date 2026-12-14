@@ -4,15 +4,16 @@ import com.mojang.authlib.GameProfile;
 import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.client.LadenScreen;
 import de.twogg.markt.core.Tierheim;
 import de.twogg.markt.net.Views;
 import de.twogg.markt.server.AdminService;
 import de.twogg.markt.server.BrandtService;
+import de.twogg.markt.server.Sessions;
 import de.twogg.markt.server.TierheimAdmin;
 import de.twogg.markt.server.TierheimService;
 import de.twogg.markt.server.TierheimTexte;
 import de.twogg.markt.server.TierheimTiere;
-import de.twogg.markt.client.LadenScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -21,6 +22,10 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -41,8 +46,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MobBucketItem;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -64,7 +71,7 @@ public final class TierheimClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
-        de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
+        Sessions.ACTIONS.gapMs = 0;
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
             if (!overlay) CHAT.add(msg);
         });
@@ -206,7 +213,7 @@ public final class TierheimClientTest implements FabricClientGameTest {
     private static boolean preview(ClientGameTestContext ctx, String key, String cls) {
         return ctx.computeOnClient(mc -> {
             Object cache = WerkstattClientTest.field(WerkstattClientTest.field(mc.screen, "preview"), "cache");
-            Object e = cache instanceof java.util.Map<?, ?> m ? m.get(key) : null;
+            Object e = cache instanceof Map<?, ?> m ? m.get(key) : null;
             return e != null && e.getClass().getSimpleName().equals(cls);
         });
     }
@@ -216,13 +223,13 @@ public final class TierheimClientTest implements FabricClientGameTest {
         if (!ok) throw new AssertionError("Eingabefeld nicht gefunden: " + hint);
     }
 
-    private static boolean typeIn(List<? extends net.minecraft.client.gui.components.events.GuiEventListener> children, String hint, String text) {
+    private static boolean typeIn(List<? extends GuiEventListener> children, String hint, String text) {
         for (var child : children) {
-            if (child instanceof net.minecraft.client.gui.components.EditBox e && e.getMessage().getString().equals(hint)) {
+            if (child instanceof EditBox e && e.getMessage().getString().equals(hint)) {
                 e.setValue(text);
                 return true;
             }
-            if (child instanceof net.minecraft.client.gui.components.events.ContainerEventHandler c && typeIn(c.children(), hint, text)) return true;
+            if (child instanceof ContainerEventHandler c && typeIn(c.children(), hint, text)) return true;
         }
         return false;
     }
@@ -356,12 +363,12 @@ public final class TierheimClientTest implements FabricClientGameTest {
             // von hinten: Spieler und Katze nebeneinander (Blick etwas an der Katze vorbei)
             float[] rot = ctx.computeOnClient(mc -> new float[]{mc.player.getYRot(), mc.player.getXRot()});
             ctx.getInput().lookAt(rot[0] + 35f, 25f);
-            ctx.runOnClient(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+            ctx.runOnClient(mc -> mc.options.setCameraType(CameraType.THIRD_PERSON_BACK));
             ctx.waitTicks(10);
             ctx.takeScreenshot("tierheim-04b-katze-neben-spieler");
             ctx.runOnClient(mc -> {
                 mc.options.hideGui = false;
-                mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
             });
 
             // 7) Zweite Adoption in derselben Woche: abgelehnt, nichts abgebucht
@@ -483,7 +490,7 @@ public final class TierheimClientTest implements FabricClientGameTest {
                 ItemStack st = ItemStack.EMPTY;
                 for (ItemStack x : p.getInventory().getNonEquipmentItems()) if (x.is(Items.AXOLOTL_BUCKET)) st = x;
                 ((MobBucketItem) st.getItem()).checkExtraContent(p, lvl, st, water);
-                List<Axolotl> found = lvl.getEntitiesOfClass(Axolotl.class, new net.minecraft.world.phys.AABB(water).inflate(2));
+                List<Axolotl> found = lvl.getEntitiesOfClass(Axolotl.class, new AABB(water).inflate(2));
                 if (found.size() != 1) return "Axolotl nach dem Auskippen: " + found.size();
                 Axolotl a = found.getFirst();
                 Tierheim.Tier t = MarktRuntime.data().tierheim.get(p.getUUID().toString()).tiere.get(2);

@@ -4,9 +4,12 @@ import com.google.gson.JsonElement;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /** Weltdaten des Markts ({@code <welt>/twogg-markt/markt.json}). */
 public final class MarktData {
@@ -46,7 +49,7 @@ public final class MarktData {
     public int adventYear;
     public Map<String, List<Integer>> advent = new HashMap<>();
     /** Spieler (UUID), die das Markt-Handbuch schon bekommen haben (seit 0.3.0). */
-    public java.util.Set<String> guideGiven = new java.util.HashSet<>();
+    public Set<String> guideGiven = new HashSet<>();
     /** Brandts Werkstatt (seit 0.6.1.s1): Konto je Spieler (UUID) mit Aufträgen und Werkstattmarken. */
     public Map<String, Werkstatt.Kunde> werkstatt = new LinkedHashMap<>();
     public int nextRepair = 1;
@@ -86,7 +89,7 @@ public final class MarktData {
         if (event == null) event = new MarktEvent();
         event.sanitize();
         if (advent == null) advent = new HashMap<>();
-        if (guideGiven == null) guideGiven = new java.util.HashSet<>();
+        if (guideGiven == null) guideGiven = new HashSet<>();
         if (leaderboardHolo == null) leaderboardHolo = "";
         sanitizeWerkstatt();
         sanitizeTierheim();
@@ -103,7 +106,7 @@ public final class MarktData {
             if (l.waren == null) l.waren = new ArrayList<>();
             // NaN/unendlich aus Hand-Edits ließe das Speichern scheitern; Ankauf höchstens 0,95 × Preis (seit 0.5.2)
             l.spread = Double.isFinite(l.spread) ? StockMath.spread(l.spread) : 0.6;
-            l.waren.removeIf(java.util.Objects::isNull);
+            l.waren.removeIf(Objects::isNull);
             for (Laden.Ware w : l.waren) w.spread = MarktConfigCheck.wareSpread(w.spread);
         }
     }
@@ -111,7 +114,7 @@ public final class MarktData {
     /** Werkstatt: Kunden und Aufträge vervollständigen, Aufträge ohne Stapel entfernen. */
     private void sanitizeWerkstatt() {
         if (werkstatt == null) werkstatt = new LinkedHashMap<>();
-        werkstatt.values().removeIf(java.util.Objects::isNull);
+        werkstatt.values().removeIf(Objects::isNull);
         for (Werkstatt.Kunde k : werkstatt.values()) {
             if (k.name == null) k.name = "";
             if (k.markenKeys == null) k.markenKeys = new ArrayList<>();
@@ -132,7 +135,7 @@ public final class MarktData {
     /** Tierheim: Halter und Tiere vervollständigen, unbekannte Arten entfernen. */
     private void sanitizeTierheim() {
         if (tierheim == null) tierheim = new LinkedHashMap<>();
-        tierheim.values().removeIf(java.util.Objects::isNull);
+        tierheim.values().removeIf(Objects::isNull);
         nextPet = Math.max(1, nextPet);
         for (Tierheim.Halter h : tierheim.values()) {
             if (h.name == null) h.name = "";

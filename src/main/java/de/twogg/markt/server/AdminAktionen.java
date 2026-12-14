@@ -1,12 +1,14 @@
 package de.twogg.markt.server;
 
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.content.ModContent;
 import de.twogg.markt.core.Box;
 import de.twogg.markt.core.Job;
 import de.twogg.markt.core.MarketMath;
-import de.twogg.markt.core.MarktDefaults;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
+import de.twogg.markt.core.MarktDefaults;
+import de.twogg.markt.core.MarktEvent;
 import de.twogg.markt.core.Plot;
 import de.twogg.markt.data.Stacks;
 import de.twogg.markt.net.Views;
@@ -221,7 +223,7 @@ final class AdminAktionen {
             return "Siegerehrung läuft – danach schließt der Markt.";
         }
         case "event_abort" -> {
-            if (d.event.phase == de.twogg.markt.core.MarktEvent.Phase.CLOSED) throw AdminService.err("Es läuft kein Event.");
+            if (d.event.phase == MarktEvent.Phase.CLOSED) throw AdminService.err("Es läuft kein Event.");
             EventService.abort();
             return "Event abgebrochen, Lose und Wichtelgeschenke gehen zurück.";
         }
@@ -257,7 +259,7 @@ final class AdminAktionen {
         case "advent_item" -> {
             ItemStack hand = p.getMainHandItem();
             if (hand.isEmpty()) throw AdminService.err("Das Geschenk für das Türchen in die Hand nehmen.");
-            if (hand.is(de.twogg.markt.content.ModContent.PLANNER)) throw AdminService.err("Den Marktplaner lieber nicht verschenken.");
+            if (hand.is(ModContent.PLANNER)) throw AdminService.err("Den Marktplaner lieber nicht verschenken.");
             MarktConfig.AdventDay door = c.adventOrCreate(AdminService.day(act));
             door.stack = Stacks.toJson(p.level().registryAccess(), hand.copy());
             if (door.stack == null) throw AdminService.err("Dieses Item lässt sich nicht speichern.");

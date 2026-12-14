@@ -2,6 +2,7 @@ package de.twogg.markt.core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -32,7 +33,7 @@ public final class LagerCheck {
                 if (!bi.item.equals(it.item) && !bi.item.equals(SMELTS.get(it.item))) continue;
                 double pays = MarketMath.tenths(bi.price) / (double) Math.max(1, bi.bundle);
                 if (pays > cheapest + 1e-9) {
-                    out.add(String.format(java.util.Locale.GERMANY, "%s: Ankaufstelle zahlt %.3f je Stück für %s, Brandt verlangt mindestens %.3f",
+                    out.add(String.format(Locale.GERMANY, "%s: Ankaufstelle zahlt %.3f je Stück für %s, Brandt verlangt mindestens %.3f",
                             it.item, pays / 10, bi.item, cheapest / 10));
                 }
             }

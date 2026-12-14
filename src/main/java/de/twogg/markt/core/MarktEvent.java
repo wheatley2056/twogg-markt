@@ -4,9 +4,12 @@ import com.google.gson.JsonElement;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /** Zustand des Weihnachtsmarkt-Events (Teil der Weltdaten). Zeiten in ms, Beträge in Zehntel-Coins. */
 public final class MarktEvent {
@@ -33,7 +36,7 @@ public final class MarktEvent {
      * Seit 0.7.0.s1: schon gezählte Paare je Eventtag für die Bestenliste – {@code s|Tag|Käufer|Verkäufer} (Umsatz) und
      * {@code j|Tag|Auftraggeber|Lieferant} (Spieleraufträge). Jedes Paar zählt höchstens einmal am Tag.
      */
-    public java.util.Set<String> counted = new java.util.HashSet<>();
+    public Set<String> counted = new HashSet<>();
     /**
      * Seit 0.7.1.s1: für „Bester Umsatz“ schon gezählter Betrag (Zehntel) je Paar und Eventtag – {@code Tag|Käufer|Verkäufer}.
      * Höchstens {@code event.saleCapPerPair} je Paar und Tag (siehe {@link #countSale}).
@@ -129,9 +132,9 @@ public final class MarktEvent {
         if (wichtel == null) wichtel = new ArrayList<>();
         wichtel.removeIf(g -> g == null || g.item == null || g.from == null);
         if (giftsFound == null) giftsFound = new ArrayList<>();
-        if (counted == null) counted = new java.util.HashSet<>();
+        if (counted == null) counted = new HashSet<>();
         if (saleCounted == null) saleCounted = new HashMap<>();
-        saleCounted.values().removeIf(java.util.Objects::isNull);
+        saleCounted.values().removeIf(Objects::isNull);
         if (lastResults == null) lastResults = new ArrayList<>();
     }
 }

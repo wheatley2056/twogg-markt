@@ -1,5 +1,8 @@
 package de.twogg.markt.core;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Brandts Tierheim. Bedienung über Chat ({@code /tierheim}) und {@code markt tierheim oeffnen {player}} für den
  * Storyteller-NPC – kein Client-Update nötig.
@@ -24,16 +27,16 @@ public final class TierheimConfig {
     /** Name des NPC in den Meldungen. */
     public String npc = "Brandt";
     /** Tierarten: {@code katze}, {@code hund}, {@code papagei}, {@code axolotl}, {@code frosch}, {@code hase}. */
-    public java.util.Map<String, TierArt> arten = defaultArten();
+    public Map<String, TierArt> arten = defaultArten();
 
-    public static java.util.Map<String, TierArt> defaultArten() {
-        java.util.Map<String, TierArt> m = new java.util.LinkedHashMap<>();
-        for (de.twogg.markt.core.Tierheim.Art a : de.twogg.markt.core.Tierheim.Art.values()) m.put(a.key, new TierArt(defaultPrice(a), a.label));
+    public static Map<String, TierArt> defaultArten() {
+        Map<String, TierArt> m = new LinkedHashMap<>();
+        for (Tierheim.Art a : Tierheim.Art.values()) m.put(a.key, new TierArt(defaultPrice(a), a.label));
         return m;
     }
 
     /** Katze 20, Hund 30, Papagei 20, Axolotl 20, Frosch 15, Hase 15 WLC. */
-    public static double defaultPrice(de.twogg.markt.core.Tierheim.Art a) {
+    public static double defaultPrice(Tierheim.Art a) {
         return switch (a) {
             case HUND -> 30.0;
             case FROSCH, HASE -> 15.0;
@@ -42,7 +45,7 @@ public final class TierheimConfig {
     }
 
     /** Einstellungen der Art (nie {@code null}, nach {@link MarktConfigCheck#sanitize}). */
-    public TierArt art(de.twogg.markt.core.Tierheim.Art a) {
+    public TierArt art(Tierheim.Art a) {
         TierArt t = arten == null ? null : arten.get(a.key);
         return t == null ? new TierArt(defaultPrice(a), a.label) : t;
     }

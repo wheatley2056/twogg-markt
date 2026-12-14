@@ -2,6 +2,7 @@ package de.twogg.markt.core;
 
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -64,7 +65,7 @@ public final class Restock {
         return lastDone < lastSlot(now, day, time, zone);
     }
 
-    private static ZonedDateTime at(java.time.LocalDate date, LocalTime time, ZoneId zone) {
+    private static ZonedDateTime at(LocalDate date, LocalTime time, ZoneId zone) {
         // ofLocal: Lücke → um die Länge der Lücke nach vorn, Überlappung → früherer Zeitpunkt
         return ZonedDateTime.ofLocal(date.atTime(time), zone, null);
     }

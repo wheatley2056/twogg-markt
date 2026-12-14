@@ -7,6 +7,7 @@ import de.twogg.kit.KitIcon;
 import de.twogg.kit.KitNav;
 import de.twogg.markt.core.Tierheim;
 import de.twogg.markt.core.Werkstatt;
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Server-Laden (seit 0.4.0): Seite „Kaufen“ (feste Preise bzw. Waren mit Lager) und Seite „Verkaufen“ (Ankauf).
@@ -54,7 +56,7 @@ public class LadenScreen extends MarktScreen {
 
     @Override
     String screenId() {
-        return "laden";
+        return Screens.LADEN;
     }
 
     @Override
@@ -618,7 +620,7 @@ public class LadenScreen extends MarktScreen {
      * werden Icon, Name und Preis darüber ({@link #renderOverlay}).
      */
     static final class RowButton extends KitButton {
-        RowButton(int x, int y, int w, boolean selected, String label, java.util.function.Consumer<KitButton> onPress) {
+        RowButton(int x, int y, int w, boolean selected, String label, Consumer<KitButton> onPress) {
             super(x, y, w, 20, Component.literal(label), null, selected ? Style.PRIMARY : Style.SECOND, onPress);
         }
 

@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.function.BiConsumer;
 import java.util.function.Supplier;
@@ -25,9 +26,9 @@ import java.util.function.Supplier;
  */
 public class BoardTopBlock extends MarktBlock {
     private final Supplier<Block> board;
-    private final net.minecraft.world.phys.shapes.VoxelShape upper;
+    private final VoxelShape upper;
 
-    public BoardTopBlock(Properties properties, net.minecraft.world.phys.shapes.VoxelShape shape, Supplier<Block> board) {
+    public BoardTopBlock(Properties properties, VoxelShape shape, Supplier<Block> board) {
         super(properties, opener(board), shape);
         this.board = board;
         this.upper = shape;

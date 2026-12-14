@@ -3,6 +3,7 @@ package de.twogg.markt.server;
 import de.twogg.markt.core.Box;
 import de.twogg.markt.core.Fit;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -36,15 +37,15 @@ public final class Inv {
         return s -> {
             if (s.isEmpty() || !s.is(proto.getItem())) return false;
             if (ItemStack.isSameItemSameComponents(s, proto)) return true;
-            return s.has(net.minecraft.core.component.DataComponents.REPAIR_COST)
+            return s.has(DataComponents.REPAIR_COST)
                     && ItemStack.isSameItemSameComponents(withoutRepairCost(s), base);
         };
     }
 
     private static ItemStack withoutRepairCost(ItemStack s) {
-        if (!s.has(net.minecraft.core.component.DataComponents.REPAIR_COST)) return s;
+        if (!s.has(DataComponents.REPAIR_COST)) return s;
         ItemStack c = s.copyWithCount(1);
-        c.remove(net.minecraft.core.component.DataComponents.REPAIR_COST);
+        c.remove(DataComponents.REPAIR_COST);
         return c;
     }
 

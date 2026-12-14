@@ -2,8 +2,12 @@ package de.twogg.markt.core;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
+import java.util.TreeMap;
 import java.util.function.ToIntFunction;
 
 /** Reine Rechnungen des Markts (ohne Minecraft), getestet in {@code MarketMathTest}. */
@@ -135,7 +139,7 @@ public final class MarketMath {
 
     /** ID aus einem Namen: Kleinbuchstaben, a–z 0–9 _ -. */
     public static String slug(String s) {
-        String t = s == null ? "" : s.trim().toLowerCase(java.util.Locale.ROOT)
+        String t = s == null ? "" : s.trim().toLowerCase(Locale.ROOT)
                 .replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss");
         t = t.replaceAll("[^a-z0-9_-]+", "_").replaceAll("_+", "_");
         if (t.startsWith("_")) t = t.substring(1);
@@ -147,8 +151,8 @@ public final class MarketMath {
      * Losziehung: {@code places} verschiedene Gewinner, Chance proportional zur Zahl der Lose. Weniger Teilnehmer als
      * Plätze → entsprechend weniger Gewinner.
      */
-    public static List<String> drawLottery(java.util.Map<String, Integer> tickets, int places, Random rnd) {
-        java.util.Map<String, Integer> left = new java.util.TreeMap<>(tickets);
+    public static List<String> drawLottery(Map<String, Integer> tickets, int places, Random rnd) {
+        Map<String, Integer> left = new TreeMap<>(tickets);
         left.values().removeIf(v -> v == null || v <= 0);
         List<String> out = new ArrayList<>();
         while (out.size() < places && !left.isEmpty()) {
@@ -179,15 +183,15 @@ public final class MarketMath {
         }
         List<Integer> order = new ArrayList<>();
         for (int i = 0; i < n; i++) order.add(i);
-        java.util.Collections.shuffle(order, rnd);
+        Collections.shuffle(order, rnd);
         for (int k = 0; k < n; k++) to[order.get(k)] = order.get((k + 1) % n);
         return to;
     }
 
     /** Die besten {@code n} Einträge (größter Wert zuerst, bei Gleichstand nach Schlüssel), nur Werte > 0. */
-    public static List<java.util.Map.Entry<String, Long>> top(java.util.Map<String, Long> values, int n) {
-        List<java.util.Map.Entry<String, Long>> l = new ArrayList<>();
-        for (var e : values.entrySet()) if (e.getValue() != null && e.getValue() > 0) l.add(java.util.Map.entry(e.getKey(), e.getValue()));
+    public static List<Map.Entry<String, Long>> top(Map<String, Long> values, int n) {
+        List<Map.Entry<String, Long>> l = new ArrayList<>();
+        for (var e : values.entrySet()) if (e.getValue() != null && e.getValue() > 0) l.add(Map.entry(e.getKey(), e.getValue()));
         l.sort((a, b) -> b.getValue().equals(a.getValue()) ? a.getKey().compareTo(b.getKey()) : Long.compare(b.getValue(), a.getValue()));
         return l.size() > n ? l.subList(0, n) : l;
     }

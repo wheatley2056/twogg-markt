@@ -1,9 +1,11 @@
 package de.twogg.markt.client;
 
-import de.twogg.markt.net.Views;
+import com.google.gson.JsonParser;
 import de.twogg.kit.KitButton;
 import de.twogg.kit.KitColors;
 import de.twogg.kit.KitDraw;
+import de.twogg.markt.net.Screens;
+import de.twogg.markt.net.Views;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
@@ -15,7 +17,7 @@ public class BuyerScreen extends MarktScreen {
 
     @Override
     String screenId() {
-        return "buyer";
+        return Screens.BUYER;
     }
 
     @Override
@@ -49,7 +51,7 @@ public class BuyerScreen extends MarktScreen {
     /** Die Item-ID steht im Stapel-JSON unter "id". */
     private static String itemId(Views.BuyerLine l) {
         try {
-            return com.google.gson.JsonParser.parseString(l.item).getAsJsonObject().get("id").getAsString();
+            return JsonParser.parseString(l.item).getAsJsonObject().get("id").getAsString();
         } catch (RuntimeException e) {
             return "";
         }

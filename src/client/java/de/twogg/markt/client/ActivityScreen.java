@@ -1,5 +1,6 @@
 package de.twogg.markt.client;
 
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import de.twogg.kit.KitButton;
 import de.twogg.kit.KitColors;
@@ -17,14 +18,14 @@ public class ActivityScreen extends MarktScreen {
     private boolean wichtel;
 
     ActivityScreen(Views.View v) {
-        super(null, v, v.title, v.subtitle, "lottery".equals(v.screen) ? 96 : 0);
+        super(null, v, v.title, v.subtitle, Screens.LOTTERY.equals(v.screen) ? 96 : 0);
         this.id = v.screen;
         wichtel = v.event != null && !v.event.lottery && v.event.wichteln;
     }
 
     /** Was gerade angezeigt wird: lottery, wichtel oder advent. */
     private String mode() {
-        return "lottery".equals(id) && wichtel ? "wichtel" : id;
+        return Screens.LOTTERY.equals(id) && wichtel ? "wichtel" : id;
     }
 
     @Override
@@ -43,7 +44,7 @@ public class ActivityScreen extends MarktScreen {
     @Override
     protected void build() {
         addFooterButton(KitButton.primary(0, 0, 70, "Fertig", b -> onClose()));
-        if ("lottery".equals(id)) {
+        if (Screens.LOTTERY.equals(id)) {
             int n = 0;
             if (ev().lottery) addNav(n++, new KitNav(0, 0, 0, KitIcon.BOX, "Lose", () -> ev().myTickets > 0 ? String.valueOf(ev().myTickets) : "",
                     () -> !wichtel, () -> { wichtel = false; view.message = ""; rebuildWidgets(); }));
@@ -52,7 +53,7 @@ public class ActivityScreen extends MarktScreen {
         }
         int x = cx + PAD, y = cy + PAD, w = cw - 2 * PAD, by = cy + ch - PAD - 20;
         switch (mode()) {
-            case "lottery" -> {
+            case Screens.LOTTERY -> {
                 int left = Math.max(0, ev().maxTickets - ev().myTickets);
                 count = Math.max(1, Math.min(count, Math.max(1, left)));
                 addRenderableWidget(KitButton.icon(x, by, 20, KitIcon.MINUS, "Weniger", b -> { count = Math.max(1, count - 1); rebuildWidgets(); }));
@@ -68,7 +69,7 @@ public class ActivityScreen extends MarktScreen {
                 }).accent(accent()));
                 buy.active = running() && left > 0;
             }
-            case "advent" -> {
+            case Screens.ADVENT -> {
                 int cols = 6, gap = 4, bw = (w - (cols - 1) * gap) / cols;
                 int rows = 4, rh = Math.max(20, Math.min(30, (ch - 2 * PAD - 26) / rows));
                 for (Views.AdventDoor d : view.advent) {
@@ -97,7 +98,7 @@ public class ActivityScreen extends MarktScreen {
         int x = cx + PAD, y = cy + PAD, w = cw - 2 * PAD, by = cy + ch - PAD - 20;
         Views.EventInfo e = ev();
         switch (mode()) {
-            case "lottery" -> {
+            case Screens.LOTTERY -> {
                 KitDraw.label(g, running() ? "Weihnachtsmarkt #" + e.round + " · " + e.status : "Die Losbude öffnet mit dem Weihnachtsmarkt", x, y);
                 KitDraw.well(g, x, y + 14, w, 54);
                 text(g, "Im Topf", x + 8, y + 20, KitColors.MUTED);
@@ -110,7 +111,7 @@ public class ActivityScreen extends MarktScreen {
                 String n = count + "×";
                 g.text(font, n, x + 40 - font.width(n) / 2, by + 6, KitColors.TEXT, false);
             }
-            case "advent" -> {
+            case Screens.ADVENT -> {
                 String head = view.adventToday > 0 ? "Heute ist der " + view.adventToday + ". Dezember – ein Türchen pro Tag"
                         : "Der Kalender öffnet am 1. Dezember";
                 KitDraw.label(g, head, x, y);
@@ -138,7 +139,7 @@ public class ActivityScreen extends MarktScreen {
 
     @Override
     protected void renderOverlay(GuiGraphicsExtractor g, int mx, int my, float d) {
-        if (!"advent".equals(id)) return;
+        if (!Screens.ADVENT.equals(id)) return;
         int x = cx + PAD, y = cy + PAD, w = cw - 2 * PAD;
         int cols = 6, gap = 4, bw = (w - (cols - 1) * gap) / cols;
         int rows = 4, rh = Math.max(20, Math.min(30, (ch - 2 * PAD - 26) / rows));

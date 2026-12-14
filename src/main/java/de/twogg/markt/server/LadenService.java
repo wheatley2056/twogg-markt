@@ -2,12 +2,15 @@ package de.twogg.markt.server;
 
 import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.TwoggMarkt;
+import de.twogg.markt.core.Fit;
 import de.twogg.markt.core.Laden;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.core.Offer;
 import de.twogg.markt.core.Restock;
 import de.twogg.markt.core.StockMath;
 import de.twogg.markt.data.Stacks;
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -15,6 +18,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
+
+import java.util.function.Predicate;
 
 /**
  * Server-Laden (seit 0.4.0): feste Preise (ohne Bestand) und Waren mit Lager (seit 0.5.0), Verkauf und Ankauf. Brandts
@@ -25,7 +30,6 @@ import net.minecraft.world.item.ItemStack;
 public final class LadenService {
     private LadenService() {}
 
-    public static final String SCREEN = "laden";
 
     /** @return Fehlermeldung oder {@code null} */
     public static String open(ServerPlayer p, String id) {
@@ -45,7 +49,7 @@ public final class LadenService {
             return null;
         }
         Pay.settle(p);
-        Sessions.open(p, SCREEN, p.blockPosition(), null, l.id);
+        Sessions.open(p, Screens.LADEN, p.blockPosition(), null, l.id);
         if (LagerService.isLager(l)) {
             // Brandts Werkstatt (seit 0.6.1.s1) und Tierheim: wer bei Brandt im Laden steht, ist „bei Brandt“
             WerkstattService.atNpc(p);
@@ -65,7 +69,7 @@ public final class LadenService {
     }
 
     static void send(ServerPlayer p, Laden l, String msg, boolean error, String page) {
-        Views.View v = Send.base(p, SCREEN, msg, error);
+        Views.View v = Send.base(p, Screens.LADEN, msg, error);
         v.page = page == null ? "" : page;
         v.title = l.name;
         v.subtitle = l.waren.isEmpty() ? l.subtitle
@@ -140,13 +144,13 @@ public final class LadenService {
 
     public static void handle(ServerPlayer p, Views.Action act) {
         if ("close".equals(act.a)) {
-            Sessions.close(p, SCREEN, act.session);
+            Sessions.close(p, Screens.LADEN, act.session);
             return;
         }
-        Sessions.Session s = Sessions.check(p, SCREEN);
+        Sessions.Session s = Sessions.check(p, Screens.LADEN);
         Laden l = s == null ? null : MarktRuntime.data().laeden.get(s.plot());
         if (l == null || !l.open) {
-            Sessions.close(p, SCREEN, 0);
+            Sessions.close(p, Screens.LADEN, 0);
             p.sendOverlayMessage(Component.literal("Du stehst nicht mehr am Laden.").withStyle(ChatFormatting.RED));
             return;
         }
@@ -157,34 +161,33 @@ public final class LadenService {
             }
             case "buy" -> {
                 if (Sessions.actionTooSoon(p)) return;
-                String[] r = l.ware(act.id) != null ? buyWare(p, l, l.ware(act.id), Math.max(1, Math.min(64, act.count)), act.cash)
+                Result r = l.ware(act.id) != null ? buyWare(p, l, l.ware(act.id), Math.max(1, Math.min(64, act.count)), act.cash)
                         : buy(p, l, act.id, Math.max(1, Math.min(64, act.count)), act.cash);
-                send(p, l, r[0], r[1] != null);
+                send(p, l, r.msg(), r.error());
             }
             case "sell" -> {
                 if (Sessions.actionTooSoon(p)) return;
-                String[] r = l.ware(act.id) != null ? sellWare(p, l, l.ware(act.id), act.flag) : sell(p, l, act.id, act.flag);
-                send(p, l, r[0], r[1] != null);
+                Result r = l.ware(act.id) != null ? sellWare(p, l, l.ware(act.id), act.flag) : sell(p, l, act.id, act.flag);
+                send(p, l, r.msg(), r.error());
             }
             default -> { }
         }
     }
 
-    /** @return {Meldung, null = ok / sonst Fehler} */
-    static String[] buy(ServerPlayer p, Laden l, String offerId, int times, boolean cash) {
+    static Result buy(ServerPlayer p, Laden l, String offerId, int times, boolean cash) {
         Offer o = l.sell(offerId);
-        if (o == null) return new String[]{"Das Angebot gibt es nicht mehr.", "x"};
+        if (o == null) return Result.fail("Das Angebot gibt es nicht mehr.");
         var reg = p.level().registryAccess();
         ItemStack proto = Stacks.fromJson(reg, o.item);
-        if (proto.isEmpty()) return new String[]{"Diese Ware gibt es auf dem Server nicht mehr.", "x"};
+        if (proto.isEmpty()) return Result.fail("Diese Ware gibt es auf dem Server nicht mehr.");
         // Seit 0.7.0.s1: nur so viel, wie ins Inventar passt – nichts fällt mehr bezahlt vor die Füße
         int wanted = times;
-        times = de.twogg.markt.core.Fit.buys(Inv.room(p, proto), o.count, times);
-        if (times <= 0) return new String[]{Inv.NO_ROOM, "x"};
+        times = Fit.buys(Inv.room(p, proto), o.count, times);
+        if (times <= 0) return Result.fail(Inv.NO_ROOM);
         long total = o.price * times;
         TxResult tx = Pay.charge(p, total, cash, "markt:laden", times + "× " + o.name + " bei " + l.name);
-        if (!tx.ok()) return new String[]{tx.message(), "x"};
-        if (!stillFits(p, proto, o.count * times, total, "Rückzahlung " + o.name + " bei " + l.name)) return new String[]{Inv.NO_ROOM, "x"};
+        if (!tx.ok()) return Result.fail(tx.message());
+        if (!stillFits(p, proto, o.count * times, total, "Rückzahlung " + o.name + " bei " + l.name)) return Result.fail(Inv.NO_ROOM);
         int left = o.count * times;
         int max = Math.max(1, proto.getMaxStackSize());
         while (left > 0) {
@@ -195,22 +198,22 @@ public final class LadenService {
         o.sold += times;
         MarktRuntime.markDirty();
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.6f);
-        return new String[]{"Gekauft: " + (o.count * times) + "× " + o.name + " für " + MarktRuntime.fmt(total) + "."
-                + (times < wanted ? " Mehr passt nicht ins Inventar." : ""), null};
+        return Result.ok("Gekauft: " + (o.count * times) + "× " + o.name + " für " + MarktRuntime.fmt(total) + "."
+                + (times < wanted ? " Mehr passt nicht ins Inventar." : ""));
     }
 
-    static String[] sell(ServerPlayer p, Laden l, String buyId, boolean all) {
+    static Result sell(ServerPlayer p, Laden l, String buyId, boolean all) {
         Laden.Buy b = l.buy(buyId);
-        if (b == null) return new String[]{"Das kauft " + l.name + " nicht an.", "x"};
+        if (b == null) return Result.fail("Das kauft " + l.name + " nicht an.");
         ItemStack proto = Stacks.fromJson(p.level().registryAccess(), b.item);
-        if (proto.isEmpty()) return new String[]{"Diese Ware gibt es auf dem Server nicht mehr.", "x"};
+        if (proto.isEmpty()) return Result.fail("Diese Ware gibt es auf dem Server nicht mehr.");
         int bundle = Math.max(1, b.count);
         int have = Inv.count(p, Inv.item(proto.getItem())) / bundle;
-        if (have <= 0) return new String[]{"Du hast nicht genug dabei (" + bundle + " Stück pro Ankauf).", "x"};
+        if (have <= 0) return Result.fail("Du hast nicht genug dabei (" + bundle + " Stück pro Ankauf).");
         MarktData.Daily daily = MarktRuntime.data().daily(p.getUUID().toString());
         int n = all ? have : 1;
         if (b.dailyLimit > 0) n = Math.min(n, b.dailyLimit - daily.bought.getOrDefault(dailyKey(l, b), 0));
-        if (n <= 0) return new String[]{"Für heute nimmt " + l.name + " davon nichts mehr an.", "x"};
+        if (n <= 0) return Result.fail("Für heute nimmt " + l.name + " davon nichts mehr an.");
         Inv.take(p, Inv.item(proto.getItem()), n * bundle);
         daily.bought.merge(dailyKey(l, b), n, Integer::sum);
         b.bought += n;
@@ -218,8 +221,8 @@ public final class LadenService {
         MarktRuntime.markDirty();
         Pay.payout(p, total, MarktRuntime.config().buyer.payCash, "markt:laden", "Ankauf " + (n * bundle) + "× " + b.name + " bei " + l.name);
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.2f);
-        return new String[]{(n * bundle) + "× " + b.name + " verkauft: " + MarktRuntime.fmt(total)
-                + (MarktRuntime.config().buyer.payCash ? " bar." : " aufs Konto."), null};
+        return Result.ok((n * bundle) + "× " + b.name + " verkauft: " + MarktRuntime.fmt(total)
+                + (MarktRuntime.config().buyer.payCash ? " bar." : " aufs Konto."));
     }
 
     // ------------------------------------------------------------------ Waren mit Lager (seit 0.5.0)
@@ -228,7 +231,7 @@ public final class LadenService {
      * Items mit Daten (Verzauberung …) müssen genau passen, einfache Items nur nach Art. Amboss-Reparaturkosten zählen
      * seit 0.7.0.s1 nicht (am Amboss kombinierte Bücher).
      */
-    public static java.util.function.Predicate<ItemStack> matcher(ItemStack proto) {
+    public static Predicate<ItemStack> matcher(ItemStack proto) {
         return proto.getComponentsPatch().isEmpty() ? Inv.item(proto.getItem()) : Inv.sameIgnoringRepairCost(proto);
     }
 
@@ -238,21 +241,21 @@ public final class LadenService {
         return "Lager " + level;
     }
 
-    static String[] buyWare(ServerPlayer p, Laden l, Laden.Ware w, int times, boolean cash) {
+    static Result buyWare(ServerPlayer p, Laden l, Laden.Ware w, int times, boolean cash) {
         var reg = p.level().registryAccess();
         ItemStack proto = Stacks.fromJson(reg, w.item);
-        if (proto.isEmpty()) return new String[]{"Diese Ware gibt es auf dem Server nicht mehr.", "x"};
+        if (proto.isEmpty()) return Result.fail("Diese Ware gibt es auf dem Server nicht mehr.");
         int unit = Math.max(1, w.unit);
         times = StockMath.sellable(w.stock, unit, times);
-        if (times <= 0) return new String[]{w.name + " ist ausverkauft – nächste Lieferung abwarten.", "x"};
+        if (times <= 0) return Result.fail(w.name + " ist ausverkauft – nächste Lieferung abwarten.");
         // Seit 0.7.0.s1: nur so viel, wie ins Inventar passt
         int wanted = times;
-        times = de.twogg.markt.core.Fit.buys(Inv.room(p, proto), unit, times);
-        if (times <= 0) return new String[]{Inv.NO_ROOM, "x"};
+        times = Fit.buys(Inv.room(p, proto), unit, times);
+        if (times <= 0) return Result.fail(Inv.NO_ROOM);
         long total = StockMath.sellTotal(w.base, w.stock, w.target, w.capacity, unit, times);
         TxResult tx = Pay.charge(p, total, cash, "markt:laden", (times * unit) + "× " + w.name + " bei " + l.name);
-        if (!tx.ok()) return new String[]{tx.message(), "x"};
-        if (!stillFits(p, proto, unit * times, total, "Rückzahlung " + w.name + " bei " + l.name)) return new String[]{Inv.NO_ROOM, "x"};
+        if (!tx.ok()) return Result.fail(tx.message());
+        if (!stillFits(p, proto, unit * times, total, "Rückzahlung " + w.name + " bei " + l.name)) return Result.fail(Inv.NO_ROOM);
         int left = unit * times;
         int max = Math.max(1, proto.getMaxStackSize());
         while (left > 0) {
@@ -264,35 +267,35 @@ public final class LadenService {
         w.sold += (long) unit * times;
         MarktRuntime.markDirty();
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.6f);
-        return new String[]{"Gekauft: " + (unit * times) + "× " + w.name + " für " + MarktRuntime.fmt(total) + "."
-                + (times < wanted ? " Mehr passt nicht ins Inventar." : ""), null};
+        return Result.ok("Gekauft: " + (unit * times) + "× " + w.name + " für " + MarktRuntime.fmt(total) + "."
+                + (times < wanted ? " Mehr passt nicht ins Inventar." : ""));
     }
 
-    static String[] sellWare(ServerPlayer p, Laden l, Laden.Ware w, boolean all) {
+    static Result sellWare(ServerPlayer p, Laden l, Laden.Ware w, boolean all) {
         ItemStack proto = Stacks.fromJson(p.level().registryAccess(), w.item);
-        if (proto.isEmpty()) return new String[]{"Diese Ware gibt es auf dem Server nicht mehr.", "x"};
+        if (proto.isEmpty()) return Result.fail("Diese Ware gibt es auf dem Server nicht mehr.");
         // Seit 0.7.0.s1: Waren mit eigenem spread 0 kauft der Laden nicht an
-        if (!l.buysBack(w)) return new String[]{w.name + " kauft " + l.name + " nicht an.", "x"};
+        if (!l.buysBack(w)) return Result.fail(w.name + " kauft " + l.name + " nicht an.");
         double spread = l.spreadOf(w);
         long limit = l.buyLimit(w);
         int unit = Math.max(1, w.unit);
         int have = Inv.count(p, matcher(proto)) / unit;
-        if (have <= 0) return new String[]{"Du hast nicht genug dabei (" + unit + " Stück pro Verkauf).", "x"};
+        if (have <= 0) return Result.fail("Du hast nicht genug dabei (" + unit + " Stück pro Verkauf).");
         int space = StockMath.room(w.stock, limit, unit);
-        if (space <= 0) return new String[]{"Das Lager für " + w.name + " ist voll.", "x"};
+        if (space <= 0) return Result.fail("Das Lager für " + w.name + " ist voll.");
         // nur so viele, wie bis zum Soll (bzw. Lagerplatz) passen und noch etwas einbringen; jede Einheit zum Bestand
         // nach dem Einlagern
         int paid = StockMath.buyable(w.base, w.stock, w.target, w.capacity, limit, spread, unit, all ? have : 1);
         long total = StockMath.buyTotal(w.base, w.stock, w.target, w.capacity, spread, unit, paid);
-        if (paid <= 0) return new String[]{"Für " + w.name + " zahlt " + l.name + " gerade nichts.", "x"};
+        if (paid <= 0) return Result.fail("Für " + w.name + " zahlt " + l.name + " gerade nichts.");
         Inv.take(p, matcher(proto), paid * unit);
         w.stock += (long) paid * unit;
         w.bought += (long) paid * unit;
         MarktRuntime.markDirty();
         Pay.payout(p, total, MarktRuntime.config().buyer.payCash, "markt:laden", "Ankauf " + (paid * unit) + "× " + w.name + " bei " + l.name);
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.2f);
-        return new String[]{(paid * unit) + "× " + w.name + " verkauft: " + MarktRuntime.fmt(total)
-                + (MarktRuntime.config().buyer.payCash ? " bar." : " aufs Konto.") + (paid < (all ? have : 1) ? " Mehr nimmt das Lager nicht." : ""), null};
+        return Result.ok((paid * unit) + "× " + w.name + " verkauft: " + MarktRuntime.fmt(total)
+                + (MarktRuntime.config().buyer.payCash ? " bar." : " aufs Konto.") + (paid < (all ? have : 1) ? " Mehr nimmt das Lager nicht." : ""));
     }
 
     /**
@@ -320,7 +323,7 @@ public final class LadenService {
                 deliver(l);
                 l.lastDelivery = slot;
                 MarktRuntime.markDirty();
-                de.twogg.markt.TwoggMarkt.LOGGER.info("Nachschub für {}: alle Waren bis zum Soll aufgefüllt", l.name);
+                TwoggMarkt.LOGGER.info("Nachschub für {}: alle Waren bis zum Soll aufgefüllt", l.name);
             }
         }
     }

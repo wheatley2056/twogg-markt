@@ -1,13 +1,15 @@
 package de.twogg.markt.core;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonParser;
+import de.twogg.markt.data.Store;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import com.google.gson.Gson;
-import com.google.gson.JsonParser;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 /** Brandts Werkstatt (seit 0.6.1.s1): Material, Gebühr nach Abnutzung, Limit, Wartezeit mit fester Uhr, Werkstattmarken. */
 class WerkstattTest {
@@ -190,15 +192,15 @@ class WerkstattTest {
         Werkstatt.Auftrag broken = new Werkstatt.Auftrag();
         k.auftraege.add(broken);   // ohne Stapel: fällt beim Laden weg
         d.werkstatt.put("00000000-0000-0000-0000-000000000001", k);
-        String json = de.twogg.markt.data.Store.GSON.toJson(d);
-        MarktData back = de.twogg.markt.data.Store.GSON.fromJson(json, MarktData.class);
+        String json = Store.GSON.toJson(d);
+        MarktData back = Store.GSON.fromJson(json, MarktData.class);
         back.sanitize();
         Werkstatt.Kunde kb = back.werkstatt.get("00000000-0000-0000-0000-000000000001");
         assertEquals(2, kb.marken);
         assertEquals(1, kb.auftraege.size());
         assertEquals(a.item, kb.auftraege.getFirst().item);
         assertFalse(kb.auftraege.getFirst().id.isBlank(), "fehlende ID wird vergeben");
-        MarktData empty = de.twogg.markt.data.Store.GSON.fromJson("{}", MarktData.class);
+        MarktData empty = Store.GSON.fromJson("{}", MarktData.class);
         empty.sanitize();
         assertTrue(empty.werkstatt.isEmpty());
     }

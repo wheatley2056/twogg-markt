@@ -1,5 +1,6 @@
 package de.twogg.markt.client;
 
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import net.minecraft.client.Minecraft;
 
@@ -20,7 +21,7 @@ final class MarktScreens {
         }
         if (v == null || v.screen == null) return;
         Minecraft mc = Minecraft.getInstance();
-        if ("handbuch".equals(v.screen)) {
+        if (Screens.HANDBUCH.equals(v.screen)) {
             mc.setScreen(new HandbookScreen(v.guide));
             return;
         }
@@ -29,13 +30,13 @@ final class MarktScreens {
             return;
         }
         MarktScreen s = switch (v.screen) {
-            case "market" -> new MarketScreen(v);
-            case "shop" -> new ShopScreen(v);
-            case "buyer" -> new BuyerScreen(v);
-            case "laden" -> new LadenScreen(v);
-            case "board" -> new BoardScreen(v);
-            case "admin" -> new AdminScreen(mc.screen instanceof AdminScreen ? null : mc.screen, v);
-            case "lottery", "advent" -> new ActivityScreen(v);
+            case Screens.MARKET -> new MarketScreen(v);
+            case Screens.SHOP -> new ShopScreen(v);
+            case Screens.BUYER -> new BuyerScreen(v);
+            case Screens.LADEN -> new LadenScreen(v);
+            case Screens.BOARD -> new BoardScreen(v);
+            case Screens.ADMIN -> new AdminScreen(mc.screen instanceof AdminScreen ? null : mc.screen, v);
+            case Screens.LOTTERY, Screens.ADVENT -> new ActivityScreen(v);
             default -> null;
         };
         if (s != null) mc.setScreen(s);

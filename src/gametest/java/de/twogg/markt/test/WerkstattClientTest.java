@@ -5,26 +5,28 @@ import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.api.MarktWerkstatt;
-import de.twogg.markt.core.Werkstatt;
+import de.twogg.markt.client.LadenScreen;
 import de.twogg.markt.compat.FarmweltCompat;
+import de.twogg.markt.core.Werkstatt;
 import de.twogg.markt.data.Stacks;
 import de.twogg.markt.net.Payloads;
 import de.twogg.markt.net.Views;
 import de.twogg.markt.server.BrandtService;
+import de.twogg.markt.server.Sessions;
 import de.twogg.markt.server.WerkstattAdmin;
 import de.twogg.markt.server.WerkstattService;
 import de.twogg.markt.server.WerkstattTexte;
-import de.twogg.markt.client.LadenScreen;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.gui.components.AbstractButton;
-import net.minecraft.client.gui.components.events.ContainerEventHandler;
-import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.events.ContainerEventHandler;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
@@ -37,8 +39,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.enchantment.Enchantments;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Teil 1 (seit 0.7.0): Brandts Fenster, Reiter „Werkstatt“ und „Farmwelt-Zeit“ (siehe {@link #window}).
@@ -59,7 +63,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
-        de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
+        Sessions.ACTIONS.gapMs = 0;
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
             if (!overlay) CHAT.add(msg);
         });
@@ -218,7 +222,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
             check(z2.error && z2.message.contains("Farmwelt nicht verfügbar"), "Zeitkauf ohne Farmwelt: " + z2.message);
 
             // 7b) Mit Farmwelt (Antworten wie de.twogg.farmwelt.TimeShop, hier nachgestellt): Angebot, Kaufen
-            java.util.concurrent.atomic.AtomicInteger bought = new java.util.concurrent.atomic.AtomicInteger();
+            AtomicInteger bought = new AtomicInteger();
             FarmweltCompat.testStatus = p -> "{\"enabled\":true,\"minutes\":60,\"price\":25.0,\"priceText\":\"25 WLC\",\"canBuy\":" + (bought.get() == 0)
                     + ",\"reason\":" + (bought.get() == 0 ? "null" : "\"Diese Woche schon gekauft.\"") + ",\"remainingSeconds\":" + (1800 + bought.get() * 3600)
                     + ",\"dayEndsInSeconds\":14400,\"warning\":\"Die Zusatzzeit gilt nur heute bis 05:00 Uhr.\"}";
@@ -548,7 +552,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
     /** Alle Knopf-Beschriftungen im offenen Fenster (für Fehlermeldungen). */
     static String labels(ClientGameTestContext ctx) {
         return ctx.computeOnClient(mc -> {
-            List<String> out = new java.util.ArrayList<>();
+            List<String> out = new ArrayList<>();
             if (mc.screen != null) for (var c : mc.screen.children()) if (c instanceof AbstractButton b) out.add(b.getMessage().getString() + (b.active ? "" : "(aus)"));
             return out.toString();
         });
@@ -588,7 +592,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
             if (child instanceof AbstractButton b && b.visible && b.active) {
                 String text = b.getMessage().getString();
                 if (prefix ? text.startsWith(label) : text.equals(label)) {
-                    b.onPress(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0));
+                    b.onPress(new KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0));
                     return true;
                 }
             }

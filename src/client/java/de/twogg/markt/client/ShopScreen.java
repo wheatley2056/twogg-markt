@@ -1,5 +1,6 @@
 package de.twogg.markt.client;
 
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import de.twogg.kit.KitButton;
 import de.twogg.kit.KitColors;
@@ -27,7 +28,7 @@ public class ShopScreen extends MarktScreen {
 
     @Override
     String screenId() {
-        return "shop";
+        return Screens.SHOP;
     }
 
     @Override

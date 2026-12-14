@@ -4,6 +4,7 @@ import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.compat.AtmosCompat;
 import de.twogg.markt.core.Box;
+import de.twogg.markt.core.Job;
 import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
@@ -27,7 +28,10 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 
+import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -85,13 +89,13 @@ public final class EventService {
                 if (!c.enabled) break;
                 Schedule.Window w = sched.active(local);
                 if (w != null && !w.key().equals(e.windowKey)) {
-                    long end = w.end().atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+                    long end = w.end().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
                     start(end, w.key(), null);
                     break;
                 }
                 Schedule.Window next = sched.next(local);
                 if (next != null) {
-                    long mins = java.time.Duration.between(local, next.start()).toMinutes() + 1;
+                    long mins = Duration.between(local, next.start()).toMinutes() + 1;
                     for (int m : c.announceMinutes) {
                         if (mins == m && ANNOUNCED.add(next.key() + ":" + m)) {
                             broadcast(Component.literal("🎄 Der " + MarktRuntime.config().title + " öffnet in " + m
@@ -376,7 +380,7 @@ public final class EventService {
 
     /** Eventtag für die Paar-Regel der Bestenliste: Runde und Kalendertag (Zeitzone des Servers wie die Öffnungszeiten). */
     static String statsDay() {
-        return ev().round + ":" + java.time.LocalDate.now(java.time.ZoneId.systemDefault());
+        return ev().round + ":" + LocalDate.now(ZoneId.systemDefault());
     }
 
     public static void recordSnow(ServerPlayer p) {
@@ -388,7 +392,7 @@ public final class EventService {
      * Erledigter Auftrag für die Bestenliste (seit 0.7.0.s1): nur ab 1 WLC Belohnung, nie der eigene, Spieleraufträge
      * höchstens einer je Auftraggeber und Lieferant am Eventtag ({@link MarktEvent#countJob}).
      */
-    public static void recordJob(ServerPlayer p, de.twogg.markt.core.Job j) {
+    public static void recordJob(ServerPlayer p, Job j) {
         if (!running()) return;
         String me = p.getUUID().toString();
         if (!ev().countJob(j.reward, j.system ? "" : j.poster, me, statsDay())) return;
@@ -401,18 +405,18 @@ public final class EventService {
         ev().stats(p.getUUID().toString(), p.getGameProfile().name()).gifts++;
     }
 
-    /** Stimme für den schönsten Stand. @return {Meldung, null=ok/sonst Fehler} */
-    public static String[] vote(ServerPlayer p, String plotId) {
-        if (!running()) return new String[]{"Abstimmen geht nur, solange der Weihnachtsmarkt geöffnet ist.", "x"};
-        if (!cfg().vote) return new String[]{"Die Abstimmung ist abgeschaltet.", "x"};
+    /** Stimme für den schönsten Stand. */
+    public static Result vote(ServerPlayer p, String plotId) {
+        if (!running()) return Result.fail("Abstimmen geht nur, solange der Weihnachtsmarkt geöffnet ist.");
+        if (!cfg().vote) return Result.fail("Die Abstimmung ist abgeschaltet.");
         Plot plot = MarktRuntime.data().plots.get(plotId == null ? "" : plotId);
         long now = MarktRuntime.now();
-        if (plot == null || !plot.active(now)) return new String[]{"Für diesen Stand kann man nicht stimmen.", "x"};
-        if (plot.member(p.getUUID().toString(), now)) return new String[]{"Für den eigenen Stand stimmst du nicht.", "x"};
+        if (plot == null || !plot.active(now)) return Result.fail("Für diesen Stand kann man nicht stimmen.");
+        if (plot.member(p.getUUID().toString(), now)) return Result.fail("Für den eigenen Stand stimmst du nicht.");
         String before = ev().votes.put(p.getUUID().toString(), plot.id);
         MarktRuntime.markDirty();
-        if (plot.id.equals(before)) return new String[]{"Du hast schon für „" + plot.name + "“ gestimmt.", null};
-        return new String[]{"Deine Stimme geht an „" + plot.name + "“" + (before != null ? " (vorher: anderer Stand)" : "") + ". ★", null};
+        if (plot.id.equals(before)) return Result.ok("Du hast schon für „" + plot.name + "“ gestimmt.");
+        return Result.ok("Deine Stimme geht an „" + plot.name + "“" + (before != null ? " (vorher: anderer Stand)" : "") + ". ★");
     }
 
     // ------------------------------------------------------------------ Hilfen

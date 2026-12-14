@@ -4,10 +4,12 @@ import com.mojang.authlib.GameProfile;
 import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.client.MarketScreen;
+import de.twogg.markt.client.ShopScreen;
 import de.twogg.markt.content.ModContent;
 import de.twogg.markt.core.Box;
-import de.twogg.markt.core.Plot;
 import de.twogg.markt.core.Offer;
+import de.twogg.markt.core.Plot;
 import de.twogg.markt.data.Stacks;
 import de.twogg.markt.net.Views;
 import de.twogg.markt.server.AdminService;
@@ -15,8 +17,6 @@ import de.twogg.markt.server.Sessions;
 import de.twogg.markt.server.ShopService;
 import de.twogg.markt.server.Snapshots;
 import de.twogg.markt.server.StallService;
-import de.twogg.markt.client.MarketScreen;
-import de.twogg.markt.client.ShopScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -27,20 +27,23 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Seit 0.6.1: Stand kaufen wie ein normaler Spieler (Welt ohne Cheats, also kein Admin) – die Verkaufstheke liegt danach
@@ -55,7 +58,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
-        de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
+        Sessions.ACTIONS.gapMs = 0;
         TestWorldSave save;
         BlockPos base;
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
@@ -230,8 +233,8 @@ public final class StandkaufClientTest implements FabricClientGameTest {
             // Hologramm über dem Stand: GESCHLOSSEN
             String holo = sp.getServer().computeOnServer(s -> {
                 Plot p = MarktRuntime.data().plots.get("lebkuchen");
-                var e = s.overworld().getEntity(java.util.UUID.fromString(p.hologram));
-                return e instanceof net.minecraft.world.entity.Display.TextDisplay td ? td.getText().getString() : "";
+                var e = s.overworld().getEntity(UUID.fromString(p.hologram));
+                return e instanceof Display.TextDisplay td ? td.getText().getString() : "";
             });
             check(holo.contains("GESCHLOSSEN"), "Hologramm zeigt nicht GESCHLOSSEN: " + holo);
             sp.getServer().runCommand("tp @p " + (base.getX() + 0.5) + " " + base.getY() + " " + (base.getZ() - 3.5) + " 0 -12");
@@ -286,7 +289,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
     }
 
     private static FakePlayer kunde(MinecraftServer s) {
-        return FakePlayer.get(s.overworld(), new GameProfile(java.util.UUID.nameUUIDFromBytes("kunde".getBytes()), "Kunde"));
+        return FakePlayer.get(s.overworld(), new GameProfile(UUID.nameUUIDFromBytes("kunde".getBytes()), "Kunde"));
     }
 
     /** Ein zweiter Spieler kauft einmal das erste Angebot; liefert, wie viele Kekse er dabei bekommen hat. */
@@ -371,7 +374,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
             if (child instanceof AbstractButton b && b.visible && b.active) {
                 String text = b.getMessage().getString();
                 if (prefix ? text.startsWith(label) : text.equals(label)) {
-                    b.onPress(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0));
+                    b.onPress(new KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0));
                     return true;
                 }
             }

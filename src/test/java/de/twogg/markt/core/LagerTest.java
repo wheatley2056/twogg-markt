@@ -1,9 +1,7 @@
 package de.twogg.markt.core;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
+import com.google.gson.Gson;
+import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,7 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /** Brandts Lager (seit 0.6.0): Warenliste, Preise, Wochenbestand für 42 Spieler, Ankauf mit Obergrenze, keine Geldpumpe. */
 class LagerTest {
@@ -192,7 +194,7 @@ class LagerTest {
 
     @Test
     void sanitizeRepairsLager() {
-        MarktConfig c = new com.google.gson.Gson().fromJson("""
+        MarktConfig c = new Gson().fromJson("""
                 {"configVersion": 2, "lager": {"laden": "Brandt Lager!", "restockDay": "Sonntag", "restockTime": "xx", "zone": "Mond",
                  "spread": 3, "capacityFactor": 0,
                  "items": [null, {"item": ""}, {"item": "minecraft:coal", "unit": 0, "price": -1, "weekly": -5}]}}""", MarktConfig.class);
@@ -209,8 +211,8 @@ class LagerTest {
         assertEquals(0.1, i.price);
         assertEquals(0, i.weekly);
         // Gson übernimmt Stapel-JSON und schreibt ihn wieder
-        String json = new com.google.gson.Gson().toJson(MarktDefaults.defaults());
-        MarktConfig back = new com.google.gson.Gson().fromJson(json, MarktConfig.class);
+        String json = new Gson().toJson(MarktDefaults.defaults());
+        MarktConfig back = new Gson().fromJson(json, MarktConfig.class);
         MarktConfigCheck.sanitize(back);
         assertEquals(107, back.lager.items.size());
         Map<String, Integer> books = new HashMap<>();

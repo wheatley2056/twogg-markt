@@ -1,12 +1,15 @@
 package de.twogg.markt.client;
 
-import de.twogg.markt.net.Payloads;
-import de.twogg.markt.net.Views;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import de.twogg.kit.KitButton;
 import de.twogg.kit.KitColors;
 import de.twogg.kit.KitDraw;
 import de.twogg.kit.KitIcon;
 import de.twogg.kit.KitScreen;
+import de.twogg.markt.core.MarketMath;
+import de.twogg.markt.net.Payloads;
+import de.twogg.markt.net.Views;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -15,9 +18,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 
 /**
  * Gemeinsame Basis der Markt-Fenster (TwoGG Kit). Der Server schickt eine {@link Views.View}; das Fenster zeigt sie an
@@ -99,7 +105,7 @@ abstract class MarktScreen extends KitScreen {
     }
 
     static String duration(long ms) {
-        return de.twogg.markt.core.MarketMath.duration(ms);
+        return MarketMath.duration(ms);
     }
 
     /** "12,5" → 125 Zehntel; -1 bei ungültig (höchstens eine Nachkommastelle). */
@@ -142,8 +148,8 @@ abstract class MarktScreen extends KitScreen {
         if (mc.level == null) return ItemStack.EMPTY;
         ItemStack s;
         try {
-            s = ItemStack.CODEC.parse(mc.level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE),
-                    com.google.gson.JsonParser.parseString(json)).result().orElse(ItemStack.EMPTY);
+            s = ItemStack.CODEC.parse(mc.level.registryAccess().createSerializationContext(JsonOps.INSTANCE),
+                    JsonParser.parseString(json)).result().orElse(ItemStack.EMPTY);
         } catch (RuntimeException e) {
             s = ItemStack.EMPTY;
         }
@@ -158,12 +164,12 @@ abstract class MarktScreen extends KitScreen {
     }
 
     /** Eingabefeld ohne Vanilla-Rahmen in einer Kit-Mulde ({@link #wells} zeichnet die Mulden). */
-    protected EditBox input(int x, int y, int w, String hint, String value, int max, java.util.function.Consumer<String> onChange) {
+    protected EditBox input(int x, int y, int w, String hint, String value, int max, Consumer<String> onChange) {
         return input(x, y, w, hint, value, max, onChange, "");
     }
 
     /** Wie oben, mit fester Beschriftung rechts in der Mulde (z. B. „€“, „Stück“) – sichtbar auch mit Inhalt. */
-    protected EditBox input(int x, int y, int w, String hint, String value, int max, java.util.function.Consumer<String> onChange, String unit) {
+    protected EditBox input(int x, int y, int w, String hint, String value, int max, Consumer<String> onChange, String unit) {
         int uw = unit.isEmpty() ? 0 : KitDraw.font().width(unit) + 4;
         EditBox box = new EditBox(KitDraw.font(), x + 5, y + 6, w - 10 - uw, 10, Component.literal(hint));
         box.setBordered(false);
@@ -178,7 +184,7 @@ abstract class MarktScreen extends KitScreen {
 
     private record Well(int x, int y, int w, String unit) {}
 
-    private final java.util.List<Well> wells = new java.util.ArrayList<>();
+    private final List<Well> wells = new ArrayList<>();
 
     @Override
     protected final void initWindow() {

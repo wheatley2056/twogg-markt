@@ -1,6 +1,7 @@
-package de.twogg.markt.content.guide;
+package de.twogg.markt.server;
 
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.content.guide.GuideBook;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;

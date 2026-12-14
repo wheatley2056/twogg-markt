@@ -7,6 +7,7 @@ import de.twogg.markt.core.MarktConfig.BuyerItem;
 import de.twogg.markt.core.MarktConfig.JobTemplate;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /** Vorlagen der Einstellungen: Weihnachtsmarkt-Werte für Winterland, Brandts Lager, alte Beispielaufträge. */
@@ -199,6 +200,6 @@ public final class MarktDefaults {
         }
         c.event.adventDays.removeIf(d -> d.day == day);
         for (AdventDay d : tpl) if (d.day == day) c.event.adventDays.add(d);
-        c.event.adventDays.sort(java.util.Comparator.comparingInt(x -> x.day));
+        c.event.adventDays.sort(Comparator.comparingInt(x -> x.day));
     }
 }

@@ -50,6 +50,7 @@ public final class AtmosCompat {
         }
     }
 
+    // AtmosApi.presets() ist in TwoGG Atmos als Set<String> deklariert; per Reflexion geladen, daher der Cast
     @SuppressWarnings("unchecked")
     public static Set<String> presets() {
         if (!loaded()) return Set.of();

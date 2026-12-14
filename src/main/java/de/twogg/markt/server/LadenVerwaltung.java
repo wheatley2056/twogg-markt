@@ -1,13 +1,23 @@
 package de.twogg.markt.server;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.core.Laden;
 import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.Offer;
 import de.twogg.markt.core.StockMath;
 import de.twogg.markt.data.Stacks;
+import de.twogg.markt.data.Store;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Läden verwalten (Befehle {@code /markt laden …}): anlegen, Zeilen aus der Hand, Waren mit Lager, Import aus Datei. */
 public final class LadenVerwaltung {
@@ -22,12 +32,12 @@ public final class LadenVerwaltung {
      * "06:00"}, "spread": 0.6, "waren": [{"item": "minecraft:coal", "name": "…", "einheit": 16, "preis": 0.8,
      * "lager": 1024, "soll": 512}, {"stack": {…ItemStack-JSON mit Daten…}, …}]}}. Unbekannte Items werden gemeldet.
      */
-    public static java.util.List<String> importFile(net.minecraft.core.HolderLookup.Provider reg, Laden l, String file) {
-        java.util.List<String> out = new java.util.ArrayList<>();
-        java.nio.file.Path f = de.twogg.markt.data.Store.configFile().getParent().resolve(file.endsWith(".json") ? file : file + ".json");
-        com.google.gson.JsonObject root;
+    public static List<String> importFile(HolderLookup.Provider reg, Laden l, String file) {
+        List<String> out = new ArrayList<>();
+        Path f = Store.configFile().getParent().resolve(file.endsWith(".json") ? file : file + ".json");
+        JsonObject root;
         try {
-            root = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(f)).getAsJsonObject();
+            root = JsonParser.parseString(Files.readString(f)).getAsJsonObject();
         } catch (Exception e) {
             out.add("Datei nicht lesbar: " + f + " (" + e.getMessage() + ")");
             return out;
@@ -113,7 +123,7 @@ public final class LadenVerwaltung {
     }
 
     /** Ware {@code hand} (Vorlage, Anzahl egal) anbieten. */
-    public static String addSell(net.minecraft.core.HolderLookup.Provider reg, ItemStack hand, Laden l, double coins, int count) {
+    public static String addSell(HolderLookup.Provider reg, ItemStack hand, Laden l, double coins, int count) {
         if (LagerService.isLager(l)) return LAGER_FIXED;
         if (hand.isEmpty()) return "Nimm die Ware in die Hand (oder gib die Item-ID an).";
         long price = MarketMath.tenths(coins);
@@ -134,7 +144,7 @@ public final class LadenVerwaltung {
         return addBuy(p.level().registryAccess(), p.getMainHandItem(), l, coins, count, dailyLimit);
     }
 
-    public static String addBuy(net.minecraft.core.HolderLookup.Provider reg, ItemStack hand, Laden l, double coins, int count, int dailyLimit) {
+    public static String addBuy(HolderLookup.Provider reg, ItemStack hand, Laden l, double coins, int count, int dailyLimit) {
         if (LagerService.isLager(l)) return LAGER_FIXED;
         if (hand.isEmpty()) return "Nimm ein Beispiel der Ware in die Hand (oder gib die Item-ID an).";
         long price = MarketMath.tenths(coins);
@@ -160,13 +170,13 @@ public final class LadenVerwaltung {
     }
 
     /** Ware anlegen oder ersetzen (gleiche Vorlage). */
-    public static String putWare(net.minecraft.core.HolderLookup.Provider reg, Laden l, ItemStack proto, String name, double coins, int unit,
+    public static String putWare(HolderLookup.Provider reg, Laden l, ItemStack proto, String name, double coins, int unit,
                                  long capacity, long target) {
         if (proto.isEmpty()) return "Keine Ware.";
         if (!Double.isFinite(coins) || coins > 1_000_000) return "Ungültiger Preis.";
         long base = MarketMath.tenths(coins);
         if (base <= 0) return "Preis mindestens 0,1.";
-        com.google.gson.JsonElement json = Stacks.toJson(reg, proto.copyWithCount(1));
+        JsonElement json = Stacks.toJson(reg, proto.copyWithCount(1));
         Laden.Ware w = null;
         for (Laden.Ware x : l.waren) if (json.equals(x.item)) w = x;
         boolean neu = w == null;

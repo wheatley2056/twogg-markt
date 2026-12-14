@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -58,7 +59,7 @@ public final class Schedule {
             month = Integer.parseInt(d[1]);
             if (month < 1 || month > 12 || day < 1 || day > 31) throw new IllegalArgumentException(s);
         } else if (when.equals("täglich") || when.equals("taeglich") || when.equals("*")) {
-            java.util.Arrays.fill(days, true);
+            Arrays.fill(days, true);
         } else {
             for (String part : when.split(",")) {
                 String p = part.trim();

@@ -1,6 +1,7 @@
 package de.twogg.markt.data;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
@@ -68,7 +69,7 @@ public final class Stacks {
     public static ItemStack fromString(HolderLookup.Provider reg, String s) {
         if (s == null || s.isEmpty()) return ItemStack.EMPTY;
         try {
-            return fromJson(reg, com.google.gson.JsonParser.parseString(s));
+            return fromJson(reg, JsonParser.parseString(s));
         } catch (RuntimeException e) {
             return ItemStack.EMPTY;
         }

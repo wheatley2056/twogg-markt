@@ -206,7 +206,7 @@ public final class Protection {
         if (AdminService.isAdmin(p)) return true;
         long now = MarktRuntime.now();
         if (plot.member(p.getUUID().toString(), now)) return true;
-        return plot.active(now) ? false : !MarktRuntime.config().stalls.protectFree;
+        return !plot.active(now) && !MarktRuntime.config().stalls.protectFree;
     }
 
     private static void deny(ServerPlayer p, BlockPos pos) {

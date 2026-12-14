@@ -1,6 +1,7 @@
 package de.twogg.markt.content;
 
 import de.twogg.markt.TwoggMarkt;
+import de.twogg.markt.content.guide.GuideBook;
 import de.twogg.markt.server.ActivityService;
 import de.twogg.markt.server.BoardService;
 import de.twogg.markt.server.BuyerService;
@@ -27,6 +28,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 /** Alle Blöcke und Items des Markts. */
 public final class ModContent {
@@ -100,7 +102,7 @@ public final class ModContent {
                         out.accept(LOTTERY_ITEM);
                         out.accept(ADVENT_ITEM);
                         out.accept(GIFT_ITEM);
-                        if (de.twogg.markt.content.guide.GuideBook.ITEM != null) out.accept(de.twogg.markt.content.guide.GuideBook.ITEM);
+                        out.accept(GuideBook.ITEM); // registriert in onInitialize, lange bevor das Menü gefüllt wird
                     })
                     .build());
 
@@ -110,7 +112,7 @@ public final class ModContent {
     }
 
     private static Block register(String name, boolean fixed, SoundType sound, MapColor color,
-                                  java.util.function.Function<BlockBehaviour.Properties, Block> factory) {
+                                  Function<BlockBehaviour.Properties, Block> factory) {
         ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, TwoggMarkt.id(name));
         BlockBehaviour.Properties p = BlockBehaviour.Properties.of().setId(key).mapColor(color).sound(sound).noOcclusion();
         // Feste Admin-Blöcke wie das Bankterminal: Spieler können sie nicht abbauen (nur im Kreativmodus)

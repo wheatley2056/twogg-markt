@@ -39,6 +39,11 @@ public final class Selections {
         SEL.remove(p.getUUID());
     }
 
+    /** Spieler hat den Server verlassen. */
+    public static void forget(UUID id) {
+        SEL.remove(id);
+    }
+
     public static void corner(ServerPlayer p, BlockPos pos, int which) {
         if (!AdminService.isAdmin(p)) {
             p.sendOverlayMessage(Component.literal("Den Marktplaner können nur Admins benutzen.").withStyle(ChatFormatting.RED));

@@ -4,24 +4,40 @@ import com.mojang.authlib.GameProfile;
 import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
 import de.twogg.markt.MarktRuntime;
-import de.twogg.markt.client.AdminScreen;
-import de.twogg.markt.content.ModContent;
-import de.twogg.markt.core.Job;
-import de.twogg.markt.core.Plot;
-import de.twogg.markt.net.Views;
-import de.twogg.markt.server.BoardService;
-import de.twogg.markt.server.BuyerService;
-import de.twogg.markt.server.Protection;
-import de.twogg.markt.server.Selections;
-import de.twogg.markt.server.Sessions;
-import de.twogg.markt.server.ShopService;
-import de.twogg.markt.server.StallAblauf;
 import de.twogg.markt.client.ActivityScreen;
+import de.twogg.markt.client.AdminScreen;
 import de.twogg.markt.client.BoardScreen;
 import de.twogg.markt.client.BuyerScreen;
 import de.twogg.markt.client.LadenScreen;
 import de.twogg.markt.client.MarketScreen;
 import de.twogg.markt.client.ShopScreen;
+import de.twogg.markt.content.BoardBlock;
+import de.twogg.markt.content.MarktBlock;
+import de.twogg.markt.content.ModContent;
+import de.twogg.markt.core.Job;
+import de.twogg.markt.core.MarketMath;
+import de.twogg.markt.core.MarktConfig;
+import de.twogg.markt.core.Offer;
+import de.twogg.markt.core.Plot;
+import de.twogg.markt.core.StockMath;
+import de.twogg.markt.data.Stacks;
+import de.twogg.markt.data.Store;
+import de.twogg.markt.mixin.TextDisplayAccessor;
+import de.twogg.markt.net.Payloads;
+import de.twogg.markt.net.Views;
+import de.twogg.markt.server.ActivityService;
+import de.twogg.markt.server.BoardService;
+import de.twogg.markt.server.BuyerService;
+import de.twogg.markt.server.EventService;
+import de.twogg.markt.server.Holograms;
+import de.twogg.markt.server.LadenService;
+import de.twogg.markt.server.LadenVerwaltung;
+import de.twogg.markt.server.Protection;
+import de.twogg.markt.server.Selections;
+import de.twogg.markt.server.Sessions;
+import de.twogg.markt.server.ShopService;
+import de.twogg.markt.server.Snapshots;
+import de.twogg.markt.server.StallAblauf;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -30,21 +46,47 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.world.Clearable;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 /**
  * Durchgang im echten Spiel: Stand einzeichnen, mieten, Theke mit Angebot, Kauf durch einen zweiten (Fake-)Spieler,
@@ -58,7 +100,7 @@ public final class MarktClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
-        de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
+        Sessions.ACTIONS.gapMs = 0;
         try (TestSingleplayerContext sp = ctx.worldBuilder().adjustSettings(ui -> ui.setAllowCommands(true)).create()) {
             sp.getClientLevel().waitForChunksRender();
             sp.getServer().runCommand("time set noon");
@@ -68,7 +110,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             // Seit Economy 0.3 läuft die Bank nur in einem Kit-Event – ohne Event schlägt jede Buchung fehl
             sp.getServer().runCommand("event schnellstart Markt-Test");
             ctx.waitTicks(10);
-            if (!sp.getServer().computeOnServer(s -> de.twogg.economy.api.Economy.available())) {
+            if (!sp.getServer().computeOnServer(s -> Economy.available())) {
                 throw new AssertionError("Event-Schnellstart hat die Economy nicht aktiviert");
             }
             BlockPos base = ctx.computeOnClient(mc -> mc.player.blockPosition());
@@ -203,28 +245,28 @@ public final class MarktClientTest implements FabricClientGameTest {
             // Vorschau), der Spieler fliegt nicht vom Server
             int previewLen = sp.getServer().computeOnServer(server -> {
                 var reg = server.registryAccess();
-                List<net.minecraft.server.network.Filterable<net.minecraft.network.chat.Component>> pages = new java.util.ArrayList<>();
-                for (int i = 0; i < 50; i++) pages.add(net.minecraft.server.network.Filterable.passThrough(net.minecraft.network.chat.Component.literal("Seite " + i + " " + "x".repeat(1000))));
+                List<Filterable<Component>> pages = new ArrayList<>();
+                for (int i = 0; i < 50; i++) pages.add(Filterable.passThrough(Component.literal("Seite " + i + " " + "x".repeat(1000))));
                 ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
-                book.set(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT, new net.minecraft.world.item.component.WrittenBookContent(
-                        net.minecraft.server.network.Filterable.passThrough("Wälzer"), "Kunde", 0, pages, true));
-                List<ItemStack> books = new java.util.ArrayList<>();
+                book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(
+                        Filterable.passThrough("Wälzer"), "Kunde", 0, pages, true));
+                List<ItemStack> books = new ArrayList<>();
                 for (int i = 0; i < 27; i++) books.add(book.copy());
                 ItemStack shulker = new ItemStack(Items.RED_SHULKER_BOX);
-                shulker.set(net.minecraft.core.component.DataComponents.CONTAINER, net.minecraft.world.item.component.ItemContainerContents.fromItems(books));
+                shulker.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(books));
                 Plot p = MarktRuntime.data().plots.get("gluehweinbude");
-                var o = new de.twogg.markt.core.Offer();
+                var o = new Offer();
                 o.id = "big";
-                o.item = de.twogg.markt.data.Stacks.toJson(reg, shulker);
+                o.item = Stacks.toJson(reg, shulker);
                 o.name = "Bücherkiste";
                 o.count = 1;
                 o.price = 10;
                 p.offers.add(o);
-                check(de.twogg.markt.data.Stacks.toString(reg, shulker).length() > de.twogg.markt.net.Payloads.MAX_JSON, "Testkiste zu klein");
+                check(Stacks.toString(reg, shulker).length() > Payloads.MAX_JSON, "Testkiste zu klein");
                 ShopService.open(player(server), counter);
-                return de.twogg.markt.data.Stacks.preview(reg, shulker).length();
+                return Stacks.preview(reg, shulker).length();
             });
-            check(previewLen < de.twogg.markt.data.Stacks.PREVIEW_MAX, "Vorschau zu lang: " + previewLen);
+            check(previewLen < Stacks.PREVIEW_MAX, "Vorschau zu lang: " + previewLen);
             ctx.waitFor(mc -> mc.screen instanceof ShopScreen, 100);
             ctx.waitTicks(10);
             check(ctx.computeOnClient(mc -> mc.getConnection() != null && mc.player != null), "Verbindung nach großer Ansicht weg");
@@ -236,7 +278,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             // 5) Bauschutz: der Kunde darf im Stand nichts abbauen, außerhalb schon
             String prot = sp.getServer().computeOnServer(server -> {
                 FakePlayer f = FakePlayer.get(server.overworld(), new GameProfile(UUID.nameUUIDFromBytes("kunde".getBytes()), "Kunde"));
-                f.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                f.setGameMode(GameType.SURVIVAL);
                 ServerLevel l = server.overworld();
                 BlockPos inside = base.offset(0, 0, 5), outside = base.offset(0, 0, -3);
                 l.setBlockAndUpdate(inside, Blocks.OAK_PLANKS.defaultBlockState());
@@ -256,26 +298,26 @@ public final class MarktClientTest implements FabricClientGameTest {
             BlockPos cartChest = base.offset(0, 0, 6), rail = base.offset(0, -1, 6);
             String edgeRes = sp.getServer().computeOnServer(server -> {
                 FakePlayer f = FakePlayer.get(server.overworld(), new GameProfile(UUID.nameUUIDFromBytes("kunde".getBytes()), "Kunde"));
-                f.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                f.setGameMode(GameType.SURVIVAL);
                 ServerLevel l = server.overworld();
                 for (BlockPos g : new BlockPos[]{outEdge.below(), freeSpot.below(), rail.below()}) l.setBlockAndUpdate(g, Blocks.STONE.defaultBlockState());
                 for (BlockPos g : new BlockPos[]{outEdge, freeSpot}) l.setBlockAndUpdate(g, Blocks.AIR.defaultBlockState());
                 l.setBlockAndUpdate(edge, Blocks.CHEST.defaultBlockState());
                 f.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.CHEST, 2));
                 f.gameMode.useItemOn(f, l, f.getMainHandItem(), InteractionHand.MAIN_HAND,
-                        new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(outEdge.below()).add(0, 0.5, 0), Direction.UP, outEdge.below(), false));
+                        new BlockHitResult(Vec3.atCenterOf(outEdge.below()).add(0, 0.5, 0), Direction.UP, outEdge.below(), false));
                 boolean next = l.getBlockState(outEdge).is(Blocks.CHEST);
                 f.gameMode.useItemOn(f, l, f.getMainHandItem(), InteractionHand.MAIN_HAND,
-                        new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(freeSpot.below()).add(0, 0.5, 0), Direction.UP, freeSpot.below(), false));
+                        new BlockHitResult(Vec3.atCenterOf(freeSpot.below()).add(0, 0.5, 0), Direction.UP, freeSpot.below(), false));
                 boolean elsewhere = l.getBlockState(freeSpot).is(Blocks.CHEST);
                 // vorhandene Doppeltruhe über die Grenze: linke Hälfte im Stand, rechte draußen
-                var north = Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, Direction.NORTH);
-                l.setBlockAndUpdate(dl, north.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT));
-                l.setBlockAndUpdate(dr, north.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT));
+                var north = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH);
+                l.setBlockAndUpdate(dl, north.setValue(ChestBlock.TYPE, ChestType.LEFT));
+                l.setBlockAndUpdate(dr, north.setValue(ChestBlock.TYPE, ChestType.RIGHT));
                 ((ChestBlockEntity) l.getBlockEntity(dl)).setItem(0, new ItemStack(Items.EMERALD, 5));
                 f.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
                 var open = f.gameMode.useItemOn(f, l, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
-                        new BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(dr), Direction.NORTH, dr, false));
+                        new BlockHitResult(Vec3.atCenterOf(dr), Direction.NORTH, dr, false));
                 // Trichter unter der Standkiste und unter der äußeren Hälfte, Trichter im Stand unter eigener Kiste
                 l.setBlockAndUpdate(under, Blocks.HOPPER.defaultBlockState());
                 l.setBlockAndUpdate(underDouble, Blocks.HOPPER.defaultBlockState());
@@ -286,7 +328,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 l.setBlockAndUpdate(cartChest, Blocks.CHEST.defaultBlockState());
                 ((ChestBlockEntity) l.getBlockEntity(cartChest)).setItem(0, new ItemStack(Items.APPLE, 4));
                 l.setBlockAndUpdate(rail, Blocks.RAIL.defaultBlockState());
-                return next + "/" + elsewhere + "/" + (open instanceof net.minecraft.world.InteractionResult.Fail);
+                return next + "/" + elsewhere + "/" + (open instanceof InteractionResult.Fail);
             });
             check(edgeRes.equals("false/true/true"), "Grenze (Truhe neben Standkiste / anderswo / Doppeltruhe öffnen abgelehnt): " + edgeRes);
             sp.getServer().runCommand("summon minecraft:hopper_minecart " + (rail.getX() + 0.5) + " " + rail.getY() + " " + (rail.getZ() + 0.5));
@@ -296,8 +338,8 @@ public final class MarktClientTest implements FabricClientGameTest {
                 int cookies = ((ChestBlockEntity) l.getBlockEntity(chest)).countItem(Items.COOKIE);
                 int emeralds = ((ChestBlockEntity) l.getBlockEntity(dl)).countItem(Items.EMERALD);
                 int apples = ((ChestBlockEntity) l.getBlockEntity(cartChest)).countItem(Items.APPLE);
-                int bread = ((net.minecraft.world.level.block.entity.HopperBlockEntity) l.getBlockEntity(inHopper)).countItem(Items.BREAD);
-                int carts = l.getEntities(net.minecraft.world.entity.EntityType.HOPPER_MINECART, new net.minecraft.world.phys.AABB(rail).inflate(2), e -> true).size();
+                int bread = ((HopperBlockEntity) l.getBlockEntity(inHopper)).countItem(Items.BREAD);
+                int carts = l.getEntities(EntityType.HOPPER_MINECART, new AABB(rail).inflate(2), e -> true).size();
                 return cookies + "/" + emeralds + "/" + apples + "/" + (bread > 0) + "/" + carts;
             });
             check(hoppers.equals("12/5/4/true/1"), "Trichter (Kekse/Smaragde/Äpfel bleiben, Trichter im Stand zieht, Lore da): " + hoppers);
@@ -305,11 +347,11 @@ public final class MarktClientTest implements FabricClientGameTest {
             sp.getServer().runOnServer(server -> {
                 ServerLevel l = server.overworld();
                 for (BlockPos g : new BlockPos[]{edge, freeSpot, dl, dr, under, underDouble, inChest, inHopper, cartChest, rail}) {
-                    if (l.getBlockEntity(g) instanceof net.minecraft.world.Clearable c) c.clearContent();
+                    if (l.getBlockEntity(g) instanceof Clearable c) c.clearContent();
                     l.setBlockAndUpdate(g, Blocks.AIR.defaultBlockState());
                 }
                 for (BlockPos g : new BlockPos[]{under, underDouble, rail}) l.setBlockAndUpdate(g, Blocks.STONE.defaultBlockState());
-                server.getAllLevels().forEach(lv -> lv.getEntities(net.minecraft.world.entity.EntityType.ITEM, e -> true).forEach(e -> e.discard()));
+                server.getAllLevels().forEach(lv -> lv.getEntities(EntityType.ITEM, e -> true).forEach(e -> e.discard()));
             });
 
             // 6) Ankauf: 16 Fichtenstämme verkaufen
@@ -338,7 +380,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             // Seit 0.6.0 startet das Brett leer (keine Beispielaufträge): erst eine Vorlage in den Pool, dann ziehen
             String empty = sp.getServer().computeOnServer(server -> {
                 boolean none = MarktRuntime.data().jobs.isEmpty() && MarktRuntime.config().jobs.pool.isEmpty();
-                MarktRuntime.config().jobs.pool.add(new de.twogg.markt.core.MarktConfig.JobTemplate("Brennholz für die Glühweinbude",
+                MarktRuntime.config().jobs.pool.add(new MarktConfig.JobTemplate("Brennholz für die Glühweinbude",
                         "minecraft:spruce_log", 32, 2.0));
                 BoardService.reroll();
                 return none + "/" + MarktRuntime.data().jobs.size();
@@ -347,18 +389,18 @@ public final class MarktClientTest implements FabricClientGameTest {
             String job = sp.getServer().computeOnServer(server -> {
                 var lvl = server.overworld();
                 lvl.setBlockAndUpdate(board, ModContent.BOARD.defaultBlockState());
-                ((de.twogg.markt.content.BoardBlock) ModContent.BOARD).ensureTop(lvl, board, lvl.getBlockState(board));
+                ((BoardBlock) ModContent.BOARD).ensureTop(lvl, board, lvl.getBlockState(board));
                 Job j = MarktRuntime.data().jobs.stream().filter(x -> x.system).findFirst().orElse(null);
                 if (j == null) return "";
                 ServerPlayer p = player(server);
-                var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(j.item));
+                var item = BuiltInRegistries.ITEM.getValue(Identifier.parse(j.item));
                 p.getInventory().add(new ItemStack(item, j.count));
                 // Seit 0.5.1: die obere Hälfte ist ein eigener (unsichtbarer) Block und öffnet das Brett darunter
                 if (!lvl.getBlockState(board.above()).is(ModContent.BOARD_TOP)) return "";
                 var top = board.above();
                 if (lvl.getBlockState(top).getShape(lvl, top).isEmpty()) return "";
-                var hit = new net.minecraft.world.phys.BlockHitResult(
-                        net.minecraft.world.phys.Vec3.atCenterOf(top), net.minecraft.core.Direction.NORTH, top, false);
+                var hit = new BlockHitResult(
+                        Vec3.atCenterOf(top), Direction.NORTH, top, false);
                 p.gameMode.useItemOn(p, lvl, ItemStack.EMPTY, InteractionHand.MAIN_HAND, hit);
                 return j.id + ":" + j.reward;
             });
@@ -470,7 +512,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 int left = ((ChestBlockEntity) server.overworld().getBlockEntity(chest)).countItem(Items.COOKIE);
                 var box = MarktRuntime.data().pickup.get(player(server).getUUID().toString());
                 int stashed = 0;
-                if (box != null) for (var j : box) stashed += de.twogg.markt.data.Stacks.fromJson(server.registryAccess(), j).getCount();
+                if (box != null) for (var j : box) stashed += Stacks.fromJson(server.registryAccess(), j).getCount();
                 return p.status(MarktRuntime.now()) + "/" + p.owner.isEmpty() + "/" + (Economy.balance(player(server)) - before)
                         + "/" + left + "/" + stashed;
             });
@@ -482,12 +524,12 @@ public final class MarktClientTest implements FabricClientGameTest {
                 Plot p = MarktRuntime.data().plots.get("lebkuchenstand");
                 BlockPos c = base.offset(5, 0, 5);
                 l.setBlockAndUpdate(c, Blocks.CHEST.defaultBlockState());
-                de.twogg.markt.server.Snapshots.take(p);
+                Snapshots.take(p);
                 ((ChestBlockEntity) l.getBlockEntity(c)).setItem(0, new ItemStack(Items.GOLD_INGOT, 9));
-                boolean ok = de.twogg.markt.server.Snapshots.restore(p);
+                boolean ok = Snapshots.restore(p);
                 String r = ok + "/" + l.getBlockState(c).is(Blocks.CHEST) + "/" + ((ChestBlockEntity) l.getBlockEntity(c)).countItem(Items.GOLD_INGOT);
                 l.setBlockAndUpdate(c, Blocks.AIR.defaultBlockState());
-                de.twogg.markt.server.Snapshots.take(p);
+                Snapshots.take(p);
                 return r;
             });
             check(reset.equals("true/true/0"), "Zurücksetzen (geklappt/Kiste steht/leer): " + reset);
@@ -498,9 +540,9 @@ public final class MarktClientTest implements FabricClientGameTest {
                 p.owner = UUID.nameUUIDFromBytes("kunde".getBytes()).toString();
                 p.ownerName = "Kunde";
                 p.rentedUntil = MarktRuntime.now() + 3_600_000;
-                var o = new de.twogg.markt.core.Offer();
+                var o = new Offer();
                 o.id = "o1";
-                o.item = de.twogg.markt.data.Stacks.toJson(server.registryAccess(), new ItemStack(Items.COOKIE));
+                o.item = Stacks.toJson(server.registryAccess(), new ItemStack(Items.COOKIE));
                 o.name = "Lebkuchen";
                 o.count = 3;
                 o.price = 15;
@@ -543,12 +585,12 @@ public final class MarktClientTest implements FabricClientGameTest {
 
             // 9c) Hologramme über den Ständen
             String holo = sp.getServer().computeOnServer(server -> {
-                de.twogg.markt.server.Holograms.tick();
+                Holograms.tick();
                 StringBuilder sb = new StringBuilder();
                 for (Plot p : MarktRuntime.data().plots.values()) {
                     var e = p.hologram.isEmpty() ? null : server.overworld().getEntity(UUID.fromString(p.hologram));
-                    String text = e instanceof net.minecraft.world.entity.Display.TextDisplay td
-                            ? ((de.twogg.markt.mixin.TextDisplayAccessor) td).markt$getText().getString() : "-";
+                    String text = e instanceof Display.TextDisplay td
+                            ? ((TextDisplayAccessor) td).markt$getText().getString() : "-";
                     sb.append(p.id).append('=').append(text.replace('\n', '|')).append(';');
                 }
                 return sb.toString();
@@ -564,7 +606,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 l.setBlockAndUpdate(lottery, ModContent.LOTTERY.defaultBlockState());
                 l.setBlockAndUpdate(gift, ModContent.GIFT.defaultBlockState());
                 l.setBlockAndUpdate(advent, ModContent.ADVENT.defaultBlockState());
-                return de.twogg.markt.server.EventService.start(MarktRuntime.now() + 30 * 60_000L, null, player(server));
+                return EventService.start(MarktRuntime.now() + 30 * 60_000L, null, player(server));
             });
             check(sp.getServer().computeOnServer(server -> MarktRuntime.data().event.running()), "Event läuft nicht: " + started);
             sp.getServer().runCommand("weather clear");   // das Event lässt es schneien – für die Bilder klare Sicht
@@ -573,7 +615,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             shot(ctx, "markt-18-event-eroeffnung");
             camera(sp, base, 0.5, 0, 0.5, 0, 25);
             ctx.waitTicks(5);
-            sp.getServer().runOnServer(server -> de.twogg.markt.server.ActivityService.openLottery(player(server), lottery));
+            sp.getServer().runOnServer(server -> ActivityService.openLottery(player(server), lottery));
             ctx.waitFor(mc -> mc.screen instanceof ActivityScreen, 100);
             ctx.waitTicks(5);
             press(ctx, "Mehr", false);
@@ -590,7 +632,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 Views.Action act = Views.Action.of("buy");
                 act.screen = "lottery";
                 act.count = 3;
-                de.twogg.markt.server.ActivityService.handle(f, act);
+                ActivityService.handle(f, act);
                 return e.tickets.getOrDefault(player(server).getUUID().toString(), 0) + "/" + e.tickets.getOrDefault(kunde.toString(), 0) + "/" + e.pot;
             });
             check(lots.equals("2/3/25"), "Lose (Spieler/Kunde/Topf in Zehnteln, 5 € = 0,5 WLC): " + lots);
@@ -598,14 +640,14 @@ public final class MarktClientTest implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.screen == null, 100);
             String found = sp.getServer().computeOnServer(server -> {
                 long before = Economy.balance(player(server));
-                de.twogg.markt.server.ActivityService.openGift(player(server), gift);
-                de.twogg.markt.server.ActivityService.openGift(player(server), gift);   // zweites Mal zählt nicht
+                ActivityService.openGift(player(server), gift);
+                ActivityService.openGift(player(server), gift);   // zweites Mal zählt nicht
                 return (Economy.balance(player(server)) - before) + "/" + MarktRuntime.data().event.stats.get(player(server).getUUID().toString()).gifts;
             });
             check(found.equals("5/1"), "Geschenk gefunden (Belohnung/Zähler): " + found);
             sp.getServer().runOnServer(server -> {
                 player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND, 2));
-                de.twogg.markt.server.ActivityService.openLottery(player(server), lottery);
+                ActivityService.openLottery(player(server), lottery);
             });
             ctx.waitFor(mc -> mc.screen instanceof ActivityScreen, 100);
             ctx.waitTicks(5);
@@ -628,7 +670,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 Sessions.open(f, "lottery", lottery, ModContent.LOTTERY, null);
                 Views.Action act = Views.Action.of("give");
                 act.screen = "lottery";
-                de.twogg.markt.server.ActivityService.handle(f, act);
+                ActivityService.handle(f, act);
                 return MarktRuntime.data().event.wichtel.size() + "/" + player(server).getMainHandItem().isEmpty();
             });
             check(wich2.equals("2/true"), "Wichtelgeschenke unter dem Baum / Hand leer: " + wich2 + wich);
@@ -639,7 +681,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 ServerLevel l = server.overworld();
                 var e = MarktRuntime.data().event;
                 String me = p.getUUID().toString();
-                java.util.function.LongSupplier snowCount = () -> e.stats.containsKey(me) ? e.stats.get(me).snow : 0;
+                LongSupplier snowCount = () -> e.stats.containsKey(me) ? e.stats.get(me).snow : 0;
                 long s0 = snowCount.getAsLong();
                 BlockPos layer = base.offset(-8, 0, 14), block = base.offset(-7, 0, 14);
                 l.setBlockAndUpdate(layer, Blocks.SNOW.defaultBlockState());
@@ -649,23 +691,23 @@ public final class MarktClientTest implements FabricClientGameTest {
                 long s1 = snowCount.getAsLong();
                 var daily = MarktRuntime.data().daily(me);
                 long paidBefore = daily.snowPaid;
-                daily.snowPaid = de.twogg.markt.core.MarketMath.tenths(MarktRuntime.config().snow.dailyMax);
+                daily.snowPaid = MarketMath.tenths(MarktRuntime.config().snow.dailyMax);
                 l.setBlockAndUpdate(layer, Blocks.SNOW.defaultBlockState());
                 p.gameMode.destroyBlock(layer);
                 long s2 = snowCount.getAsLong();
                 daily.snowPaid = paidBefore;
                 String seller = UUID.nameUUIDFromBytes("verkaeufer".getBytes()).toString();
-                for (int i = 0; i < 3; i++) de.twogg.markt.server.EventService.recordSale(kunde.toString(), seller, "Verkäufer", 150);
+                for (int i = 0; i < 3; i++) EventService.recordSale(kunde.toString(), seller, "Verkäufer", 150);
                 long sales = e.stats.get(seller).sales;
                 e.stats.remove(seller);
                 return (s1 - s0) + "/" + (s2 - s1) + "/" + sales;
             });
             check(ranking.equals("1/0/200"), "Bestenliste (Schicht zählt, Block nicht / Lohn voll zählt nicht / Umsatz gedeckelt): " + ranking);
-            String vote = sp.getServer().computeOnServer(server -> de.twogg.markt.server.EventService.vote(player(server), "gluehweinbude")[0]);
+            String vote = sp.getServer().computeOnServer(server -> EventService.vote(player(server), "gluehweinbude").msg());
             check(vote.contains("Glühweinbude"), "Abstimmen: " + vote);
             sp.getServer().runOnServer(server -> {
-                de.twogg.markt.server.Holograms.tick();
-                de.twogg.markt.server.ActivityService.openAdvent(player(server), advent);
+                Holograms.tick();
+                ActivityService.openAdvent(player(server), advent);
             });
             ctx.waitFor(mc -> mc.screen instanceof ActivityScreen, 100);
             ctx.waitTicks(5);
@@ -683,14 +725,14 @@ public final class MarktClientTest implements FabricClientGameTest {
             playerCommand(ctx, "markt event tafel hier");
             fly(sp);   // ab hier nur noch Prüfungen ohne Bauschutz/Räumdienst: Kamera schwebt
             camera(sp, base, 0.5, 2, -7.5, 0, 6);
-            sp.getServer().runOnServer(server -> de.twogg.markt.server.Holograms.tick());
+            sp.getServer().runOnServer(server -> Holograms.tick());
             ctx.waitTicks(30);
             sp.getClientLevel().waitForChunksRender();
             shot(ctx, "markt-24-hologramme");
             // Siegerehrung
             String fin = sp.getServer().computeOnServer(server -> {
                 long before = Economy.balance(player(server));
-                de.twogg.markt.server.EventService.finale();
+                EventService.finale();
                 var e = MarktRuntime.data().event;
                 var box = MarktRuntime.data().pickup.get(player(server).getUUID().toString());
                 boolean gotPie = box != null && box.stream().anyMatch(j -> j.toString().contains("pumpkin_pie"));
@@ -705,7 +747,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             check(fin.startsWith("FINALE/0/true/true/true/true/"), "Siegerehrung: " + fin);
             ctx.waitTicks(20);
             shot(ctx, "markt-25-siegerehrung");
-            sp.getServer().runOnServer(server -> de.twogg.markt.server.EventService.close());
+            sp.getServer().runOnServer(server -> EventService.close());
 
             // 10) Marktverwaltung: alle Seiten
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("markt admin"));
@@ -720,7 +762,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             // 0.6.0: Adventskalender bearbeiten – Item aus der Hand (mit Namen) in Türchen 1, Coins per Befehl, Vorlage
             sp.getServer().runOnServer(server -> {
                 ItemStack kugel = new ItemStack(Items.DIAMOND, 3);
-                kugel.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Christbaumkugel"));
+                kugel.set(DataComponents.CUSTOM_NAME, Component.literal("Christbaumkugel"));
                 player(server).setItemInHand(InteractionHand.MAIN_HAND, kugel);
             });
             press(ctx, "Aktualisieren", false);
@@ -736,10 +778,10 @@ public final class MarktClientTest implements FabricClientGameTest {
             String adv = sp.getServer().computeOnServer(server -> {
                 var c = MarktRuntime.config();
                 var d1 = c.advent(1);
-                ItemStack st = de.twogg.markt.server.ActivityService.gift(server.registryAccess(), d1);
-                String r = de.twogg.markt.data.Stacks.id(st) + "x" + st.getCount() + ":" + st.getHoverName().getString() + "/" + c.advent(2).coins + "/" + c.advent(2).text;
+                ItemStack st = ActivityService.gift(server.registryAccess(), d1);
+                String r = Stacks.id(st) + "x" + st.getCount() + ":" + st.getHoverName().getString() + "/" + c.advent(2).coins + "/" + c.advent(2).text;
                 // gespeichert: frisch aus der Datei gelesen
-                var file = de.twogg.markt.data.Store.loadConfig();
+                var file = Store.loadConfig();
                 return r + "/" + (file != null && file.advent(1).stack != null);
             });
             check(adv.equals("minecraft:diamondx3:Christbaumkugel/4.5/Halbzeit!/true"), "Adventskalender bearbeitet: " + adv);
@@ -776,14 +818,14 @@ public final class MarktClientTest implements FabricClientGameTest {
         sp.getServer().runCommand("gamemode survival @a");
         sp.getServer().runCommand("markt laden neu lager Materiallager");
         sp.getServer().runCommand("markt laden untertitel lager Brandt · Station 7");
-        sp.getServer().runOnServer(server -> player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.TORCH)));
+        sp.getServer().runOnServer(server -> player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TORCH)));
         sp.getServer().runCommand("execute as @p run markt laden verkauf lager 0.5 4");
-        sp.getServer().runOnServer(server -> player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(net.minecraft.world.item.Items.COAL)));
+        sp.getServer().runOnServer(server -> player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COAL)));
         sp.getServer().runCommand("execute as @p run markt laden ankauf lager 1.2 8 2");
         sp.getServer().runOnServer(server -> {
             ServerPlayer p = player(server);
             p.getInventory().clearContent();
-            p.getInventory().add(new ItemStack(net.minecraft.world.item.Items.COAL, 20));
+            p.getInventory().add(new ItemStack(Items.COAL, 20));
             Economy.pay(p, Money.ofCoins(10), "test", "Laden");
         });
         String lines = sp.getServer().computeOnServer(server -> {
@@ -799,7 +841,7 @@ public final class MarktClientTest implements FabricClientGameTest {
         long before = sp.getServer().computeOnServer(server -> Economy.balance(player(server)));
         press(ctx, "Kaufen ·", true);
         ctx.waitTicks(10);
-        String bought = sp.getServer().computeOnServer(server -> player(server).getInventory().countItem(net.minecraft.world.item.Items.TORCH)
+        String bought = sp.getServer().computeOnServer(server -> player(server).getInventory().countItem(Items.TORCH)
                 + "/" + (before - Economy.balance(player(server))));
         check(bought.equals("4/5"), "Kauf 4 Fackeln für 0,5 erwartet (Stück/Zehntel): " + bought);
         press(ctx, "Verkaufen", false);
@@ -808,7 +850,7 @@ public final class MarktClientTest implements FabricClientGameTest {
         long before2 = sp.getServer().computeOnServer(server -> Economy.balance(player(server)));
         press(ctx, "Alle", false);
         ctx.waitTicks(10);
-        String sold = sp.getServer().computeOnServer(server -> player(server).getInventory().countItem(net.minecraft.world.item.Items.COAL)
+        String sold = sp.getServer().computeOnServer(server -> player(server).getInventory().countItem(Items.COAL)
                 + "/" + (Economy.balance(player(server)) - before2));
         check(sold.equals("4/24"), "Ankauf: Tageslimit 2 × 8 Kohle für je 1,2 erwartet (Rest/Zehntel): " + sold);
         press(ctx, "Fertig", false);
@@ -817,15 +859,15 @@ public final class MarktClientTest implements FabricClientGameTest {
         // 0.5.0: Waren mit Lager – Import (inkl. Verzauberungsbuch mit Daten), Preis wandert, Lager voll, Lieferung
         String imp = sp.getServer().computeOnServer(server -> {
             try {
-                java.nio.file.Path f = de.twogg.markt.data.Store.configFile().getParent().resolve("testlager.json");
-                java.nio.file.Files.createDirectories(f.getParent());
-                java.nio.file.Files.writeString(f, "{\"spread\":0.6,\"waren\":["
+                Path f = Store.configFile().getParent().resolve("testlager.json");
+                Files.createDirectories(f.getParent());
+                Files.writeString(f, "{\"spread\":0.6,\"waren\":["
                         + "{\"item\":\"minecraft:cobblestone\",\"einheit\":64,\"preis\":0.5,\"lager\":256,\"soll\":128},"
                         + "{\"stack\":{\"id\":\"minecraft:enchanted_book\",\"count\":1,\"components\":{\"minecraft:stored_enchantments\":{\"minecraft:mending\":1}}},"
                         + "\"name\":\"Reparatur\",\"einheit\":1,\"preis\":12,\"lager\":4,\"soll\":1},"
                         + "{\"item\":\"gibtsnicht:holz\",\"preis\":1}]}");
                 var l = MarktRuntime.data().laeden.get("lager");
-                return String.join(" | ", de.twogg.markt.server.LadenVerwaltung.importFile(server.registryAccess(), l, "testlager"));
+                return String.join(" | ", LadenVerwaltung.importFile(server.registryAccess(), l, "testlager"));
             } catch (Exception e) {
                 return e.toString();
             }
@@ -834,18 +876,18 @@ public final class MarktClientTest implements FabricClientGameTest {
         String book = sp.getServer().computeOnServer(server -> {
             var l = MarktRuntime.data().laeden.get("lager");
             var w = l.waren.get(1);
-            ItemStack st = de.twogg.markt.data.Stacks.fromJson(server.registryAccess(), w.item);
+            ItemStack st = Stacks.fromJson(server.registryAccess(), w.item);
             return st.getItem() + " " + st.getComponentsPatch().isEmpty() + " " + w.stock;
         });
         check(book.contains("enchanted_book false 1"), "Buch mit Reparatur und Bestand 1: " + book);
         // seit 0.7.0.s1: am Amboss kombiniertes Buch (repair_cost) ist dieselbe Ware; anderes Buch nicht
         String anvil = sp.getServer().computeOnServer(server -> {
             var l = MarktRuntime.data().laeden.get("lager");
-            ItemStack proto = de.twogg.markt.data.Stacks.fromJson(server.registryAccess(), l.waren.get(1).item);
-            var m = de.twogg.markt.server.LadenService.matcher(proto);
+            ItemStack proto = Stacks.fromJson(server.registryAccess(), l.waren.get(1).item);
+            var m = LadenService.matcher(proto);
             ItemStack combined = proto.copy();
-            combined.set(net.minecraft.core.component.DataComponents.REPAIR_COST, 1);
-            ItemStack plain = new ItemStack(net.minecraft.world.item.Items.ENCHANTED_BOOK);
+            combined.set(DataComponents.REPAIR_COST, 1);
+            ItemStack plain = new ItemStack(Items.ENCHANTED_BOOK);
             return m.test(proto) + " " + m.test(combined) + " " + m.test(plain);
         });
         check(anvil.equals("true true false"), "Ankauf erkennt Amboss-Buch, nicht aber ein leeres Buch: " + anvil);
@@ -854,21 +896,21 @@ public final class MarktClientTest implements FabricClientGameTest {
             var l = MarktRuntime.data().laeden.get("lager");
             var w = l.waren.get(0);
             Economy.pay(p, Money.ofCoins(20), "test", "Lager");
-            long p0 = de.twogg.markt.core.StockMath.sellPrice(w.base, w.stock, w.target, w.capacity);
+            long p0 = StockMath.sellPrice(w.base, w.stock, w.target, w.capacity);
             p.getInventory().clearContent();
-            p.getInventory().add(new ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64 * 5));
+            p.getInventory().add(new ItemStack(Items.COBBLESTONE, 64 * 5));
             long bal = Economy.balance(p);
-            de.twogg.markt.net.Views.Action a = de.twogg.markt.net.Views.Action.of("sell");
+            Views.Action a = Views.Action.of("sell");
             a.id = w.id;
             a.flag = true;
             a.screen = "laden";
-            de.twogg.markt.server.Sessions.open(p, "laden", p.blockPosition(), null, "lager");
-            de.twogg.markt.server.LadenService.handle(p, a);
+            Sessions.open(p, "laden", p.blockPosition(), null, "lager");
+            LadenService.handle(p, a);
             long earned = Economy.balance(p) - bal;
-            int left = p.getInventory().countItem(net.minecraft.world.item.Items.COBBLESTONE);
+            int left = p.getInventory().countItem(Items.COBBLESTONE);
             long stockFull = w.stock;
-            long p1 = de.twogg.markt.core.StockMath.sellPrice(w.base, w.stock, w.target, w.capacity);
-            de.twogg.markt.server.LadenService.deliver(l);
+            long p1 = StockMath.sellPrice(w.base, w.stock, w.target, w.capacity);
+            LadenService.deliver(l);
             return earned + "/" + left + "/" + stockFull + "/" + (p1 < p0) + "/" + w.stock;
         });
         // 2 Stacks passen (128 → 256), Ankauf zum Bestand nach dem Einlagern (seit 0.5.2): 0,3 × ≈0,71 bzw. 0,5 → 2 + 1
@@ -877,12 +919,12 @@ public final class MarktClientTest implements FabricClientGameTest {
         // Beispieldatei: alles Vanilla wird erkannt, nur die Mod-Items (Autumnal & Winterly, Arts & Crafts) fehlen hier
         String real = sp.getServer().computeOnServer(server -> {
             try {
-                java.nio.file.Path src = java.nio.file.Path.of(System.getProperty("user.dir")).resolve("../../../beispiele/materiallager.json").normalize();
-                java.nio.file.Files.copy(src, de.twogg.markt.data.Store.configFile().getParent().resolve("materiallager.json"),
-                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                de.twogg.markt.server.LadenVerwaltung.create("beispiel", "Beispiel-Lager");
+                Path src = Path.of(System.getProperty("user.dir")).resolve("../../../beispiele/materiallager.json").normalize();
+                Files.copy(src, Store.configFile().getParent().resolve("materiallager.json"),
+                        StandardCopyOption.REPLACE_EXISTING);
+                LadenVerwaltung.create("beispiel", "Beispiel-Lager");
                 var l = MarktRuntime.data().laeden.get("beispiel");
-                var out = de.twogg.markt.server.LadenVerwaltung.importFile(server.registryAccess(), l, "materiallager");
+                var out = LadenVerwaltung.importFile(server.registryAccess(), l, "materiallager");
                 boolean onlyMod = out.stream().skip(1).allMatch(x -> x.contains("autumnal_winterly:") || x.contains("arts_and_crafts:"));
                 return out.get(0) + " · nur Mod-Items: " + onlyMod + " · " + l.waren.size();
             } catch (Exception e) {
@@ -911,7 +953,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             var l = MarktRuntime.data().laeden.get("materiallager");
             if (l == null) return "kein Lager";
             long managed = l.waren.stream().filter(w -> w.managed).count();
-            String fixed = de.twogg.markt.server.LadenVerwaltung.addSell(server.registryAccess(), new ItemStack(Items.TORCH), l, 1, 1);
+            String fixed = LadenVerwaltung.addSell(server.registryAccess(), new ItemStack(Items.TORCH), l, 1, 1);
             return managed + "/" + (l.sells.isEmpty() && l.buys.isEmpty()) + "/" + fixed.startsWith("Brandts Lager führt nur") + "/" + l.deliveryDay
                     + "/" + l.trimSurplus;
         });
@@ -922,14 +964,14 @@ public final class MarktClientTest implements FabricClientGameTest {
             var w = l.waren.stream().filter(x -> x.name.equals("Diamant")).findFirst().orElseThrow();
             Economy.pay(p, Money.ofCoins(40), "test", "Brandt");
             p.getInventory().clearContent();
-            de.twogg.markt.server.Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
+            Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
             long bal = Economy.balance(p);
-            long expect = de.twogg.markt.core.StockMath.sellTotal(w.base, w.stock, w.target, w.capacity, 1, 2);
+            long expect = StockMath.sellTotal(w.base, w.stock, w.target, w.capacity, 1, 2);
             Views.Action buy = Views.Action.of("buy");
             buy.screen = "laden";
             buy.id = w.id;
             buy.count = 2;
-            de.twogg.markt.server.LadenService.handle(p, buy);
+            LadenService.handle(p, buy);
             String r = w.stock + ":" + (bal - Economy.balance(p) == expect) + ":" + p.getInventory().countItem(Items.DIAMOND);
             // 192 Diamanten verkaufen: seit 0.7.0.s1 nur bis zum Wochenbestand (lager.buybackToTarget), nicht bis zum Lagerplatz
             p.getInventory().add(new ItemStack(Items.DIAMOND, 64));
@@ -939,12 +981,12 @@ public final class MarktClientTest implements FabricClientGameTest {
             sell.screen = "laden";
             sell.id = w.id;
             sell.flag = true;
-            de.twogg.markt.server.LadenService.handle(p, sell);
+            LadenService.handle(p, sell);
             r += "/" + w.stock + ":" + w.capacity + ":" + p.getInventory().countItem(Items.DIAMOND);
-            de.twogg.markt.server.LadenService.deliver(l);   // Überschuss bleibt
+            LadenService.deliver(l);   // Überschuss bleibt
             r += "/" + w.stock;
             w.stock = 10;
-            de.twogg.markt.server.LadenService.deliver(l);   // bis zum Soll auffüllen, nicht obendrauf
+            LadenService.deliver(l);   // bis zum Soll auffüllen, nicht obendrauf
             r += "/" + w.stock;
             return r;
         });
@@ -963,8 +1005,8 @@ public final class MarktClientTest implements FabricClientGameTest {
             var w = l.waren.stream().filter(x -> x.name.equals("Verzauberungsbuch: Reparatur")).findFirst().orElseThrow();
             Economy.pay(p, Money.ofCoins(60), "test", "Bücher");
             p.getInventory().clearContent();
-            de.twogg.markt.server.Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
-            ItemStack book = de.twogg.markt.data.Stacks.fromJson(server.registryAccess(), w.item);
+            Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
+            ItemStack book = Stacks.fromJson(server.registryAccess(), w.item);
             String r = l.spreadOf(w) + ":" + l.buysBack(w) + ":" + w.stock;
             // Buch verkaufen: abgelehnt, Buch bleibt, kein Geld
             p.getInventory().add(book.copyWithCount(1));
@@ -973,14 +1015,14 @@ public final class MarktClientTest implements FabricClientGameTest {
             sell.screen = "laden";
             sell.id = w.id;
             sell.flag = true;
-            de.twogg.markt.server.LadenService.handle(p, sell);
+            LadenService.handle(p, sell);
             r += "/" + w.stock + ":" + (Economy.balance(p) == bal) + ":" + p.getInventory().countItem(Items.ENCHANTED_BOOK);
             // Buch kaufen: geht
             Views.Action buy = Views.Action.of("buy");
             buy.screen = "laden";
             buy.id = w.id;
             buy.count = 1;
-            de.twogg.markt.server.LadenService.handle(p, buy);
+            LadenService.handle(p, buy);
             r += "/" + w.stock + ":" + (Economy.balance(p) < bal) + ":" + p.getInventory().countItem(Items.ENCHANTED_BOOK);
             return r;
         });
@@ -993,24 +1035,24 @@ public final class MarktClientTest implements FabricClientGameTest {
             Economy.pay(p, Money.ofCoins(40), "test", "Voll");
             p.getInventory().clearContent();
             for (int i = 0; i < 36; i++) p.getInventory().add(new ItemStack(Items.DIRT, 64));
-            de.twogg.markt.server.Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
+            Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
             long bal = Economy.balance(p);
             long stock = w.stock;
-            int before = p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4)).size();
+            int before = p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(4)).size();
             Views.Action buy = Views.Action.of("buy");
             buy.screen = "laden";
             buy.id = w.id;
             buy.count = 3;
-            de.twogg.markt.server.LadenService.handle(p, buy);
-            int dropped = p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4)).size() - before;
+            LadenService.handle(p, buy);
+            int dropped = p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(4)).size() - before;
             String r = (Economy.balance(p) == bal) + ":" + (w.stock == stock) + ":" + p.getInventory().countItem(Items.DIAMOND) + ":" + dropped;
             // Platz für einen Stapel: von 3 × 64 Bruchstein kommt genau einer
             p.getInventory().removeItem(0, 64);
             long cs = cobble.stock;
             bal = Economy.balance(p);
             buy.id = cobble.id;
-            de.twogg.markt.server.LadenService.handle(p, buy);
-            dropped = p.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(4)).size() - before;
+            LadenService.handle(p, buy);
+            dropped = p.level().getEntitiesOfClass(ItemEntity.class, p.getBoundingBox().inflate(4)).size() - before;
             r += "/" + p.getInventory().countItem(Items.COBBLESTONE) + ":" + (cs - cobble.stock) + ":" + (Economy.balance(p) < bal) + ":" + dropped;
             p.getInventory().clearContent();
             return r;
@@ -1022,18 +1064,18 @@ public final class MarktClientTest implements FabricClientGameTest {
             var w = l.waren.stream().filter(x -> x.name.equals("Diamant")).findFirst().orElseThrow();
             Economy.pay(p, Money.ofCoins(40), "test", "Takt");
             p.getInventory().clearContent();
-            de.twogg.markt.server.Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
-            de.twogg.markt.server.Sessions.ACTIONS.gapMs = 120;
-            de.twogg.markt.server.Sessions.ACTIONS.forget(p.getUUID());
+            Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
+            Sessions.ACTIONS.gapMs = 120;
+            Sessions.ACTIONS.forget(p.getUUID());
             Views.Action buy = Views.Action.of("buy");
             buy.screen = "laden";
             buy.id = w.id;
             buy.count = 1;
-            de.twogg.markt.server.LadenService.handle(p, buy);
-            de.twogg.markt.server.LadenService.handle(p, buy);   // im selben Tick: verworfen
+            LadenService.handle(p, buy);
+            LadenService.handle(p, buy);   // im selben Tick: verworfen
             int n = p.getInventory().countItem(Items.DIAMOND);
-            de.twogg.markt.server.Sessions.ACTIONS.gapMs = 0;
-            de.twogg.markt.server.LadenService.handle(p, buy);
+            Sessions.ACTIONS.gapMs = 0;
+            LadenService.handle(p, buy);
             return n + ":" + p.getInventory().countItem(Items.DIAMOND);
         });
         check(throttle.equals("1:2"), "Mindestabstand: zweiter Kauf im selben Tick verworfen: " + throttle);
@@ -1049,12 +1091,12 @@ public final class MarktClientTest implements FabricClientGameTest {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < 7; i++) {
                 var st = server.overworld().getBlockState(c.offset(-9 + i * 3, i == 6 ? 1 : 0, 5));
-                sb.append(st.getBlock() instanceof de.twogg.markt.content.MarktBlock ? st.getValue(HorizontalDirectionalBlock.FACING).getName().charAt(0) : '-');
+                sb.append(st.getBlock() instanceof MarktBlock ? st.getValue(HorizontalDirectionalBlock.FACING).getName().charAt(0) : '-');
             }
             sb.append('/');
             for (int i = 0; i < 7; i++) {
                 var st = server.overworld().getBlockState(c.offset(9 - i * 3, i == 6 ? 1 : 0, -5));
-                sb.append(st.getBlock() instanceof de.twogg.markt.content.MarktBlock ? st.getValue(HorizontalDirectionalBlock.FACING).getName().charAt(0) : '-');
+                sb.append(st.getBlock() instanceof MarktBlock ? st.getValue(HorizontalDirectionalBlock.FACING).getName().charAt(0) : '-');
             }
             return sb.toString();
         });
@@ -1100,7 +1142,7 @@ public final class MarktClientTest implements FabricClientGameTest {
         sp.getServer().runOnServer(server -> {
             ServerPlayer p = player(server);
             p.getInventory().clearContent();
-            net.minecraft.world.item.Item[] items = {ModContent.STALL_SIGN_ITEM, ModContent.COUNTER_ITEM, ModContent.BUYER_ITEM,
+            Item[] items = {ModContent.STALL_SIGN_ITEM, ModContent.COUNTER_ITEM, ModContent.BUYER_ITEM,
                     ModContent.BOARD_ITEM, ModContent.LOTTERY_ITEM, ModContent.GIFT_ITEM, ModContent.ADVENT_ITEM, ModContent.PLANNER};
             for (int i = 0; i < items.length; i++) {
                 p.getInventory().setItem(i, new ItemStack(items[i]));
@@ -1109,7 +1151,7 @@ public final class MarktClientTest implements FabricClientGameTest {
         });
         sp.getServer().runCommand("gamemode survival @a");
         ctx.waitTicks(5);
-        ctx.runOnClient(mc -> mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+        ctx.runOnClient(mc -> mc.setScreen(new InventoryScreen(mc.player)));
         ctx.waitTicks(10);
         shot(ctx, "abnahme-gui");
         ctx.runOnClient(mc -> mc.setScreen(null));
@@ -1187,7 +1229,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             if (child instanceof AbstractButton b && b.visible && b.active) {
                 String text = b.getMessage().getString();
                 if (prefix ? text.startsWith(label) : text.equals(label)) {
-                    b.onPress(new net.minecraft.client.input.KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0));
+                    b.onPress(new KeyEvent(org.lwjgl.glfw.GLFW.GLFW_KEY_ENTER, 0, 0));
                     return true;
                 }
             }

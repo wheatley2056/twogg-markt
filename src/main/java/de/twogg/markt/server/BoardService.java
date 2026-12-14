@@ -10,6 +10,7 @@ import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.data.Stacks;
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -47,7 +48,7 @@ public final class BoardService {
             return;
         }
         Pay.settle(p);
-        Sessions.open(p, "board", pos, ModContent.BOARD, null);
+        Sessions.open(p, Screens.BOARD, pos, ModContent.BOARD, null);
         send(p, "", false);
     }
 
@@ -114,7 +115,7 @@ public final class BoardService {
 
     static void send(ServerPlayer p, String msg, boolean error) {
         MarktConfig.Jobs cfg = MarktRuntime.config().jobs;
-        Views.View v = Send.base(p, "board", msg, error);
+        Views.View v = Send.base(p, Screens.BOARD, msg, error);
         v.title = "Auftragsbrett";
         v.subtitle = MarktRuntime.config().title + " · Gelegenheitsjobs";
         long now = MarktRuntime.now();
@@ -170,10 +171,10 @@ public final class BoardService {
 
     public static void handle(ServerPlayer p, Views.Action act) {
         if ("close".equals(act.a)) {
-            Sessions.close(p, "board", act.session);
+            Sessions.close(p, Screens.BOARD, act.session);
             return;
         }
-        if (Sessions.check(p, "board") == null) {
+        if (Sessions.check(p, Screens.BOARD) == null) {
             p.sendOverlayMessage(Component.literal("Du stehst nicht mehr am Auftragsbrett.").withStyle(ChatFormatting.RED));
             return;
         }
@@ -183,29 +184,27 @@ public final class BoardService {
         }
         // Seit 0.7.0.s1: Liefern, Aushängen, Abholen höchstens alle 120 ms je Spieler
         if (("deliver".equals(act.a) || "post".equals(act.a) || "pickup".equals(act.a)) && Sessions.actionTooSoon(p)) return;
-        String[] r = switch (act.a) {
+        Result r = switch (act.a) {
             case "deliver" -> deliver(p, act.id);
             case "post" -> post(p, Math.max(1, act.count), act.amount, act.text, act.cash);
             case "cancel" -> cancel(p, act.id);
             case "pickup" -> pickup(p);
-            default -> new String[]{"", null};
+            default -> Result.ok("");
         };
-        send(p, r[0], r[1] != null);
+        send(p, r.msg(), r.error());
     }
 
-    private static String[] ok(String m) { return new String[]{m, null}; }
-    private static String[] fail(String m) { return new String[]{m, "x"}; }
 
-    private static String[] deliver(ServerPlayer p, String id) {
+    private static Result deliver(ServerPlayer p, String id) {
         long now = MarktRuntime.now();
         String me = p.getUUID().toString();
         Job j = MarktRuntime.data().job(id == null ? "" : id);
-        if (j == null || !j.open(now)) return fail("Der Auftrag ist schon vergeben oder abgelaufen.");
-        if (!j.system && me.equals(j.poster)) return fail("Das ist dein eigener Auftrag.");
-        if (j.doneBy.contains(me)) return fail("Den hast du schon erledigt.");
+        if (j == null || !j.open(now)) return Result.fail("Der Auftrag ist schon vergeben oder abgelaufen.");
+        if (!j.system && me.equals(j.poster)) return Result.fail("Das ist dein eigener Auftrag.");
+        if (j.doneBy.contains(me)) return Result.fail("Den hast du schon erledigt.");
         Item item = Stacks.item(j.item);
-        if (item == null) return fail("Dieses Item gibt es nicht.");
-        if (Inv.count(p, Inv.item(item)) < j.count) return fail("Du brauchst " + j.count + "× " + new ItemStack(item).getHoverName().getString() + ".");
+        if (item == null) return Result.fail("Dieses Item gibt es nicht.");
+        if (Inv.count(p, Inv.item(item)) < j.count) return Result.fail("Du brauchst " + j.count + "× " + new ItemStack(item).getHoverName().getString() + ".");
         List<ItemStack> taken = Inv.take(p, Inv.item(item), j.count);
         if (!j.system) {
             var reg = p.level().registryAccess();
@@ -227,26 +226,26 @@ public final class BoardService {
         Pay.payout(p, j.reward, false, "markt:auftrag", "Auftrag: " + j.title);
         p.level().playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.4f, 1.6f);
         TwoggMarkt.LOGGER.info("{} erledigt Auftrag {} ({})", p.getGameProfile().name(), j.id, j.title);
-        return ok("Erledigt: " + j.title + " – " + MarktRuntime.fmt(j.reward) + " aufs Konto.");
+        return Result.ok("Erledigt: " + j.title + " – " + MarktRuntime.fmt(j.reward) + " aufs Konto.");
     }
 
-    private static String[] post(ServerPlayer p, int count, long reward, String title, boolean cash) {
+    private static Result post(ServerPlayer p, int count, long reward, String title, boolean cash) {
         MarktConfig.Jobs cfg = MarktRuntime.config().jobs;
         String me = p.getUUID().toString();
-        if (!cfg.playerJobs) return fail("Spieleraufträge sind abgeschaltet.");
+        if (!cfg.playerJobs) return Result.fail("Spieleraufträge sind abgeschaltet.");
         long mine = MarktRuntime.data().jobs.stream().filter(j -> !j.system && me.equals(j.poster)).count();
-        if (cfg.maxPerPlayer > 0 && mine >= cfg.maxPerPlayer) return fail("Du hast schon " + mine + " Aufträge ausgehängt.");
+        if (cfg.maxPerPlayer > 0 && mine >= cfg.maxPerPlayer) return Result.fail("Du hast schon " + mine + " Aufträge ausgehängt.");
         ItemStack hand = p.getMainHandItem();
-        if (hand.isEmpty()) return fail("Nimm ein Stück der gewünschten Ware in die Hand.");
-        if (count > 64 * 9) return fail("Höchstens " + (64 * 9) + " Stück.");
+        if (hand.isEmpty()) return Result.fail("Nimm ein Stück der gewünschten Ware in die Hand.");
+        if (count > 64 * 9) return Result.fail("Höchstens " + (64 * 9) + " Stück.");
         if (reward <= 0 || reward > MarketMath.tenths(cfg.maxReward)) {
-            return fail("Belohnung zwischen 0,1 und " + MarketMath.coins(MarketMath.tenths(cfg.maxReward)) + " eingeben.");
+            return Result.fail("Belohnung zwischen 0,1 und " + MarketMath.coins(MarketMath.tenths(cfg.maxReward)) + " eingeben.");
         }
         String itemName = hand.getHoverName().getString();
         String t = title == null || title.isBlank() ? "Suche " + itemName : title.trim();
         if (t.length() > 48) t = t.substring(0, 48);
         TxResult tx = Pay.charge(p, reward, cash, "markt:auftrag", "Auftrag ausgehängt: " + t);
-        if (!tx.ok()) return fail(tx.message());
+        if (!tx.ok()) return Result.fail(tx.message());
         Job j = new Job();
         j.id = "s" + (MarktRuntime.data().nextJob++);
         j.system = false;
@@ -262,22 +261,33 @@ public final class BoardService {
         MarktRuntime.data().jobs.add(j);
         // Belohnung ist schon abgebucht: Auftrag sofort speichern (seit 0.7.1.s1), sonst wäre sie nach einem Absturz weg
         MarktRuntime.saveSoon();
-        return ok("Ausgehängt: " + count + "× " + itemName + " für " + MarktRuntime.fmt(reward) + ". Die Belohnung ist hinterlegt.");
+        return Result.ok("Ausgehängt: " + count + "× " + itemName + " für " + MarktRuntime.fmt(reward) + ". Die Belohnung ist hinterlegt.");
     }
 
-    private static String[] cancel(ServerPlayer p, String id) {
+    private static Result cancel(ServerPlayer p, String id) {
         Job j = MarktRuntime.data().job(id == null ? "" : id);
-        if (j == null || j.system || !p.getUUID().toString().equals(j.poster)) return fail("Das ist nicht dein Auftrag.");
+        if (j == null || j.system || !p.getUUID().toString().equals(j.poster)) return Result.fail("Das ist nicht dein Auftrag.");
         MarktRuntime.data().jobs.remove(j);
         MarktRuntime.markDirty();
         long back = j.reward * j.remaining();
         if (back > 0) Pay.payout(p, back, false, "markt:auftrag", "Auftrag zurückgezogen: " + j.title);
-        return ok("Auftrag zurückgezogen" + (back > 0 ? ", " + MarktRuntime.fmt(back) + " zurück." : "."));
+        return Result.ok("Auftrag zurückgezogen" + (back > 0 ? ", " + MarktRuntime.fmt(back) + " zurück." : "."));
     }
 
-    private static String[] pickup(ServerPlayer p) {
+    private static Result pickup(ServerPlayer p) {
+        int n = collectPickup(p);
+        return n < 0 ? Result.fail("Dein Abholfach ist leer.") : Result.ok(n + " Stück abgeholt.");
+    }
+
+    /**
+     * Abholfach ({@code MarktData.pickup}) des Spielers leeren: Ware aus erledigten Aufträgen und Gewinne der Losbude.
+     * Auftragsbrett und Losbude teilen sich dieses eine Fach.
+     *
+     * @return ausgegebene Stückzahl, {@code -1} = Fach war leer
+     */
+    static int collectPickup(ServerPlayer p) {
         List<JsonElement> box = MarktRuntime.data().pickup.remove(p.getUUID().toString());
-        if (box == null || box.isEmpty()) return fail("Dein Abholfach ist leer.");
+        if (box == null || box.isEmpty()) return -1;
         var reg = p.level().registryAccess();
         int n = 0;
         for (JsonElement e : box) {
@@ -287,6 +297,6 @@ public final class BoardService {
             Inv.give(p, s);
         }
         MarktRuntime.markDirty();
-        return ok(n + " Stück abgeholt.");
+        return n;
     }
 }

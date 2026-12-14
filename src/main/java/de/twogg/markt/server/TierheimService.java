@@ -4,11 +4,12 @@ import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
-import de.twogg.markt.core.TierheimConfig;
 import de.twogg.markt.core.Restock;
-import de.twogg.markt.core.Tierheim;
 import de.twogg.markt.core.Tierheim.Art;
 import de.twogg.markt.core.Tierheim.Variante;
+import de.twogg.markt.core.Tierheim;
+import de.twogg.markt.core.TierheimConfig;
+import de.twogg.markt.net.Views;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -408,9 +409,9 @@ public final class TierheimService {
     // ------------------------------------------------------------------ Fenster (seit 0.7.0)
 
     /** Reiter „Tierheim“ in Brandts Fenster. */
-    static de.twogg.markt.net.Views.TierheimInfo info(ServerPlayer p) {
+    static Views.TierheimInfo info(ServerPlayer p) {
         TierheimConfig c = cfg();
-        var out = new de.twogg.markt.net.Views.TierheimInfo();
+        var out = new Views.TierheimInfo();
         Tierheim.Halter h = find(p.getUUID());
         out.pets = h == null ? 0 : h.tiere.size();
         out.maxPets = c.maxPets;
@@ -422,7 +423,7 @@ public final class TierheimService {
         out.next = nextWeekText();
         for (Art a : Art.values()) {
             if (!c.art(a).enabled) continue;
-            var l = new de.twogg.markt.net.Views.ArtLine();
+            var l = new Views.ArtLine();
             l.key = a.key;
             l.label = label(a);
             l.price = price(a);
@@ -430,7 +431,7 @@ public final class TierheimService {
             l.look = a.look;
             l.female = a.genus == Tierheim.Genus.F;
             for (Variante v : a.varianten) {
-                var vl = new de.twogg.markt.net.Views.VarLine();
+                var vl = new Views.VarLine();
                 vl.key = v.key();
                 vl.label = v.label();
                 l.varianten.add(vl);

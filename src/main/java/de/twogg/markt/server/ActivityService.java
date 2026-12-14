@@ -8,9 +8,11 @@ import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktEvent;
 import de.twogg.markt.data.Stacks;
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -40,8 +42,8 @@ public final class ActivityService {
             return;
         }
         Pay.settle(p);
-        Sessions.open(p, "lottery", pos, ModContent.LOTTERY, null);
-        send(p, "lottery", "", false);
+        Sessions.open(p, Screens.LOTTERY, pos, ModContent.LOTTERY, null);
+        send(p, Screens.LOTTERY, "", false);
     }
 
     public static void openAdvent(ServerPlayer p, BlockPos pos) {
@@ -51,8 +53,8 @@ public final class ActivityService {
             return;
         }
         Pay.settle(p);
-        Sessions.open(p, "advent", pos, ModContent.ADVENT, null);
-        send(p, "advent", "", false);
+        Sessions.open(p, Screens.ADVENT, pos, ModContent.ADVENT, null);
+        send(p, Screens.ADVENT, "", false);
     }
 
     /** Verstecktes Geschenk: einmal pro Spieler und Event. */
@@ -87,7 +89,7 @@ public final class ActivityService {
         Views.View v = Send.base(p, screen, msg, error);
         v.event = EventAnzeige.info(p, false);
         switch (screen) {
-            case "lottery" -> {
+            case Screens.LOTTERY -> {
                 v.title = "Losbude";
                 v.subtitle = MarktRuntime.config().title + " · Lose und Wichteln, Auflösung bei der Siegerehrung";
                 ItemStack hand = p.getMainHandItem();
@@ -96,7 +98,7 @@ public final class ActivityService {
                     v.handName = hand.getCount() + "× " + hand.getHoverName().getString();
                 }
             }
-            case "advent" -> {
+            case Screens.ADVENT -> {
                 v.title = "Adventskalender";
                 v.subtitle = MarktRuntime.config().title + " · jeden Tag ein Türchen";
                 fillAdvent(p, v);
@@ -141,7 +143,7 @@ public final class ActivityService {
      * Inhalt eines Türchens: kompletter Stapel aus {@code stack} (seit 0.6.0, z. B. aus der Hand gesetzt) oder Item-ID
      * mit Anzahl. Leer, wenn es nur Coins gibt oder das Item fehlt.
      */
-    public static ItemStack gift(net.minecraft.core.HolderLookup.Provider reg, MarktConfig.AdventDay a) {
+    public static ItemStack gift(HolderLookup.Provider reg, MarktConfig.AdventDay a) {
         if (a.stack != null) {
             ItemStack s = Stacks.fromJson(reg, a.stack);
             if (!s.isEmpty()) return s;
@@ -176,80 +178,78 @@ public final class ActivityService {
             if (!Sessions.tooSoon(p)) send(p, screen, "", false);
             return;
         }
-        String[] r = switch (screen + ":" + act.a) {
-            case "lottery:buy" -> MarktRuntime.config().event.lottery ? buyTickets(p, Math.max(1, act.count), act.cash) : fail("Lose gibt es gerade nicht.");
+        Result r = switch (screen + ":" + act.a) {
+            case "lottery:buy" -> MarktRuntime.config().event.lottery ? buyTickets(p, Math.max(1, act.count), act.cash) : Result.fail("Lose gibt es gerade nicht.");
             case "advent:open" -> openDoor(p);
-            case "lottery:give" -> MarktRuntime.config().event.wichteln ? giveWichtel(p) : fail("Wichteln ist abgeschaltet.");
+            case "lottery:give" -> MarktRuntime.config().event.wichteln ? giveWichtel(p) : Result.fail("Wichteln ist abgeschaltet.");
             case "lottery:take" -> takeWichtel(p);
             case "lottery:pickup" -> pickup(p);
-            default -> new String[]{"", null};
+            default -> Result.ok("");
         };
-        send(p, screen, r[0], r[1] != null);
+        send(p, screen, r.msg(), r.error());
     }
 
-    private static String[] ok(String m) { return new String[]{m, null}; }
-    private static String[] fail(String m) { return new String[]{m, "x"}; }
 
-    private static String[] buyTickets(ServerPlayer p, int count, boolean cash) {
+    private static Result buyTickets(ServerPlayer p, int count, boolean cash) {
         MarktEvent e = EventService.ev();
         MarktConfig.Event c = MarktRuntime.config().event;
-        if (!e.running()) return fail("Lose gibt es nur, solange der Weihnachtsmarkt geöffnet ist.");
+        if (!e.running()) return Result.fail("Lose gibt es nur, solange der Weihnachtsmarkt geöffnet ist.");
         String me = p.getUUID().toString();
         int have = e.tickets.getOrDefault(me, 0);
         count = Math.min(count, c.maxTickets - have);
-        if (count <= 0) return fail("Mehr als " + c.maxTickets + " Lose pro Spieler gehen nicht.");
+        if (count <= 0) return Result.fail("Mehr als " + c.maxTickets + " Lose pro Spieler gehen nicht.");
         long price = EventService.ticketPrice() * count;
         TxResult tx = Pay.charge(p, price, cash, "markt:lose", count + (count == 1 ? " Los" : " Lose"));
-        if (!tx.ok()) return fail(tx.message());
+        if (!tx.ok()) return Result.fail(tx.message());
         e.tickets.put(me, have + count);
         e.stats(me, p.getGameProfile().name());
         e.pot += price;
         // Geld ist schon abgebucht: Lose sofort speichern (seit 0.6.1), sonst gingen sie bei einem Absturz verloren
         MarktRuntime.saveSoon();
         p.level().playSound(null, p.blockPosition(), SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.PLAYERS, 0.6f, 1.2f);
-        return ok(count + (count == 1 ? " Los" : " Lose") + " gekauft (" + MarktRuntime.fmt(price) + "). Du hast jetzt " + (have + count) + ". Viel Glück!");
+        return Result.ok(count + (count == 1 ? " Los" : " Lose") + " gekauft (" + MarktRuntime.fmt(price) + "). Du hast jetzt " + (have + count) + ". Viel Glück!");
     }
 
-    private static String[] openDoor(ServerPlayer p) {
+    private static Result openDoor(ServerPlayer p) {
         LocalDate today = LocalDate.now();
-        if (today.getMonthValue() != 12 || today.getDayOfMonth() > 24) return fail("Der Adventskalender läuft vom 1. bis 24. Dezember.");
+        if (today.getMonthValue() != 12 || today.getDayOfMonth() > 24) return Result.fail("Der Adventskalender läuft vom 1. bis 24. Dezember.");
         int day = today.getDayOfMonth();
         List<Integer> opened = adventOpened(p.getUUID().toString());
-        if (opened.contains(day)) return fail("Das Türchen für heute hast du schon geöffnet. Morgen wieder!");
+        if (opened.contains(day)) return Result.fail("Das Türchen für heute hast du schon geöffnet. Morgen wieder!");
         MarktConfig.AdventDay a = MarktRuntime.config().advent(day);
         opened.add(day);
         MarktRuntime.markDirty();
-        if (a == null) return ok("Türchen " + day + ": leer – aber es duftet nach Zimt.");
+        if (a == null) return Result.ok("Türchen " + day + ": leer – aber es duftet nach Zimt.");
         long coins = MarketMath.tenths(a.coins);
         if (coins > 0) Pay.payout(p, coins, false, "markt:advent", "Adventskalender " + day + ". Dezember");
         ItemStack gift = gift(p.level().registryAccess(), a);
         if (!gift.isEmpty()) Inv.give(p, gift);
         p.level().playSound(null, p.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.PLAYERS, 0.8f, 1.5f);
-        return ok("Türchen " + day + ": " + reward(a));
+        return Result.ok("Türchen " + day + ": " + reward(a));
     }
 
-    private static String[] giveWichtel(ServerPlayer p) {
+    private static Result giveWichtel(ServerPlayer p) {
         MarktEvent e = EventService.ev();
-        if (!e.running()) return fail("Wichtelgeschenke nimmt die Losbude nur während des Weihnachtsmarkts an.");
+        if (!e.running()) return Result.fail("Wichtelgeschenke nimmt die Losbude nur während des Weihnachtsmarkts an.");
         String me = p.getUUID().toString();
-        for (MarktEvent.Gift g : e.wichtel) if (g.from.equals(me)) return fail("Du hast schon ein Wichtelgeschenk abgegeben.");
+        for (MarktEvent.Gift g : e.wichtel) if (g.from.equals(me)) return Result.fail("Du hast schon ein Wichtelgeschenk abgegeben.");
         ItemStack hand = p.getMainHandItem();
-        if (hand.isEmpty()) return fail("Nimm dein Geschenk in die Hand.");
-        if (hand.is(ModContent.PLANNER)) return fail("Den Marktplaner verschenkst du lieber nicht.");
+        if (hand.isEmpty()) return Result.fail("Nimm dein Geschenk in die Hand.");
+        if (hand.is(ModContent.PLANNER)) return Result.fail("Den Marktplaner verschenkst du lieber nicht.");
         MarktEvent.Gift g = new MarktEvent.Gift();
         g.from = me;
         g.name = p.getGameProfile().name();
         g.item = Stacks.toJson(p.level().registryAccess(), hand.copy());
-        if (g.item == null) return fail("Dieses Item lässt sich nicht einpacken.");
+        if (g.item == null) return Result.fail("Dieses Item lässt sich nicht einpacken.");
         String what = hand.getCount() + "× " + hand.getHoverName().getString();
         p.getInventory().setItem(p.getInventory().getSelectedSlot(), ItemStack.EMPTY);
         e.wichtel.add(g);
         MarktRuntime.markDirty();
         p.level().playSound(null, p.blockPosition(), SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.8f, 1f);
-        return ok(what + " ist abgegeben. Bei der Siegerehrung bekommt jemand anderes es – und du ein anderes Geschenk.");
+        return Result.ok(what + " ist abgegeben. Bei der Siegerehrung bekommt jemand anderes es – und du ein anderes Geschenk.");
     }
 
-    private static String[] takeWichtel(ServerPlayer p) {
+    private static Result takeWichtel(ServerPlayer p) {
         MarktEvent e = EventService.ev();
         String me = p.getUUID().toString();
         for (MarktEvent.Gift g : List.copyOf(e.wichtel)) {
@@ -257,22 +257,13 @@ public final class ActivityService {
             e.wichtel.remove(g);
             Inv.give(p, Stacks.fromJson(p.level().registryAccess(), g.item));
             MarktRuntime.markDirty();
-            return ok("Geschenk zurückgenommen.");
+            return Result.ok("Geschenk zurückgenommen.");
         }
-        return fail("Von dir liegt kein Wichtelgeschenk bereit.");
+        return Result.fail("Von dir liegt kein Wichtelgeschenk bereit.");
     }
 
-    private static String[] pickup(ServerPlayer p) {
-        List<JsonElement> box = MarktRuntime.data().pickup.remove(p.getUUID().toString());
-        if (box == null || box.isEmpty()) return fail("Für dich liegt nichts bereit.");
-        int n = 0;
-        for (JsonElement el : box) {
-            ItemStack s = Stacks.fromJson(p.level().registryAccess(), el);
-            if (s.isEmpty()) continue;
-            n += s.getCount();
-            Inv.give(p, s);
-        }
-        MarktRuntime.markDirty();
-        return ok(n + " Stück abgeholt. Frohe Weihnachten!");
+    private static Result pickup(ServerPlayer p) {
+        int n = BoardService.collectPickup(p);
+        return n < 0 ? Result.fail("Für dich liegt nichts bereit.") : Result.ok(n + " Stück abgeholt. Frohe Weihnachten!");
     }
 }

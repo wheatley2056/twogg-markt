@@ -1,12 +1,15 @@
 package de.twogg.markt.server;
 
+import com.google.gson.JsonElement;
 import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
-import de.twogg.markt.core.WerkstattConfig;
 import de.twogg.markt.core.Uuids;
 import de.twogg.markt.core.Werkstatt;
+import de.twogg.markt.core.WerkstattConfig;
 import de.twogg.markt.data.Stacks;
+import de.twogg.markt.mixin.PlayerListAccessor;
+import de.twogg.markt.net.Views;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -15,9 +18,11 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -136,7 +141,7 @@ public final class WerkstattService {
     static boolean enchanted(ItemStack s) {
         var e = s.getEnchantments();
         int curses = 0;
-        for (var h : e.keySet()) if (h.is(net.minecraft.tags.EnchantmentTags.CURSE)) curses++;
+        for (var h : e.keySet()) if (h.is(EnchantmentTags.CURSE)) curses++;
         return Werkstatt.enchanted(e.size(), curses);
     }
 
@@ -240,7 +245,7 @@ public final class WerkstattService {
         }
         long fee = fee(s);
         // erst prüfen, ob sich das Teil speichern lässt – sonst nichts abbuchen und nichts nehmen
-        com.google.gson.JsonElement json = Stacks.toJson(p.level().registryAccess(), s.copy());
+        JsonElement json = Stacks.toJson(p.level().registryAccess(), s.copy());
         if (json == null || json.isJsonNull()) {
             out.fail("Dieses Teil kann ich nicht annehmen.");
             return false;
@@ -297,7 +302,7 @@ public final class WerkstattService {
         MarktRuntime.save();
         try {
             var server = MarktRuntime.server();
-            if (server != null && p != null) ((de.twogg.markt.mixin.PlayerListAccessor) server.getPlayerList()).markt$save(p);
+            if (server != null && p != null) ((PlayerListAccessor) server.getPlayerList()).markt$save(p);
         } catch (RuntimeException e) {
             TwoggMarkt.LOGGER.warn("Markt: Spielerdaten von {} nicht sofort gespeichert: {}", p.getGameProfile().name(), e.toString());
         }
@@ -325,7 +330,7 @@ public final class WerkstattService {
         if (ready.isEmpty()) {
             if (k == null || k.auftraege.isEmpty()) out.fail("Ich habe nichts von dir in der Werkstatt.");
             else {
-                Werkstatt.Auftrag next = k.auftraege.stream().min(java.util.Comparator.comparingLong(a -> a.readyAt)).orElseThrow();
+                Werkstatt.Auftrag next = k.auftraege.stream().min(Comparator.comparingLong(a -> a.readyAt)).orElseThrow();
                 out.fail("Noch nichts fertig – das Nächste in " + Werkstatt.remainingText(next.remaining(now)) + ".");
             }
             return;
@@ -369,9 +374,9 @@ public final class WerkstattService {
     // ------------------------------------------------------------------ Fenster (seit 0.7.0)
 
     /** Reiter „Werkstatt“ in Brandts Fenster: beschädigte Teile im Inventar mit Preis, Aufträge, Marken. */
-    static de.twogg.markt.net.Views.WerkstattInfo info(ServerPlayer p) {
+    static Views.WerkstattInfo info(ServerPlayer p) {
         WerkstattConfig c = cfg();
-        var out = new de.twogg.markt.net.Views.WerkstattInfo();
+        var out = new Views.WerkstattInfo();
         out.maxOrders = c.maxOrders;
         out.minutes = c.minutes;
         out.tokensOn = c.tokens;
@@ -380,7 +385,7 @@ public final class WerkstattService {
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
             if (s.isEmpty() || check(s) != null) continue;
-            var l = new de.twogg.markt.net.Views.RepairLine();
+            var l = new Views.RepairLine();
             l.slot = i;
             l.code = code(p, s);
             l.item = Stacks.toString(reg, s);
@@ -394,7 +399,7 @@ public final class WerkstattService {
         if (k != null) {
             out.tokens = k.marken;
             for (Werkstatt.Auftrag a : k.auftraege) {
-                var o = new de.twogg.markt.net.Views.OrderLine();
+                var o = new Views.OrderLine();
                 o.id = a.id;
                 o.item = a.item == null ? "" : a.item.toString();
                 o.itemId = a.itemId;

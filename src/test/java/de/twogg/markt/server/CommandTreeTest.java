@@ -2,6 +2,7 @@ package de.twogg.markt.server;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.tree.CommandNode;
+import de.twogg.markt.net.Views;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -129,7 +130,7 @@ class CommandTreeTest {
 
         CommandDispatcher<CommandSourceStack> d = new CommandDispatcher<>();
         d.register(Commands.literal("hallo").executes(c -> CommandSupport.say(c, "Hallo Markt")));
-        d.register(Commands.literal("planer").executes(c -> CommandSupport.admin(c, de.twogg.markt.net.Views.Action.of("area_set"))));
+        d.register(Commands.literal("planer").executes(c -> CommandSupport.admin(c, Views.Action.of("area_set"))));
         out.clear();
         assertEquals(1, d.execute("hallo", konsole));
         assertEquals(0, d.execute("planer", konsole), "Admin-Aktion braucht einen Spieler");

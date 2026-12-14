@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * JSON-Datenklassen für die Fenster. Ein {@link View} für alle Fenster, {@code screen} sagt welches:
@@ -37,7 +38,7 @@ public final class Views {
         public String periodName = "Tag";
         public String periodNamePlural = "Tage";
         /** Markt-Handbuch (seit 0.3.0): Werte für die Platzhalter im Text. */
-        public java.util.Map<String, String> guide;
+        public Map<String, String> guide;
 
         // market + admin
         public List<PlotLine> plots = new ArrayList<>();

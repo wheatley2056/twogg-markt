@@ -2,6 +2,7 @@ package de.twogg.markt.server;
 
 import de.twogg.economy.api.Economy;
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.net.Payloads;
 import de.twogg.markt.net.Views;
@@ -55,7 +56,7 @@ public final class Send {
         String json = Views.GSON.toJson(v);
         // Seit 0.7.1.s1: Ein zu großes Paket würde beim Senden scheitern und den Spieler vom Server werfen
         if (json.length() > Payloads.MAX_JSON) {
-            de.twogg.markt.TwoggMarkt.LOGGER.warn("Ansicht „{}“ für {} ist zu groß ({} Zeichen) – nicht gesendet",
+            TwoggMarkt.LOGGER.warn("Ansicht „{}“ für {} ist zu groß ({} Zeichen) – nicht gesendet",
                     v.screen, p.getGameProfile().name(), json.length());
             p.sendOverlayMessage(Component.literal("Zu viele Daten für dieses Fenster.").withStyle(ChatFormatting.RED));
             return;

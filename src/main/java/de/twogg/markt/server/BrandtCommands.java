@@ -2,16 +2,22 @@ package de.twogg.markt.server;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.compat.FarmweltCompat;
+import de.twogg.markt.core.Tierheim;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
@@ -27,7 +33,7 @@ final class BrandtCommands {
      * {@code /werkstatt} für alle (seit 0.6.1.s1): Brandts Werkstatt über Chat mit klickbaren Texten – {@code liste},
      * {@code abgeben} (Preis nennen), {@code abgeben konto|bar|marke [kennung]}, {@code abholen}.
      */
-    static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> werkstattPlayer() {
+    static LiteralArgumentBuilder<CommandSourceStack> werkstattPlayer() {
         return literal("werkstatt")
                 .executes(c -> werkstattAs(c, p -> WerkstattTexte.menu(p, false)))
                 .then(literal("liste").executes(c -> werkstattAs(c, p -> WerkstattTexte.menu(p, false))))
@@ -38,14 +44,14 @@ final class BrandtCommands {
                         .then(submit("marke", WerkstattService.Mode.MARKE)));
     }
 
-    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> submit(String name, WerkstattService.Mode mode) {
+    private static LiteralArgumentBuilder<CommandSourceStack> submit(String name, WerkstattService.Mode mode) {
         return literal(name)
                 .executes(c -> werkstattAs(c, p -> WerkstattService.submit(p, mode, null)))
                 .then(argument("kennung", StringArgumentType.word()).executes(c ->
                         werkstattAs(c, p -> WerkstattService.submit(p, mode, StringArgumentType.getString(c, "kennung")))));
     }
 
-    private static int werkstattAs(CommandContext<CommandSourceStack> c, java.util.function.Consumer<ServerPlayer> action) {
+    private static int werkstattAs(CommandContext<CommandSourceStack> c, Consumer<ServerPlayer> action) {
         ServerPlayer p = CommandSupport.player(c);
         if (p == null || !MarktRuntime.running()) return 0;
         action.accept(p);
@@ -56,7 +62,7 @@ final class BrandtCommands {
      * {@code /markt werkstatt …} (OP 2, seit 0.6.1.s1): {@code oeffnen <spieler>} für den Storyteller-NPC Brandt (Aktion
      * „Befehl“ mit {@code markt werkstatt oeffnen {player}}), Verwaltung unter {@code admin}.
      */
-    static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> werkstatt() {
+    static LiteralArgumentBuilder<CommandSourceStack> werkstatt() {
         return literal("werkstatt")
                 .then(literal("oeffnen")
                         .executes(c -> {
@@ -79,7 +85,7 @@ final class BrandtCommands {
                                                 IntegerArgumentType.getInteger(c, "anzahl"))))))));
     }
 
-    private static int werkstattOpen(CommandContext<CommandSourceStack> c, java.util.Collection<ServerPlayer> to) {
+    private static int werkstattOpen(CommandContext<CommandSourceStack> c, Collection<ServerPlayer> to) {
         if (!MarktRuntime.running()) return 0;
         int n = 0;
         for (ServerPlayer p : to) {
@@ -99,7 +105,7 @@ final class BrandtCommands {
      * Storyteller-NPC: Antwort „Mehr Zeit draußen“). Alte Clients ohne Reiter bekommen das Chat-Angebot der Farmwelt
      * ({@code farmwelt zeitkaufen anbieten <spieler>}).
      */
-    static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> zeit() {
+    static LiteralArgumentBuilder<CommandSourceStack> zeit() {
         return literal("zeit")
                 .then(literal("oeffnen")
                         .executes(c -> {
@@ -109,7 +115,7 @@ final class BrandtCommands {
                         .then(argument("spieler", EntityArgument.players()).executes(c -> zeitOpen(c, EntityArgument.getPlayers(c, "spieler")))));
     }
 
-    private static int zeitOpen(CommandContext<CommandSourceStack> c, java.util.Collection<ServerPlayer> to) {
+    private static int zeitOpen(CommandContext<CommandSourceStack> c, Collection<ServerPlayer> to) {
         if (!MarktRuntime.running()) return 0;
         int n = 0;
         for (ServerPlayer p : to) {
@@ -117,7 +123,7 @@ final class BrandtCommands {
                 n++;
                 continue;
             }
-            if (!de.twogg.markt.compat.FarmweltCompat.loaded()) {
+            if (!FarmweltCompat.loaded()) {
                 c.getSource().sendFailure(Component.literal("TwoGG Farmwelt ist nicht geladen – kein Zeitkauf."));
                 return 0;
             }
@@ -132,11 +138,11 @@ final class BrandtCommands {
             (ctx, b) -> SharedSuggestionProvider.suggest(TierheimAdmin.names(), b);
 
     private static final SuggestionProvider<CommandSourceStack> ARTEN =
-            (ctx, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(de.twogg.markt.core.Tierheim.Art.values()).map(a -> a.key).toList(), b);
+            (ctx, b) -> SharedSuggestionProvider.suggest(Arrays.stream(Tierheim.Art.values()).map(a -> a.key).toList(), b);
 
     private static final SuggestionProvider<CommandSourceStack> VARIANTEN = (ctx, b) -> {
-        var a = de.twogg.markt.core.Tierheim.Art.of(StringArgumentType.getString(ctx, "art"));
-        return SharedSuggestionProvider.suggest(a == null ? List.of() : a.varianten.stream().map(de.twogg.markt.core.Tierheim.Variante::key).toList(), b);
+        var a = Tierheim.Art.of(StringArgumentType.getString(ctx, "art"));
+        return SharedSuggestionProvider.suggest(a == null ? List.of() : a.varianten.stream().map(Tierheim.Variante::key).toList(), b);
     };
 
     /**
@@ -144,7 +150,7 @@ final class BrandtCommands {
      * {@code art <art>}, {@code aussehen <art> <variante>}, {@code name <schlüssel> <name>},
      * {@code kaufen <schlüssel> konto|bar}, {@code abbrechen [schlüssel]}.
      */
-    static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> tierheimPlayer() {
+    static LiteralArgumentBuilder<CommandSourceStack> tierheimPlayer() {
         return literal("tierheim")
                 .executes(c -> werkstattAs(c, p -> TierheimTexte.menu(p, false)))
                 .then(literal("liste").executes(c -> werkstattAs(c, p -> TierheimTexte.menu(p, false))))
@@ -169,7 +175,7 @@ final class BrandtCommands {
      * {@code /markt tierheim …} (OP 2, seit 0.6.1.s2): {@code oeffnen <spieler>} für den Storyteller-NPC Brandt (Aktion
      * „Befehl“ mit {@code markt tierheim oeffnen {player}}), Verwaltung unter {@code admin}.
      */
-    static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> tierheim() {
+    static LiteralArgumentBuilder<CommandSourceStack> tierheim() {
         return literal("tierheim")
                 .then(literal("oeffnen")
                         .executes(c -> {
@@ -194,7 +200,7 @@ final class BrandtCommands {
         return 1;
     }
 
-    private static int tierheimOpen(CommandContext<CommandSourceStack> c, java.util.Collection<ServerPlayer> to) {
+    private static int tierheimOpen(CommandContext<CommandSourceStack> c, Collection<ServerPlayer> to) {
         if (!MarktRuntime.running()) return 0;
         int n = 0;
         for (ServerPlayer p : to) {

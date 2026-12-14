@@ -8,6 +8,7 @@ import de.twogg.markt.core.Box;
 import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.Plot;
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -84,12 +85,12 @@ public final class StallService {
     public static void open(ServerPlayer p, String focus) {
         if (!Send.canOpen(p)) return;
         Pay.settle(p);
-        Sessions.open(p, "market", null, null, focus);
+        Sessions.open(p, Screens.MARKET, null, null, focus);
         send(p, "", false, focus == null || focus.isEmpty() ? "" : "stalls");
     }
 
     static void send(ServerPlayer p, String msg, boolean error, String page) {
-        Views.View v = Send.base(p, "market", msg, error);
+        Views.View v = Send.base(p, Screens.MARKET, msg, error);
         v.page = page == null ? "" : page;
         Sessions.Session s = Sessions.get(p);
         v.focus = s != null && s.plot() != null ? s.plot() : "";
@@ -112,8 +113,8 @@ public final class StallService {
             ServerPlayer p = server.getPlayerList().getPlayer(e.getKey());
             if (p == null) continue;
             switch (e.getValue().screen()) {
-                case "market" -> send(p, "", false, "");
-                case "admin" -> AdminService.send(p, "", false);
+                case Screens.MARKET -> send(p, "", false, "");
+                case Screens.ADMIN -> AdminService.send(p, "", false);
                 default -> { }
             }
         }
@@ -174,10 +175,10 @@ public final class StallService {
 
     public static void handle(ServerPlayer p, Views.Action act) {
         if ("close".equals(act.a)) {
-            Sessions.close(p, "market", act.session);
+            Sessions.close(p, Screens.MARKET, act.session);
             return;
         }
-        if (Sessions.check(p, "market") == null) {
+        if (Sessions.check(p, Screens.MARKET) == null) {
             p.sendOverlayMessage(Component.literal("Das Marktfenster ist nicht mehr offen.").withStyle(ChatFormatting.RED));
             return;
         }
@@ -201,19 +202,11 @@ public final class StallService {
             case "helper_remove" -> helperRemove(p, plot, act.name);
             case "shop_toggle" -> shopToggle(p, plot);
             case "buy_counter" -> buyCounter(p, plot, act.cash);
-            case "vote" -> {
-                String[] vr = EventService.vote(p, plot.id);
-                yield new Result(vr[0], vr[1] != null, "");
-            }
-            default -> new Result("", false, "");
+            case "vote" -> EventService.vote(p, plot.id);
+            default -> Result.ok("");
         };
-        send(p, r.msg, r.error, r.page);
-        if (!r.error && !r.msg.isEmpty()) refreshOthers(p);
-    }
-
-    record Result(String msg, boolean error, String page) {
-        static Result fail(String m) { return new Result(m, true, ""); }
-        static Result ok(String m) { return new Result(m, false, ""); }
+        send(p, r.msg(), r.error(), r.page());
+        if (!r.error() && !r.msg().isEmpty()) refreshOthers(p);
     }
 
     private static void refreshOthers(ServerPlayer except) {
@@ -222,8 +215,8 @@ public final class StallService {
             if (e.getKey().equals(except.getUUID())) continue;
             ServerPlayer o = server.getPlayerList().getPlayer(e.getKey());
             if (o == null) continue;
-            if ("market".equals(e.getValue().screen())) send(o, "", false, "");
-            else if ("admin".equals(e.getValue().screen())) AdminService.send(o, "", false);
+            if (Screens.MARKET.equals(e.getValue().screen())) send(o, "", false, "");
+            else if (Screens.ADMIN.equals(e.getValue().screen())) AdminService.send(o, "", false);
         }
     }
 

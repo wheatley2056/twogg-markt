@@ -3,6 +3,7 @@ package de.twogg.markt.core;
 import com.google.gson.JsonElement;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -265,7 +266,7 @@ public final class MarktConfig {
         if (d != null) return d;
         d = new AdventDay(day, 0, "", 0, "");
         event.adventDays.add(d);
-        event.adventDays.sort(java.util.Comparator.comparingInt(x -> x.day));
+        event.adventDays.sort(Comparator.comparingInt(x -> x.day));
         return d;
     }
 

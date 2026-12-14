@@ -6,8 +6,10 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Brandts Tierheim (seit 0.6.1.s2): Spieler adoptieren bei Brandt gegen WLC ein Haustier – Katze, Hund, Papagei
@@ -374,7 +376,7 @@ public final class Tierheim {
      * Knopf gilt nicht mehr. Ein falscher Schlüssel lässt den offenen Schritt stehen.
      */
     public static final class OfferBook {
-        private final java.util.Map<String, Offer> offers = new java.util.HashMap<>();
+        private final Map<String, Offer> offers = new HashMap<>();
 
         public void put(String player, Offer o) {
             offers.put(player, o);

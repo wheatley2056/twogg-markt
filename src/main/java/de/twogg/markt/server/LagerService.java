@@ -4,18 +4,23 @@ import com.google.gson.JsonElement;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.core.Laden;
 import de.twogg.markt.core.LagerCheck;
-import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.LagerConfig;
 import de.twogg.markt.core.LagerItem;
-import de.twogg.markt.core.MarktConfigCheck;
+import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.MarktConfig;
+import de.twogg.markt.core.MarktConfigCheck;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.core.Restock;
 import de.twogg.markt.core.StockMath;
 import de.twogg.markt.data.Stacks;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import java.time.DayOfWeek;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -128,18 +133,18 @@ public final class LagerService {
         return report;
     }
 
-    static ItemStack proto(net.minecraft.core.HolderLookup.Provider reg, LagerItem it) {
+    static ItemStack proto(HolderLookup.Provider reg, LagerItem it) {
         if (it.stack != null) return Stacks.fromJson(reg, it.stack);
         Item item = Stacks.item(it.item.contains(":") ? it.item : "minecraft:" + it.item);
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 
-    static java.time.DayOfWeek day(Laden l) {
-        return Restock.day(l.deliveryDay, java.time.DayOfWeek.MONDAY);
+    static DayOfWeek day(Laden l) {
+        return Restock.day(l.deliveryDay, DayOfWeek.MONDAY);
     }
 
-    static java.time.LocalTime time(Laden l) {
-        return Restock.time(l.deliveryTime, java.time.LocalTime.of(6, 0));
+    static LocalTime time(Laden l) {
+        return Restock.time(l.deliveryTime, LocalTime.of(6, 0));
     }
 
     /** „jeden Sonntag 06:00“. */
@@ -151,7 +156,7 @@ public final class LagerService {
     public static String nextText(Laden l, long now) {
         var z = Restock.zone(l.zone);
         long next = Restock.nextSlot(now, day(l), time(l), z);
-        return java.time.format.DateTimeFormatter.ofPattern("EE dd.MM. HH:mm", Locale.GERMAN).format(java.time.Instant.ofEpochMilli(next).atZone(z))
+        return DateTimeFormatter.ofPattern("EE dd.MM. HH:mm", Locale.GERMAN).format(Instant.ofEpochMilli(next).atZone(z))
                 + " (in " + MarketMath.duration(next - now) + ")";
     }
 }

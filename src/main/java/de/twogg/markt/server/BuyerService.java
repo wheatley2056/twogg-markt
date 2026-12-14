@@ -6,6 +6,7 @@ import de.twogg.markt.core.MarketMath;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.data.Stacks;
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -36,7 +37,7 @@ public final class BuyerService {
             return;
         }
         Pay.settle(p);
-        Sessions.open(p, "buyer", pos, ModContent.BUYER, null);
+        Sessions.open(p, Screens.BUYER, pos, ModContent.BUYER, null);
         send(p, "", false);
     }
 
@@ -63,7 +64,7 @@ public final class BuyerService {
 
     static void send(ServerPlayer p, String msg, boolean error) {
         MarktConfig c = MarktRuntime.config();
-        Views.View v = Send.base(p, "buyer", msg, error);
+        Views.View v = Send.base(p, Screens.BUYER, msg, error);
         v.title = "Ankauf";
         v.subtitle = c.title + " · Preise fallen, je mehr heute verkauft wird";
         v.payCash = c.buyer.payCash;
@@ -89,10 +90,10 @@ public final class BuyerService {
 
     public static void handle(ServerPlayer p, Views.Action act) {
         if ("close".equals(act.a)) {
-            Sessions.close(p, "buyer", act.session);
+            Sessions.close(p, Screens.BUYER, act.session);
             return;
         }
-        if (Sessions.check(p, "buyer") == null) {
+        if (Sessions.check(p, Screens.BUYER) == null) {
             p.sendOverlayMessage(Component.literal("Du stehst nicht mehr am Ankauf.").withStyle(ChatFormatting.RED));
             return;
         }

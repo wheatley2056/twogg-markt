@@ -1,14 +1,18 @@
 package de.twogg.markt.core;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import de.twogg.markt.data.Store;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import com.google.gson.Gson;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 /** Einmalige Umstellung auf 0.6.0: Einstellungen (Lager, Auftrags-Pool) und Weltdaten (Beispielaufträge, unbegrenzter Vorrat). */
 class MigrationTest {
@@ -123,7 +127,7 @@ class MigrationTest {
                 {"configVersion": 3, "werkstatt": {}, "tierheim": {},
                  "lager": {"spread": 0.4, "items": [{"item": "minecraft:enchanted_book", "price": 5, "spread": 0.4}]},
                  "event": {"music": false, "bossbar": false}}""";
-        List<String> added = MarktConfigCheck.missingKeys(com.google.gson.JsonParser.parseString(raw).getAsJsonObject());
+        List<String> added = MarktConfigCheck.missingKeys(JsonParser.parseString(raw).getAsJsonObject());
         assertEquals(1, added.size(), added.toString());
         assertTrue(added.getFirst().contains("saleCapPerPair"));
         MarktConfig c = GSON.fromJson(raw, MarktConfig.class);
@@ -131,14 +135,14 @@ class MigrationTest {
         MarktConfigCheck.sanitize(c);
         assertEquals(20.0, c.event.saleCapPerPair, 0);
         // so schreibt Store die Datei zurück
-        String out = de.twogg.markt.data.Store.GSON.toJson(c);
+        String out = Store.GSON.toJson(c);
         MarktConfig back = GSON.fromJson(out, MarktConfig.class);
         assertEquals(0.4, back.lager.spread, 0);
         assertEquals(0.4, back.lager.items.getFirst().spread, 0);
         assertFalse(back.event.music);
         assertFalse(back.event.bossbar);
         assertEquals(20.0, back.event.saleCapPerPair, 0);
-        assertTrue(MarktConfigCheck.missingKeys(com.google.gson.JsonParser.parseString(out).getAsJsonObject()).isEmpty(), "danach nichts mehr");
+        assertTrue(MarktConfigCheck.missingKeys(JsonParser.parseString(out).getAsJsonObject()).isEmpty(), "danach nichts mehr");
         // eigener Wert bleibt; Unsinn wird repariert
         MarktConfig own = GSON.fromJson("{\"event\": {\"saleCapPerPair\": 7.5}}", MarktConfig.class);
         MarktConfigCheck.sanitize(own);
@@ -147,6 +151,6 @@ class MigrationTest {
         MarktConfigCheck.sanitize(neg);
         assertEquals(0, neg.event.saleCapPerPair, 0);
         // Abschnitte von 0.6.1.s1/s2 werden wie bisher erkannt
-        assertEquals(3, MarktConfigCheck.missingKeys(new com.google.gson.JsonObject()).size());
+        assertEquals(3, MarktConfigCheck.missingKeys(new JsonObject()).size());
     }
 }

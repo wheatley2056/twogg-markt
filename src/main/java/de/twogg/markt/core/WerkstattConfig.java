@@ -1,5 +1,8 @@
 package de.twogg.markt.core;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 /**
  * Brandts Werkstatt. Gebühr = {@link #base} des Materials × (1 + {@link #wearFactor} × Abnutzung), verzaubert
  * + {@link #enchantedPercent} %, auf 0,1 gerundet. Bedienung seit 0.7.0 im Reiter „Werkstatt“ von Brandts Fenster
@@ -17,9 +20,9 @@ public final class WerkstattConfig {
      * {@code kupfer}, {@code eisen}, {@code kette}, {@code diamant}, {@code netherit} (am Namen der Item-ID erkannt,
      * z. B. {@code minecraft:iron_pickaxe} → eisen) und {@code sonst} für alles andere.
      */
-    public java.util.Map<String, Double> base = defaultBase();
+    public Map<String, Double> base = defaultBase();
     /** Eigene Zuordnung Item-ID → Material für Teile ohne Material im Namen (Bogen, Dreizack, Elytren …). */
-    public java.util.Map<String, String> items = defaultItems();
+    public Map<String, String> items = defaultItems();
     /** Abnutzungszuschlag: bei völlig abgenutztem Teil kommt so viel mal die Grundgebühr dazu (anteilig). Seit 0.7.0 1 (vorher 2). */
     public double wearFactor = 1.0;
     /** Zuschlag in Prozent für verzauberte Teile (nur echte Verzauberungen, Flüche zählen nicht). Seit 0.7.0 25 (vorher 50). */
@@ -40,12 +43,12 @@ public final class WerkstattConfig {
 
     /** Gebühr in Zehnteln nach diesen Einstellungen (siehe {@link de.twogg.markt.core.Werkstatt#fee}). */
     public long fee(String itemId, int damage, int maxDamage, boolean enchanted) {
-        double b = de.twogg.markt.core.Werkstatt.base(de.twogg.markt.core.Werkstatt.material(itemId, items), base);
-        return de.twogg.markt.core.Werkstatt.fee(b, damage, maxDamage, enchanted, wearFactor, enchantedPercent);
+        double b = Werkstatt.base(Werkstatt.material(itemId, items), base);
+        return Werkstatt.fee(b, damage, maxDamage, enchanted, wearFactor, enchantedPercent);
     }
 
-    public static java.util.Map<String, Double> defaultBase() {
-        java.util.Map<String, Double> m = new java.util.LinkedHashMap<>();
+    public static Map<String, Double> defaultBase() {
+        Map<String, Double> m = new LinkedHashMap<>();
         // seit 0.7.0 halb so teuer wie in 0.6.1.s1 (Holz/Stein/Leder/Gold 1, Kupfer 1,5, Eisen/Kette 2, Diamant 4, Netherit 6)
         m.put("holz", 0.5);
         m.put("stein", 0.5);
@@ -56,12 +59,12 @@ public final class WerkstattConfig {
         m.put("kette", 1.0);
         m.put("diamant", 2.0);
         m.put("netherit", 3.0);
-        m.put(de.twogg.markt.core.Werkstatt.SONST, 1.0);
+        m.put(Werkstatt.SONST, 1.0);
         return m;
     }
 
-    public static java.util.Map<String, String> defaultItems() {
-        java.util.Map<String, String> m = new java.util.LinkedHashMap<>();
+    public static Map<String, String> defaultItems() {
+        Map<String, String> m = new LinkedHashMap<>();
         m.put("minecraft:bow", "holz");
         m.put("minecraft:crossbow", "holz");
         m.put("minecraft:fishing_rod", "holz");

@@ -3,9 +3,13 @@ package de.twogg.markt.server;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.core.Laden;
+import de.twogg.markt.core.StockMath;
+import de.twogg.markt.data.Stacks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -14,7 +18,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
@@ -26,9 +32,9 @@ final class LadenCommands {
     private static final SuggestionProvider<CommandSourceStack> LAEDEN =
             (ctx, b) -> SharedSuggestionProvider.suggest(MarktRuntime.data().laeden.keySet(), b);
 
-    private static de.twogg.markt.core.Laden ladenArg(CommandContext<CommandSourceStack> c) {
+    private static Laden ladenArg(CommandContext<CommandSourceStack> c) {
         String id = StringArgumentType.getString(c, "laden");
-        de.twogg.markt.core.Laden l = MarktRuntime.data().laeden.get(id);
+        Laden l = MarktRuntime.data().laeden.get(id);
         if (l == null) c.getSource().sendFailure(Component.literal("Unbekannter Laden: " + id + " (/markt laden liste)"));
         return l;
     }
@@ -37,7 +43,7 @@ final class LadenCommands {
      * {@code /markt laden …} (seit 0.4.0): Server-Läden mit festen Preisen für NPCs (z. B. Storyteller: Aktion
      * „Befehl“ mit {@code markt laden oeffnen <id> {player}}).
      */
-    static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> laden() {
+    static LiteralArgumentBuilder<CommandSourceStack> laden() {
         var root = literal("laden");
         ladenAnlegen(root);
         ladenSortiment(root);
@@ -46,7 +52,7 @@ final class LadenCommands {
     }
 
     /** {@code /markt laden}: Liste, neu anlegen, Info. */
-    private static void ladenAnlegen(com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> root) {
+    private static void ladenAnlegen(LiteralArgumentBuilder<CommandSourceStack> root) {
         var id = argument("laden", StringArgumentType.word()).suggests(LAEDEN);
         root.then(literal("liste").executes(c -> {
                     if (MarktRuntime.data().laeden.isEmpty()) return CommandSupport.say(c, "Keine Läden. Anlegen: /markt laden neu <id> <name>");
@@ -70,8 +76,8 @@ final class LadenCommands {
                     for (var o : l.sells) CommandSupport.say(c, " " + o.id + " Verkauf: " + o.count + "× " + o.name + " für " + MarktRuntime.fmt(o.price) + " · " + o.sold + "× verkauft");
                     for (var w : l.waren) CommandSupport.say(c, " " + w.id + " Ware: " + w.name + " · " + w.unit + " Stück, Grundpreis " + MarktRuntime.fmt(w.base)
                             + " · Bestand " + w.stock + "/" + w.capacity + " (Soll " + w.target + ") · jetzt " + MarktRuntime.fmt(
-                            de.twogg.markt.core.StockMath.nextSellPrice(w.base, w.stock, w.target, w.capacity, w.unit)) + " / Ankauf "
-                            + (!l.buysBack(w) ? "keiner" : MarktRuntime.fmt(de.twogg.markt.core.StockMath.nextBuyPrice(w.base, w.stock, w.target,
+                            StockMath.nextSellPrice(w.base, w.stock, w.target, w.capacity, w.unit)) + " / Ankauf "
+                            + (!l.buysBack(w) ? "keiner" : MarktRuntime.fmt(StockMath.nextBuyPrice(w.base, w.stock, w.target,
                             w.capacity, l.spreadOf(w), w.unit)) + (w.spread >= 0 ? " (× " + w.spread + ")" : "") + " bis " + l.buyLimit(w)));
                     if (!l.waren.isEmpty()) CommandSupport.say(c, " Lieferung jede Woche " + l.deliveryDay + " " + l.deliveryTime + " · Ankauf = Preis × " + l.spread
                             + (l.buybackToTarget ? ", nur bis zum Soll" : ", bis zum Lagerplatz"));
@@ -82,7 +88,7 @@ final class LadenCommands {
     }
 
     /** {@code /markt laden}: Verkauf, Ankauf, Ware mit Lager, Import. */
-    private static void ladenSortiment(com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> root) {
+    private static void ladenSortiment(LiteralArgumentBuilder<CommandSourceStack> root) {
         root.then(literal("verkauf").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN)
                         .then(argument("preis", DoubleArgumentType.doubleArg(0.1, 1_000_000))
                                 .executes(c -> sellCmd(c, 1))
@@ -118,7 +124,7 @@ final class LadenCommands {
     }
 
     /** {@code /markt laden}: Lieferung, Bestand, Zeilen, Öffnen und Schließen. */
-    private static void ladenBetrieb(com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> root) {
+    private static void ladenBetrieb(LiteralArgumentBuilder<CommandSourceStack> root) {
         root.then(literal("lieferung").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN).executes(c -> {
                     var l = ladenArg(c);
                     if (l == null) return 0;
@@ -131,7 +137,7 @@ final class LadenCommands {
                         .then(argument("zeit", StringArgumentType.string()).executes(c -> {
                             var l = ladenArg(c);
                             if (l == null) return 0;
-                            l.deliveryDay = StringArgumentType.getString(c, "tag").toUpperCase(java.util.Locale.ROOT);
+                            l.deliveryDay = StringArgumentType.getString(c, "tag").toUpperCase(Locale.ROOT);
                             l.deliveryTime = StringArgumentType.getString(c, "zeit");
                             MarktRuntime.markDirty();
                             return CommandSupport.say(c, "Lieferung jede Woche " + l.deliveryDay + " " + l.deliveryTime + " (" + l.zone + ").");
@@ -181,7 +187,7 @@ final class LadenCommands {
     }
 
     /** {@code /markt lager} (seit 0.6.0): Brandts Lager – Stand des Abgleichs, Abgleich, Nachschub sofort. */
-    static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> lager() {
+    static LiteralArgumentBuilder<CommandSourceStack> lager() {
         return literal("lager")
                 .executes(LadenCommands::lagerInfo)
                 .then(literal("abgleich").executes(c -> {
@@ -220,7 +226,7 @@ final class LadenCommands {
 
     private static ItemStack itemArg(CommandContext<CommandSourceStack> c) {
         String id = StringArgumentType.getString(c, "item").trim();
-        var item = de.twogg.markt.data.Stacks.item(id.contains(":") ? id : "minecraft:" + id);
+        var item = Stacks.item(id.contains(":") ? id : "minecraft:" + id);
         if (item == null) {
             c.getSource().sendFailure(Component.literal("Unbekanntes Item: " + id));
             return ItemStack.EMPTY;
@@ -259,7 +265,7 @@ final class LadenCommands {
         return CommandSupport.say(c, l.name + (open ? " ist geöffnet." : " ist geschlossen."));
     }
 
-    private static int openFor(CommandContext<CommandSourceStack> c, java.util.Collection<ServerPlayer> to) {
+    private static int openFor(CommandContext<CommandSourceStack> c, Collection<ServerPlayer> to) {
         String id = StringArgumentType.getString(c, "laden");
         int n = 0;
         for (ServerPlayer p : to) {

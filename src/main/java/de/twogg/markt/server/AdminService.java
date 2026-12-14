@@ -5,13 +5,15 @@ import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.Box;
 import de.twogg.markt.core.Job;
 import de.twogg.markt.core.MarketMath;
-import de.twogg.markt.core.MarktConfigCheck;
 import de.twogg.markt.core.MarktConfig;
+import de.twogg.markt.core.MarktConfigCheck;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.core.Plot;
 import de.twogg.markt.data.Stacks;
+import de.twogg.markt.net.Screens;
 import de.twogg.markt.net.Views;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -29,12 +31,12 @@ public final class AdminService {
 
     public static void open(ServerPlayer p) {
         if (!Send.canOpen(p)) return;
-        Sessions.open(p, "admin", null, null, null);
+        Sessions.open(p, Screens.ADMIN, null, null, null);
         send(p, "", false);
     }
 
     public static void send(ServerPlayer p, String msg, boolean error) {
-        Views.View v = Send.base(p, "admin", msg, error);
+        Views.View v = Send.base(p, Screens.ADMIN, msg, error);
         if (!isAdmin(p)) {
             v.allowed = false;
             v.message = "Nur für Admins.";
@@ -86,7 +88,7 @@ public final class AdminService {
         return sel;
     }
 
-    private static void buyerLines(Views.View v, MarktConfig c, MarktData d, net.minecraft.core.HolderLookup.Provider reg) {
+    private static void buyerLines(Views.View v, MarktConfig c, MarktData d, HolderLookup.Provider reg) {
         for (MarktConfig.BuyerItem bi : c.buyer.items) {
             Item item = Stacks.item(bi.item);
             Views.BuyerLine l = new Views.BuyerLine();
@@ -102,7 +104,7 @@ public final class AdminService {
         }
     }
 
-    private static void jobLines(Views.View v, MarktData d, net.minecraft.core.HolderLookup.Provider reg, long now) {
+    private static void jobLines(Views.View v, MarktData d, HolderLookup.Provider reg, long now) {
         for (Job j : d.jobs) {
             Item item = Stacks.item(j.item);
             Views.JobLine l = new Views.JobLine();
@@ -150,14 +152,14 @@ public final class AdminService {
 
     public static void handle(ServerPlayer p, Views.Action act) {
         if ("close".equals(act.a)) {
-            Sessions.close(p, "admin", act.session);
+            Sessions.close(p, Screens.ADMIN, act.session);
             return;
         }
         if (!isAdmin(p)) {
             send(p, "", true);
             return;
         }
-        if (Sessions.check(p, "admin") == null) Sessions.open(p, "admin", null, null, null);
+        if (Sessions.check(p, Screens.ADMIN) == null) Sessions.open(p, Screens.ADMIN, null, null, null);
         String msg;
         try {
             msg = run(p, act);
@@ -212,7 +214,7 @@ public final class AdminService {
     }
 
     /** Türchen für die Marktverwaltung und {@code /markt advent liste}. */
-    static Views.AdventDoor adventDoor(net.minecraft.core.HolderLookup.Provider reg, MarktConfig.AdventDay a, int day) {
+    static Views.AdventDoor adventDoor(HolderLookup.Provider reg, MarktConfig.AdventDay a, int day) {
         Views.AdventDoor door = new Views.AdventDoor();
         door.day = day;
         door.state = "ADMIN";
