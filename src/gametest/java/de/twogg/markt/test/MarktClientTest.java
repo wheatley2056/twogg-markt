@@ -11,10 +11,17 @@ import de.twogg.markt.core.Plot;
 import de.twogg.markt.net.Views;
 import de.twogg.markt.server.BoardService;
 import de.twogg.markt.server.BuyerService;
+import de.twogg.markt.server.Protection;
 import de.twogg.markt.server.Selections;
 import de.twogg.markt.server.Sessions;
 import de.twogg.markt.server.ShopService;
 import de.twogg.markt.server.StallService;
+import de.twogg.markt.client.ActivityScreen;
+import de.twogg.markt.client.BoardScreen;
+import de.twogg.markt.client.BuyerScreen;
+import de.twogg.markt.client.LadenScreen;
+import de.twogg.markt.client.MarketScreen;
+import de.twogg.markt.client.ShopScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -104,7 +111,7 @@ public final class MarktClientTest implements FabricClientGameTest {
 
             // 2) Standschild per Rechtsklick → Marktfenster mit dem Stand vorgewählt
             ctx.getInput().pressKey(options -> options.keyUse);
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("MarketScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
             ctx.waitTicks(10);
             shot(ctx, "markt-02-staende");
             long bal0 = sp.getServer().computeOnServer(server -> Economy.balance(player(server)));
@@ -118,6 +125,14 @@ public final class MarktClientTest implements FabricClientGameTest {
                 return p.isOwner(player(server).getUUID().toString(), MarktRuntime.now()) && p.status(MarktRuntime.now()) == Plot.Status.RENTED;
             });
             check(rented, "Mieten hat nicht geklappt");
+            String schutz = sp.getServer().computeOnServer(server -> {
+                ServerLevel l = server.overworld();
+                FakePlayer f = FakePlayer.get(l, new GameProfile(UUID.nameUUIDFromBytes("kunde".getBytes()), "Kunde"));
+                BlockPos innen = a.offset(1, 1, 1);
+                return Protection.canBuild(f, l, innen) + "/" + Protection.canBuild(f, l, base.offset(0, 0, -6)) + "/"
+                        + Protection.canBuild(player(server), l, innen);
+            });
+            check(schutz.equals("false/true/true"), "Standschutz (Fremder im Stand / außerhalb / Mieter): " + schutz);
             long bal1 = sp.getServer().computeOnServer(server -> Economy.balance(player(server)));
             check(bal1 == bal0 + 500 - 15, "Miete 1,5 WLC erwartet: " + bal0 + " → " + bal1);
             int counters = sp.getServer().computeOnServer(server -> player(server).getInventory().countItem(ModContent.COUNTER_ITEM));
@@ -142,7 +157,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.COOKIE, 1));
                 ShopService.open(p, counter);
             });
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("ShopScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof ShopScreen, 100);
             ctx.waitTicks(5);
             shot(ctx, "markt-06-theke-leer");
             type(ctx, "Preis", "2");
@@ -210,7 +225,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 return de.twogg.markt.data.Stacks.preview(reg, shulker).length();
             });
             check(previewLen < de.twogg.markt.data.Stacks.PREVIEW_MAX, "Vorschau zu lang: " + previewLen);
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("ShopScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof ShopScreen, 100);
             ctx.waitTicks(10);
             check(ctx.computeOnClient(mc -> mc.getConnection() != null && mc.player != null), "Verbindung nach großer Ansicht weg");
             check(sp.getServer().computeOnServer(server -> server.getPlayerList().getPlayers().size() == 1), "Spieler nach großer Ansicht nicht mehr da");
@@ -305,7 +320,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 p.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 16));
                 BuyerService.open(p, buyer);
             });
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("BuyerScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof BuyerScreen, 100);
             ctx.waitTicks(5);
             shot(ctx, "markt-09-ankauf");
             long bal4 = sp.getServer().computeOnServer(server -> Economy.balance(player(server)));
@@ -348,7 +363,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 return j.id + ":" + j.reward;
             });
             check(!job.isEmpty(), "Keine Marktaufträge am Brett oder Aufsatz des Bretts fehlt/ohne Umriss");
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("BoardScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof BoardScreen, 100);
             ctx.waitTicks(5);
             shot(ctx, "markt-11-auftragsbrett");
             long bal5 = sp.getServer().computeOnServer(server -> Economy.balance(player(server)));
@@ -497,7 +512,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             });
             sp.getServer().runCommand("eco cash Player0 10");
             sp.getServer().runOnServer(server -> ShopService.open(player(server), counter));
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("ShopScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof ShopScreen, 100);
             ctx.waitTicks(5);
             press(ctx, "Konto", false);   // auf Bar umschalten
             ctx.waitTicks(2);
@@ -559,7 +574,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             camera(sp, base, 0.5, 0, 0.5, 0, 25);
             ctx.waitTicks(5);
             sp.getServer().runOnServer(server -> de.twogg.markt.server.ActivityService.openLottery(player(server), lottery));
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("ActivityScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof ActivityScreen, 100);
             ctx.waitTicks(5);
             press(ctx, "Mehr", false);
             ctx.waitTicks(2);
@@ -592,7 +607,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 player(server).setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND, 2));
                 de.twogg.markt.server.ActivityService.openLottery(player(server), lottery);
             });
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("ActivityScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof ActivityScreen, 100);
             ctx.waitTicks(5);
             press(ctx, "Wichteln", false);
             ctx.waitTicks(3);
@@ -652,13 +667,13 @@ public final class MarktClientTest implements FabricClientGameTest {
                 de.twogg.markt.server.Holograms.tick();
                 de.twogg.markt.server.ActivityService.openAdvent(player(server), advent);
             });
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("ActivityScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof ActivityScreen, 100);
             ctx.waitTicks(5);
             shot(ctx, "markt-22-adventskalender");
             press(ctx, "Fertig", false);
             ctx.waitFor(mc -> mc.screen == null, 100);
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("markt"));
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("MarketScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
             ctx.waitTicks(5);
             press(ctx, "Event", false);
             ctx.waitTicks(5);
@@ -778,7 +793,7 @@ public final class MarktClientTest implements FabricClientGameTest {
         check(lines.equals("1/1"), "Laden mit 1 Verkauf und 1 Ankauf erwartet: " + lines);
         // wie ein Storyteller-NPC: Befehl von der Konsole für den Spieler
         sp.getServer().runCommand("markt laden oeffnen lager @p");
-        ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("LadenScreen"), 100);
+        ctx.waitFor(mc -> mc.screen instanceof LadenScreen, 100);
         ctx.waitTicks(10);
         shot(ctx, "markt-18-laden-kaufen");
         long before = sp.getServer().computeOnServer(server -> Economy.balance(player(server)));
@@ -877,7 +892,7 @@ public final class MarktClientTest implements FabricClientGameTest {
         check(real.startsWith("100 Waren übernommen, 9 übersprungen") && real.contains("nur Mod-Items: true"), "Beispiel-Liste: " + real);
         brandt(sp);
         sp.getServer().runCommand("markt laden oeffnen lager @p");
-        ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("LadenScreen"), 100);
+        ctx.waitFor(mc -> mc.screen instanceof LadenScreen, 100);
         ctx.waitTicks(10);
         shot(ctx, "markt-20-lager-kaufen");
         press(ctx, "Verkaufen", false);

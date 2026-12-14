@@ -11,6 +11,10 @@ import de.twogg.markt.data.Stacks;
 import de.twogg.markt.net.Payloads;
 import de.twogg.markt.net.Views;
 import de.twogg.markt.server.BrandtService;
+import de.twogg.markt.server.WerkstattAdmin;
+import de.twogg.markt.server.WerkstattService;
+import de.twogg.markt.server.WerkstattTexte;
+import de.twogg.markt.client.LadenScreen;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
@@ -111,7 +115,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
 
             // 1) NPC öffnet die Werkstatt: Brandts Fenster, Reiter „Werkstatt“
             sp.getServer().runCommand("markt werkstatt oeffnen @p");
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("LadenScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof LadenScreen, 100);
             ctx.waitTicks(5);
             check("werkstatt".equals(ctx.computeOnClient(mc -> field(mc.screen, "tab"))), "Fenster nicht auf dem Reiter Werkstatt: " + ctx.computeOnClient(mc -> field(mc.screen, "tab")));
             check(button(ctx, "Kaufen", false).equals("aktiv") && button(ctx, "Verkaufen", false).equals("aktiv") && button(ctx, "Werkstatt", false).equals("aktiv")
@@ -248,7 +252,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
             ctx.setScreen(() -> null);
             ctx.waitTicks(5);
             sp.getServer().runCommand("markt laden oeffnen materiallager @p");
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("LadenScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof LadenScreen, 100);
             check("kaufen".equals(ctx.computeOnClient(mc -> field(mc.screen, "tab"))), "Laden startet nicht auf Kaufen");
             ctx.setScreen(() -> null);
             ctx.waitTicks(5);
@@ -400,6 +404,10 @@ public final class WerkstattClientTest implements FabricClientGameTest {
                 return k.auftraege.size() + "/" + k.marken + "/" + k.auftraege.getFirst().item.equals(original);
             });
             check(kept.equals("3/0/true"), "Nach dem Neu-Öffnen: " + kept);
+            CHAT.clear();
+            sp.getServer().runOnServer(s -> WerkstattTexte.menu(player(s), false));
+            ctx.waitTicks(5);
+            check(chatHas("Aufträge (3/") && !chatHas("Werkstattmarken:"), "Übersicht nach dem Neu-Öffnen: " + chatText());
 
             // 9) Wartezeit im Test verkürzt: Spitzhacke und Schwert sind fertig → Meldung im Chat (einmal)
             CHAT.clear();
@@ -448,6 +456,8 @@ public final class WerkstattClientTest implements FabricClientGameTest {
             long bal3 = balance(sp);
             String name = sp.getServer().computeOnServer(s -> player(s).getGameProfile().name());
             sp.getServer().runCommand("markt werkstatt admin liste");
+            String liste = sp.getServer().computeOnServer(s -> WerkstattAdmin.adminList().stream().map(Component::getString).toList().toString());
+            check(liste.contains("Brandts Werkstatt: 1 offene Aufträge") && liste.contains(name + ": 1 Aufträge · 0 Marken"), "Admin-Liste: " + liste);
             sp.getServer().runCommand("markt werkstatt admin zurueckgeben " + name);
             ctx.waitTicks(5);
             check(balance(sp) == bal3 + fee3, "Gebühr nicht erstattet: " + bal3 + " → " + balance(sp) + " (Gebühr " + fee3 + ")");
@@ -467,7 +477,8 @@ public final class WerkstattClientTest implements FabricClientGameTest {
             });
             command(ctx, "werkstatt abgeben marke");
             ctx.waitTicks(5);
-            check(orders(sp) == 1 && sp.getServer().computeOnServer(s -> kunde(s).marken) == 1, "Bogen mit Marke");
+            check(orders(sp) == 1 && sp.getServer().computeOnServer(s -> kunde(s).marken) == 1
+                    && sp.getServer().computeOnServer(s -> WerkstattService.tokens(player(s).getUUID())) == 1, "Bogen mit Marke");
             sp.getServer().runCommand("markt werkstatt admin fertig " + name);
             CHAT.clear();
             ctx.waitTicks(130);

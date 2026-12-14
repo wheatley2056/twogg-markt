@@ -15,6 +15,8 @@ import de.twogg.markt.server.Sessions;
 import de.twogg.markt.server.ShopService;
 import de.twogg.markt.server.Snapshots;
 import de.twogg.markt.server.StallService;
+import de.twogg.markt.client.MarketScreen;
+import de.twogg.markt.client.ShopScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -92,7 +94,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
 
             // 1) Schild anklicken, Stand kaufen
             ctx.getInput().pressKey(options -> options.keyUse);
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("MarketScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
             ctx.waitTicks(10);
             press(ctx, "Kaufen", true);
             ctx.waitTicks(3);
@@ -238,7 +240,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
 
             // Standübersicht (/markt): „zu“ in der Liste, GESCHLOSSEN im Detail
             sp.getServer().runOnServer(s -> StallService.open(player(s), "lebkuchen"));
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("MarketScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
             ctx.waitTicks(10);
             ctx.takeScreenshot("standkauf-05-uebersicht-zu");
             press(ctx, "Mein Stand", false);
@@ -255,7 +257,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
                 p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.BREAD, 1));
                 ShopService.open(p, inside);
             });
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("ShopScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof ShopScreen, 100);
             ctx.waitTicks(5);
             ctx.takeScreenshot("standkauf-07a-theke-geschlossen");
             press(ctx, "Verwalten", false);
@@ -275,7 +277,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.screen == null, 100);
             check(customerBuys(sp, inside) == 4, "Kauf nach dem Öffnen");
             sp.getServer().runOnServer(s -> StallService.open(player(s), "lebkuchen"));
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("MarketScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
             ctx.waitTicks(10);
             ctx.takeScreenshot("standkauf-09-uebersicht-offen");
             press(ctx, "Fertig", false);

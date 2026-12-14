@@ -9,6 +9,7 @@ import de.twogg.markt.net.Views;
 import de.twogg.markt.server.AdminService;
 import de.twogg.markt.server.BrandtService;
 import de.twogg.markt.server.TierheimService;
+import de.twogg.markt.client.LadenScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -99,7 +100,7 @@ public final class TierheimClientTest implements FabricClientGameTest {
 
             // 1) NPC öffnet das Tierheim: Brandts Fenster, Reiter „Tierheim“
             sp.getServer().runCommand("markt tierheim oeffnen @p");
-            ctx.waitFor(mc -> mc.screen != null && mc.screen.getClass().getSimpleName().equals("LadenScreen"), 100);
+            ctx.waitFor(mc -> mc.screen instanceof LadenScreen, 100);
             ctx.waitTicks(5);
             check("tierheim".equals(ctx.computeOnClient(mc -> WerkstattClientTest.field(mc.screen, "tab"))), "Fenster nicht auf dem Reiter Tierheim");
             for (String t : List.of("Katze · 20", "Hund · 30", "Papagei · 20", "Axolotl · 20", "Frosch · 15", "Hase · 15")) {

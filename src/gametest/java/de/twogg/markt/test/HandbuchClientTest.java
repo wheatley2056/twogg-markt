@@ -2,6 +2,7 @@ package de.twogg.markt.test;
 
 import de.twogg.markt.client.HandbookScreen;
 import de.twogg.markt.content.guide.GuideBook;
+import de.twogg.markt.content.guide.GuideService;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -22,6 +23,12 @@ public final class HandbuchClientTest implements FabricClientGameTest {
             ctx.waitTicks(40);
             int onJoin = sp.getServer().computeOnServer(s -> count(s.getPlayerList().getPlayers().get(0)));
             check(onJoin == 1, "Beim ersten Betreten: Handbuch im Inventar – " + onJoin);
+            int again = sp.getServer().computeOnServer(s -> {
+                ServerPlayer p = s.getPlayerList().getPlayers().get(0);
+                GuideService.join(p);
+                return count(p);
+            });
+            check(again == 1, "Erneutes Betreten: kein zweites Handbuch – " + again);
 
             sp.getServer().runCommand("execute as @p run markt handbuch");
             ctx.waitTicks(5);
