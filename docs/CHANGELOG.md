@@ -2,9 +2,10 @@
 
 
 
-## Unveröffentlicht
+## 0.7.2+26.1.2 – 14.12.2026 – Absage rot, Speichern nach jeder Zahlung, Takt für Lose, Admin-Log, Wochentage
 
-Noch keine Version, nicht ausgeliefert.
+Mit Client-Update (keine `.s`-Kennung): Die Markt-Fenster wurden aufgeräumt (Verteiler in `MarktScreens`,
+`MarketScreen` heißt jetzt `StallListScreen`), der Kit-Updater verteilt 0.7.2 auch an die Clients. Pakete unverändert.
 
 - **Markt öffnen:** Läuft der Markt schon, meldet „Markt öffnen“ im Admin-Fenster das jetzt als Fehler (rot) statt
   als Erfolg.
