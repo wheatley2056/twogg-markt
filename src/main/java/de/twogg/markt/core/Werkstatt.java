@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * Brandts Werkstatt (seit 0.6.1.s1): Spieler geben ein beschädigtes Werkzeug, eine Waffe oder ein Rüstungsteil ab, zahlen
- * eine Gebühr (oder lösen eine Werkstattmarke ein) und holen es nach {@link MarktConfig.Werkstatt#minutes} Minuten echter
+ * eine Gebühr (oder lösen eine Werkstattmarke ein) und holen es nach {@link WerkstattConfig#minutes} Minuten echter
  * Zeit mit voller Haltbarkeit wieder ab. Hier nur Daten und Regeln, ohne Minecraft (getestet in {@code WerkstattTest});
  * die Zeit kommt immer als Parameter {@code now} (ms) herein.
  */

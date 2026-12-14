@@ -5,6 +5,9 @@ import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.core.Laden;
 import de.twogg.markt.core.LagerCheck;
 import de.twogg.markt.core.MarketMath;
+import de.twogg.markt.core.LagerConfig;
+import de.twogg.markt.core.LagerItem;
+import de.twogg.markt.core.MarktConfigCheck;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.core.Restock;
@@ -37,14 +40,14 @@ public final class LagerService {
     }
 
     public static boolean isLager(Laden l) {
-        MarktConfig.Lager c = MarktRuntime.config().lager;
+        LagerConfig c = MarktRuntime.config().lager;
         return l != null && c != null && c.enabled && c.laden.equals(l.id);
     }
 
     /** Abgleich ausführen. @return Meldungen (Zusammenfassung zuerst, dann übersprungene Items und Warnungen) */
     public static List<String> sync() {
         MarktConfig cfg = MarktRuntime.config();
-        MarktConfig.Lager c = cfg.lager;
+        LagerConfig c = cfg.lager;
         List<String> out = new ArrayList<>();
         if (c == null || !c.enabled || MarktRuntime.server() == null) {
             report = List.of("Brandts Lager ist abgeschaltet (lager.enabled = false) – der Laden bleibt, wie er ist.");
@@ -71,7 +74,7 @@ public final class LagerService {
         Set<Laden.Ware> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         int added = 0;
         List<String> skipped = new ArrayList<>();
-        for (MarktConfig.LagerItem it : c.items) {
+        for (LagerItem it : c.items) {
             ItemStack proto = proto(reg, it);
             if (proto.isEmpty()) {
                 skipped.add(it.item + (it.stack == null ? "" : " (Stapel)"));
@@ -98,7 +101,7 @@ public final class LagerService {
             w.capacity = cap;
             w.target = target;
             w.stock = Math.max(0, Math.min(w.stock, w.capacity));
-            w.spread = MarktConfig.wareSpread(it.spread);   // seit 0.7.0.s1: −1 = lager.spread, 0 = kein Ankauf
+            w.spread = MarktConfigCheck.wareSpread(it.spread);   // seit 0.7.0.s1: −1 = lager.spread, 0 = kein Ankauf
             seen.add(w);
         }
         // Waren aus der Config, die dort nicht mehr stehen, gehen weg; Waren ohne lesbares Item (Mod fehlt) bleiben liegen
@@ -125,7 +128,7 @@ public final class LagerService {
         return report;
     }
 
-    static ItemStack proto(net.minecraft.core.HolderLookup.Provider reg, MarktConfig.LagerItem it) {
+    static ItemStack proto(net.minecraft.core.HolderLookup.Provider reg, LagerItem it) {
         if (it.stack != null) return Stacks.fromJson(reg, it.stack);
         Item item = Stacks.item(it.item.contains(":") ? it.item : "minecraft:" + it.item);
         return item == null ? ItemStack.EMPTY : new ItemStack(item);

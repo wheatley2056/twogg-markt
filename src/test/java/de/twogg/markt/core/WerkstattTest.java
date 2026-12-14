@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /** Brandts Werkstatt (seit 0.6.1.s1): Material, Gebühr nach Abnutzung, Limit, Wartezeit mit fester Uhr, Werkstattmarken. */
 class WerkstattTest {
-    private static final MarktConfig.Werkstatt C = new MarktConfig.Werkstatt();
+    private static final WerkstattConfig C = new WerkstattConfig();
 
     @Test
     void materialFromItemId() {
@@ -160,20 +160,20 @@ class WerkstattTest {
         Gson g = new Gson();
         // ältere Datei ohne Abschnitt: Standardwerte
         MarktConfig old = g.fromJson("{\"configVersion\":2}", MarktConfig.class);
-        old.sanitize();
+        MarktConfigCheck.sanitize(old);
         assertEquals(60, old.werkstatt.minutes);
         assertEquals(3, old.werkstatt.maxOrders);
         assertEquals(3.0, old.werkstatt.base.get("netherit"));
         // Unsinn wird begrenzt
         MarktConfig bad = g.fromJson("{\"werkstatt\":{\"minutes\":0,\"maxOrders\":-4,\"wearFactor\":-1,\"base\":{\"eisen\":-3},\"npc\":\"\"}}", MarktConfig.class);
-        bad.sanitize();
+        MarktConfigCheck.sanitize(bad);
         assertEquals(1, bad.werkstatt.minutes);
         assertEquals(1, bad.werkstatt.maxOrders);
         assertEquals(0.0, bad.werkstatt.wearFactor);
         assertEquals(0.0, bad.werkstatt.base.get("eisen"));
         assertEquals("Brandt", bad.werkstatt.npc);
         assertEquals(1.0, Werkstatt.base("diamant", bad.werkstatt.base), "fehlt im eigenen Abschnitt → 1");
-        assertTrue(JsonParser.parseString(new Gson().toJson(MarktConfig.defaults())).getAsJsonObject().has("werkstatt"));
+        assertTrue(JsonParser.parseString(new Gson().toJson(MarktDefaults.defaults())).getAsJsonObject().has("werkstatt"));
     }
 
     @Test

@@ -118,8 +118,8 @@ class EventTest {
 
     @Test
     void adventTemplateHas24Days() {
-        MarktConfig c = MarktConfig.defaults();
-        c.sanitize();
+        MarktConfig c = MarktDefaults.defaults();
+        MarktConfigCheck.sanitize(c);
         for (int d = 1; d <= 24; d++) assertNotNull(c.advent(d), "Tag " + d);
         assertNull(c.advent(25));
     }

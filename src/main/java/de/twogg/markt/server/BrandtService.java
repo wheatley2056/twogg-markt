@@ -6,6 +6,7 @@ import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.compat.FarmweltCompat;
 import de.twogg.markt.core.Laden;
+import de.twogg.markt.core.LagerConfig;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.net.Payloads;
 import de.twogg.markt.net.Views;
@@ -46,7 +47,7 @@ public final class BrandtService {
 
     /** Brandts Laden, wenn er da und geöffnet ist, sonst {@code null}. */
     static Laden lager() {
-        MarktConfig.Lager c = MarktRuntime.config().lager;
+        LagerConfig c = MarktRuntime.config().lager;
         if (c == null || !c.enabled) return null;
         Laden l = MarktRuntime.data().laeden.get(c.laden);
         return l == null || !l.open ? null : l;

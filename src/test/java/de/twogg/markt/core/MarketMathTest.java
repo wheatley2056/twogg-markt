@@ -78,7 +78,7 @@ class MarketMathTest {
 
     @Test
     void pickDrawsDistinctTemplates() {
-        List<MarktConfig.JobTemplate> pool = MarktConfig.winterlandJobPool();
+        List<MarktConfig.JobTemplate> pool = MarktDefaults.winterlandJobPool();
         List<MarktConfig.JobTemplate> got = MarketMath.pick(pool, 4, new Random(42), t -> t.weight);
         assertEquals(4, got.size());
         Set<String> titles = new HashSet<>();
@@ -141,7 +141,7 @@ class MarketMathTest {
                  "buyer": {"items": [{"item": ""}, {"item": "minecraft:coal", "bundle": 0, "price": -1}]},
                  "jobs": {"pool": [null, {"item": "minecraft:apple", "count": 0, "reward": 0}]},
                  "snow": null}""", MarktConfig.class);
-        c.sanitize();
+        MarktConfigCheck.sanitize(c);
         assertEquals(1, c.stalls.periodMinutes);
         assertEquals(100, c.stalls.buybackPercent);
         assertEquals(0, c.shop.feePercent);
@@ -157,8 +157,8 @@ class MarketMathTest {
 
     @Test
     void defaultsAreSane() {
-        MarktConfig c = MarktConfig.defaults();
-        c.sanitize();
+        MarktConfig c = MarktDefaults.defaults();
+        MarktConfigCheck.sanitize(c);
         assertFalse(c.buyer.items.isEmpty());
         assertTrue(c.jobs.pool.isEmpty(), "seit 0.6.0 ohne Beispielaufträge");
         assertFalse(c.lager.items.isEmpty());

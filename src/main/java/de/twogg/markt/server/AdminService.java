@@ -5,6 +5,8 @@ import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.Box;
 import de.twogg.markt.core.Job;
 import de.twogg.markt.core.MarketMath;
+import de.twogg.markt.core.MarktDefaults;
+import de.twogg.markt.core.MarktConfigCheck;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.core.Plot;
@@ -412,7 +414,7 @@ public final class AdminService {
             case "advent_default" -> {
                 int day = act.count;
                 if (day < 0 || day > 24) throw err("Türchen 1 bis 24 (0 = alle).");
-                c.resetAdvent(day);
+                MarktDefaults.resetAdvent(c, day);
                 MarktRuntime.saveConfig();
                 return day == 0 ? "Alle 24 Türchen auf die Vorlage zurückgesetzt." : "Türchen " + day + " auf die Vorlage zurückgesetzt.";
             }
@@ -550,7 +552,7 @@ public final class AdminService {
             case "defaultMinutes" -> c.event.defaultMinutes = (int) v;
             default -> throw err("Unbekannte Einstellung " + key + ".");
         }
-        c.sanitize();
+        MarktConfigCheck.sanitize(c);
         return "Einstellung gespeichert.";
     }
 }

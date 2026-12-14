@@ -29,8 +29,8 @@ class MigrationTest {
         MarktConfig c = GSON.fromJson(OLD_CONFIG, MarktConfig.class);
         assertEquals(0, c.configVersion);
         assertNull(c.lager);
-        List<String> log = c.migrate();
-        c.sanitize();
+        List<String> log = MarktConfigCheck.migrate(c);
+        MarktConfigCheck.sanitize(c);
         assertEquals(MarktConfig.VERSION, c.configVersion);
         assertNotNull(c.lager);
         assertEquals(107, c.lager.items.size());
@@ -41,31 +41,31 @@ class MigrationTest {
         assertEquals(1, c.event.adventDays.size(), "Adventskalender bleibt unangetastet");
         assertTrue(log.stream().anyMatch(l -> l.contains("3 Beispielaufträge")), log.toString());
         // zweites Mal: nichts mehr zu tun
-        assertTrue(c.migrate().isEmpty());
+        assertTrue(MarktConfigCheck.migrate(c).isEmpty());
         // Speichern und wieder laden: bleibt bei Version 2, Lager bleibt
         MarktConfig again = GSON.fromJson(GSON.toJson(c), MarktConfig.class);
-        assertTrue(again.migrate().isEmpty());
+        assertTrue(MarktConfigCheck.migrate(again).isEmpty());
         assertEquals(107, again.lager.items.size());
     }
 
     @Test
     void ownLagerInAnOldFileIsKept() {
         MarktConfig c = GSON.fromJson("{\"lager\": {\"laden\": \"brandt\", \"items\": [{\"item\": \"minecraft:coal\", \"price\": 1}]}}", MarktConfig.class);
-        c.migrate();
-        c.sanitize();
+        MarktConfigCheck.migrate(c);
+        MarktConfigCheck.sanitize(c);
         assertEquals("brandt", c.lager.laden);
         assertEquals(1, c.lager.items.size());
     }
 
     @Test
     void freshDefaultsNeedNoMigrationAndHaveNoSampleJobs() {
-        MarktConfig c = MarktConfig.defaults();
+        MarktConfig c = MarktDefaults.defaults();
         assertEquals(MarktConfig.VERSION, c.configVersion);
         assertTrue(c.jobs.pool.isEmpty(), "Auftragsbrett startet leer");
-        assertTrue(c.migrate().isEmpty());
-        assertEquals(16, MarktConfig.winterlandJobPool().size());
-        assertTrue(MarktConfig.isSampleJob("Fisch für die Fischbude", "minecraft:cod"));
-        assertFalse(MarktConfig.isSampleJob("Fisch für die Fischbude", "minecraft:salmon"));
+        assertTrue(MarktConfigCheck.migrate(c).isEmpty());
+        assertEquals(16, MarktDefaults.winterlandJobPool().size());
+        assertTrue(MarktDefaults.isSampleJob("Fisch für die Fischbude", "minecraft:cod"));
+        assertFalse(MarktDefaults.isSampleJob("Fisch für die Fischbude", "minecraft:salmon"));
     }
 
     /** Weltdaten wie auf dem Server: vier Marktaufträge aus der Vorlage, dazu hier ein Spieler- und ein eigener Marktauftrag. */
@@ -90,7 +90,7 @@ class MigrationTest {
     void oldDataLosesSampleJobsAndInfiniteStockOnly() {
         MarktData d = GSON.fromJson(OLD_DATA, MarktData.class);
         d.sanitize();
-        MarktConfig c = MarktConfig.defaults();
+        MarktConfig c = MarktDefaults.defaults();
         List<String> log = d.migrate(c);
         assertEquals(MarktData.VERSION, d.version);
         assertEquals(List.of("m40", "s7"), d.jobs.stream().map(j -> j.id).toList(), "eigener Marktauftrag und Spielerauftrag bleiben");
@@ -109,7 +109,7 @@ class MigrationTest {
     void disabledLagerKeepsTheShop() {
         MarktData d = GSON.fromJson(OLD_DATA, MarktData.class);
         d.sanitize();
-        MarktConfig c = MarktConfig.defaults();
+        MarktConfig c = MarktDefaults.defaults();
         c.lager.enabled = false;
         d.migrate(c);
         assertEquals(1, d.laeden.get("materiallager").sells.size());
@@ -123,12 +123,12 @@ class MigrationTest {
                 {"configVersion": 3, "werkstatt": {}, "tierheim": {},
                  "lager": {"spread": 0.4, "items": [{"item": "minecraft:enchanted_book", "price": 5, "spread": 0.4}]},
                  "event": {"music": false, "bossbar": false}}""";
-        List<String> added = MarktConfig.missingKeys(com.google.gson.JsonParser.parseString(raw).getAsJsonObject());
+        List<String> added = MarktConfigCheck.missingKeys(com.google.gson.JsonParser.parseString(raw).getAsJsonObject());
         assertEquals(1, added.size(), added.toString());
         assertTrue(added.getFirst().contains("saleCapPerPair"));
         MarktConfig c = GSON.fromJson(raw, MarktConfig.class);
-        assertTrue(c.migrate().isEmpty(), "kein Versionswechsel");
-        c.sanitize();
+        assertTrue(MarktConfigCheck.migrate(c).isEmpty(), "kein Versionswechsel");
+        MarktConfigCheck.sanitize(c);
         assertEquals(20.0, c.event.saleCapPerPair, 0);
         // so schreibt Store die Datei zurück
         String out = de.twogg.markt.data.Store.GSON.toJson(c);
@@ -138,15 +138,15 @@ class MigrationTest {
         assertFalse(back.event.music);
         assertFalse(back.event.bossbar);
         assertEquals(20.0, back.event.saleCapPerPair, 0);
-        assertTrue(MarktConfig.missingKeys(com.google.gson.JsonParser.parseString(out).getAsJsonObject()).isEmpty(), "danach nichts mehr");
+        assertTrue(MarktConfigCheck.missingKeys(com.google.gson.JsonParser.parseString(out).getAsJsonObject()).isEmpty(), "danach nichts mehr");
         // eigener Wert bleibt; Unsinn wird repariert
         MarktConfig own = GSON.fromJson("{\"event\": {\"saleCapPerPair\": 7.5}}", MarktConfig.class);
-        own.sanitize();
+        MarktConfigCheck.sanitize(own);
         assertEquals(7.5, own.event.saleCapPerPair, 0);
         MarktConfig neg = GSON.fromJson("{\"event\": {\"saleCapPerPair\": -3}}", MarktConfig.class);
-        neg.sanitize();
+        MarktConfigCheck.sanitize(neg);
         assertEquals(0, neg.event.saleCapPerPair, 0);
         // Abschnitte von 0.6.1.s1/s2 werden wie bisher erkannt
-        assertEquals(3, MarktConfig.missingKeys(new com.google.gson.JsonObject()).size());
+        assertEquals(3, MarktConfigCheck.missingKeys(new com.google.gson.JsonObject()).size());
     }
 }

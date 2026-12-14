@@ -5,6 +5,7 @@ import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.content.TierAussehen;
+import de.twogg.markt.core.TierheimConfig;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.Restock;
 import de.twogg.markt.core.Tierheim;
@@ -79,7 +80,7 @@ public final class TierheimService {
 
     public enum Mode { KONTO, BAR }
 
-    static MarktConfig.Tierheim cfg() {
+    static TierheimConfig cfg() {
         return MarktRuntime.config().tierheim;
     }
 
@@ -183,7 +184,7 @@ public final class TierheimService {
 
     /** Warum der Spieler gerade nicht adoptieren darf, sonst {@code null}. */
     private static String blocker(ServerPlayer p) {
-        MarktConfig.Tierheim c = cfg();
+        TierheimConfig c = cfg();
         Tierheim.Halter h = find(p.getUUID());
         Tierheim.Block b = Tierheim.blocker(h, week(), c.perWeek, c.maxPets);
         if (b == Tierheim.Block.FULL) {
@@ -214,7 +215,7 @@ public final class TierheimService {
             p.sendSystemMessage(Component.literal("Das Tierheim ist gerade geschlossen.").withStyle(ChatFormatting.GRAY));
             return;
         }
-        MarktConfig.Tierheim c = cfg();
+        TierheimConfig c = cfg();
         Tierheim.Halter h = find(p.getUUID());
         p.sendSystemMessage(Component.literal("— " + c.npc + "s Tierheim —").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         if (intro) {
@@ -305,7 +306,7 @@ public final class TierheimService {
             choose(p, a.key);
             return;
         }
-        MarktConfig.Tierheim c = cfg();
+        TierheimConfig c = cfg();
         GlobalPos at = WerkstattService.npcAt(p.getUUID());
         if (c.onlyAtNpc && (at == null || !nearNpc(p))) {
             NPC.fail(p, "Aussuchen kannst du nur bei mir – sprich mich an.");
@@ -676,7 +677,7 @@ public final class TierheimService {
 
     /** Reiter „Tierheim“ in Brandts Fenster. */
     static de.twogg.markt.net.Views.TierheimInfo info(ServerPlayer p) {
-        MarktConfig.Tierheim c = cfg();
+        TierheimConfig c = cfg();
         var out = new de.twogg.markt.net.Views.TierheimInfo();
         Tierheim.Halter h = find(p.getUUID());
         out.pets = h == null ? 0 : h.tiere.size();

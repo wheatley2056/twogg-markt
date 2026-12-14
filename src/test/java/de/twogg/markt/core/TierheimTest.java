@@ -33,7 +33,7 @@ class TierheimTest {
 
     @Test
     void defaultPricesAndArten() {
-        MarktConfig.Tierheim c = new MarktConfig.Tierheim();
+        TierheimConfig c = new TierheimConfig();
         assertEquals(200, Tierheim.tenths(c.art(Art.KATZE).price));
         assertEquals(300, Tierheim.tenths(c.art(Art.HUND).price));
         assertEquals(200, Tierheim.tenths(c.art(Art.PAPAGEI).price));
@@ -214,15 +214,15 @@ class TierheimTest {
         Gson g = new Gson();
         // Datei von 0.6.1.s1: kein Abschnitt „tierheim“ → Standardwerte
         MarktConfig c = g.fromJson("{\"configVersion\":2,\"werkstatt\":{}}", MarktConfig.class);
-        c.sanitize();
+        MarktConfigCheck.sanitize(c);
         assertNotNull(c.tierheim);
         assertEquals(6, c.tierheim.arten.size());
         assertEquals(30.0, c.tierheim.art(Art.HUND).price);
         // halber Abschnitt mit Unsinn
         c = g.fromJson("{\"tierheim\":{\"perWeek\":0,\"maxPets\":99,\"offerSeconds\":5,\"weekTime\":\"x\",\"zone\":\"Mars/Olymp\",\"npc\":\"\","
                 + "\"arten\":{\"katze\":{\"price\":25.04},\"hund\":{\"price\":-3,\"enabled\":false},\"drache\":{\"price\":1},\"hase\":null}}}", MarktConfig.class);
-        c.sanitize();
-        MarktConfig.Tierheim t = c.tierheim;
+        MarktConfigCheck.sanitize(c);
+        TierheimConfig t = c.tierheim;
         assertEquals(1, t.perWeek);
         assertEquals(20, t.maxPets);
         assertEquals(30, t.offerSeconds);

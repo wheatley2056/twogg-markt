@@ -184,7 +184,7 @@ class StockMathTest {
     void buyerDefaultsNeverPayMoreThanTheShippedStoreCharges() throws Exception {
         JsonObject root = JsonParser.parseString(Files.readString(Path.of("beispiele/materiallager.json"))).getAsJsonObject();
         int compared = 0;
-        for (MarktConfig.BuyerItem bi : MarktConfig.defaults().buyer.items) {
+        for (MarktConfig.BuyerItem bi : MarktDefaults.defaults().buyer.items) {
             for (var el : root.getAsJsonArray("waren")) {
                 JsonObject o = el.getAsJsonObject();
                 if (!o.has("item")) continue;

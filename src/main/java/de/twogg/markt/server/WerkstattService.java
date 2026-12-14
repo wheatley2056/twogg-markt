@@ -3,6 +3,7 @@ package de.twogg.markt.server;
 import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
+import de.twogg.markt.core.WerkstattConfig;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.Uuids;
 import de.twogg.markt.core.Werkstatt;
@@ -47,7 +48,7 @@ public final class WerkstattService {
 
     public enum Mode { KONTO, BAR, MARKE }
 
-    static MarktConfig.Werkstatt cfg() {
+    static WerkstattConfig cfg() {
         return MarktRuntime.config().werkstatt;
     }
 
@@ -184,7 +185,7 @@ public final class WerkstattService {
             p.sendSystemMessage(Component.literal("Die Werkstatt ist gerade geschlossen.").withStyle(ChatFormatting.GRAY));
             return;
         }
-        MarktConfig.Werkstatt c = cfg();
+        WerkstattConfig c = cfg();
         long now = MarktRuntime.now();
         Werkstatt.Kunde k = find(p.getUUID());
         p.sendSystemMessage(Component.literal("— " + c.npc + "s Werkstatt —").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
@@ -258,7 +259,7 @@ public final class WerkstattService {
             NPC.fail(p, "Die Werkstatt ist gerade geschlossen.");
             return;
         }
-        MarktConfig.Werkstatt c = cfg();
+        WerkstattConfig c = cfg();
         ItemStack s = p.getMainHandItem();
         String err = check(s);
         if (err != null) {
@@ -320,7 +321,7 @@ public final class WerkstattService {
             out.fail("Die Werkstatt ist gerade geschlossen.");
             return false;
         }
-        MarktConfig.Werkstatt c = cfg();
+        WerkstattConfig c = cfg();
         if (c.onlyAtNpc && !nearNpc(p)) {
             out.fail("Abgeben geht nur bei mir " + place() + ".");
             return false;
@@ -482,7 +483,7 @@ public final class WerkstattService {
 
     /** Reiter „Werkstatt“ in Brandts Fenster: beschädigte Teile im Inventar mit Preis, Aufträge, Marken. */
     static de.twogg.markt.net.Views.WerkstattInfo info(ServerPlayer p) {
-        MarktConfig.Werkstatt c = cfg();
+        WerkstattConfig c = cfg();
         var out = new de.twogg.markt.net.Views.WerkstattInfo();
         out.maxOrders = c.maxOrders;
         out.minutes = c.minutes;

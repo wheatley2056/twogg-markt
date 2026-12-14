@@ -3,6 +3,8 @@ package de.twogg.markt.data;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import de.twogg.markt.TwoggMarkt;
+import de.twogg.markt.core.MarktConfigCheck;
+import de.twogg.markt.core.MarktDefaults;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
 import net.fabricmc.loader.api.FabricLoader;
@@ -34,7 +36,7 @@ public final class Store {
         Path f = configFile();
         try {
             if (!Files.exists(f)) {
-                MarktConfig c = MarktConfig.defaults();
+                MarktConfig c = MarktDefaults.defaults();
                 saveConfig(c);
                 return c;
             }
@@ -44,11 +46,11 @@ public final class Store {
             // Seit 0.6.1.s1: Abschnitt „werkstatt“ fehlt in älteren Dateien – Standardwerte gelten, Datei wird ergänzt
             // Seit 0.6.1.s2: ebenso Abschnitt „tierheim“ (Brandts Tierheim); seit 0.7.1.s1 „event.saleCapPerPair“
             com.google.gson.JsonObject top = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
-            java.util.List<String> added = MarktConfig.missingKeys(top);
+            java.util.List<String> added = MarktConfigCheck.missingKeys(top);
             // Seit 0.6.0: Datei von vor 0.6.0 einmal hochziehen (Brandts Lager, Auftrags-Pool), Original als Kopie behalten
             int from = c.configVersion;
-            java.util.List<String> migrated = c.migrate();
-            c.sanitize();
+            java.util.List<String> migrated = MarktConfigCheck.migrate(c);
+            MarktConfigCheck.sanitize(c);
             if (!migrated.isEmpty()) {
                 // Kopie vor der Umstellung: vor 0.6.0 (Version 0/1) bzw. vor 0.7.0.s1 (Version 2)
                 keepCopy(f, from < 2 ? MIGRATION_SUFFIX : MIGRATION_SUFFIX_S1);

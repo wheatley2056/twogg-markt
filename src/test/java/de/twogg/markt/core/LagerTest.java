@@ -15,18 +15,18 @@ import org.junit.jupiter.api.Test;
 
 /** Brandts Lager (seit 0.6.0): Warenliste, Preise, Wochenbestand für 42 Spieler, Ankauf mit Obergrenze, keine Geldpumpe. */
 class LagerTest {
-    private static final MarktConfig.Lager LAGER = MarktConfig.defaultLager();
+    private static final LagerConfig LAGER = MarktDefaults.defaultLager();
 
-    private static MarktConfig.LagerItem get(String id) {
-        for (MarktConfig.LagerItem i : LAGER.items) if (i.item.equals(id) && i.stack == null) return i;
-        for (MarktConfig.LagerItem i : LAGER.items) if (i.stack != null && i.stack.toString().contains(id)) return i;
+    private static LagerItem get(String id) {
+        for (LagerItem i : LAGER.items) if (i.item.equals(id) && i.stack == null) return i;
+        for (LagerItem i : LAGER.items) if (i.stack != null && i.stack.toString().contains(id)) return i;
         fail("fehlt: " + id);
         return null;
     }
 
     /** Coins je Stück beim Wochenbestand. */
     private static double perPiece(String id) {
-        MarktConfig.LagerItem i = get(id);
+        LagerItem i = get(id);
         return i.price / i.unit;
     }
 
@@ -34,7 +34,7 @@ class LagerTest {
     void containsExactlyTheRequestedList() {
         assertEquals(107, LAGER.items.size());
         Set<String> keys = new HashSet<>();
-        for (MarktConfig.LagerItem i : LAGER.items) assertTrue(keys.add(i.item + i.stack), "doppelt: " + i);
+        for (LagerItem i : LAGER.items) assertTrue(keys.add(i.item + i.stack), "doppelt: " + i);
         for (String c : new String[]{"white", "light_gray", "gray", "black", "brown", "red", "orange", "yellow", "lime", "green", "cyan",
                 "light_blue", "blue", "purple", "magenta", "pink"}) get("minecraft:" + c + "_dye");
         for (String t : new String[]{"oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak"}) {
@@ -47,7 +47,7 @@ class LagerTest {
                 "minecraft:piglin_banner_pattern", "minecraft:lava_bucket"}) get(m);
         // Verzauberungsbücher mit Datenkomponente
         for (String e : new String[]{"\"minecraft:mending\":1", "\"minecraft:unbreaking\":3", "\"minecraft:efficiency\":4", "\"minecraft:swift_sneak\":3"}) {
-            MarktConfig.LagerItem b = get(e);
+            LagerItem b = get(e);
             assertEquals("minecraft:enchanted_book", b.stack.getAsJsonObject().get("id").getAsString());
             assertNotNull(b.stack.getAsJsonObject().getAsJsonObject("components").get("minecraft:stored_enchantments"));
         }
@@ -71,13 +71,13 @@ class LagerTest {
         assertTrue(perPiece("minecraft:end_stone") > perPiece("minecraft:cobblestone"));
         assertTrue(perPiece("minecraft:cobblestone") > perPiece("minecraft:dirt"));
         // Massenware: ein Stack kostet höchstens eine Arbeitsstunde (1,5 WLC Stundenlohn)
-        for (MarktConfig.LagerItem i : LAGER.items) if (i.unit == 64) assertTrue(i.price <= 1.5 * 2, i + ": " + i.price);
+        for (LagerItem i : LAGER.items) if (i.unit == 64) assertTrue(i.price <= 1.5 * 2, i + ": " + i.price);
     }
 
     /** 42 Spieler: Von allem, was weniger als 2 WLC je Einheit kostet, gibt es pro Woche mindestens eine Einheit je Spieler. */
     @Test
     void weeklyStockIsSizedFor42Players() {
-        for (MarktConfig.LagerItem i : LAGER.items) {
+        for (LagerItem i : LAGER.items) {
             assertEquals(0, i.weekly % i.unit, i + ": Wochenbestand in ganzen Einheiten");
             long units = i.weekly / i.unit;
             if (i.price < 2.0) assertTrue(units >= 42, i + ": nur " + units + " Einheiten");
@@ -89,24 +89,24 @@ class LagerTest {
     /** Im Fenster steht beim Wochenbestand genau der Preis aus der Config (bzw. knapp darunter, wenn er sich nicht treffen lässt). */
     @Test
     void shownPriceAtWeeklyStockIsTheConfiguredPrice() {
-        for (MarktConfig.LagerItem i : LAGER.items) {
+        for (LagerItem i : LAGER.items) {
             long cap = i.capacity(LAGER.capacityFactor), b = i.baseTenths(LAGER.capacityFactor);
             long shown = StockMath.nextSellPrice(b, i.weekly, i.weekly, cap, i.unit), want = MarketMath.tenths(i.price);
             assertTrue(shown <= want && shown >= want - 1, i + ": " + shown + " statt " + want);
             assertTrue(StockMath.nextSellPrice(b + 1, i.weekly, i.weekly, cap, i.unit) > want, i + ": größter passender Grundpreis");
         }
-        MarktConfig.LagerItem cobble = get("minecraft:cobblestone");
+        LagerItem cobble = get("minecraft:cobblestone");
         assertEquals(4, StockMath.nextSellPrice(cobble.baseTenths(2), cobble.weekly, cobble.weekly, cobble.capacity(2), 64), "Bruchstein 0,4");
     }
 
     @Test
     void capacityIsDoubleTheWeeklyStockInWholeUnits() {
-        for (MarktConfig.LagerItem i : LAGER.items) {
+        for (LagerItem i : LAGER.items) {
             long cap = i.capacity(LAGER.capacityFactor);
             assertEquals(2 * i.weekly, cap, i.toString());
             assertEquals(0, cap % i.unit);
         }
-        MarktConfig.LagerItem x = new MarktConfig.LagerItem("minecraft:coal", "", 32, 1, 100);
+        LagerItem x = new LagerItem("minecraft:coal", "", 32, 1, 100);
         assertEquals(224, x.capacity(2.0), "200 → auf ganze 32er aufgerundet");
         x.capacity = 50;
         assertEquals(160, x.capacity(2.0), "eigener Lagerplatz, aber mindestens Soll + eine Einheit");
@@ -117,7 +117,7 @@ class LagerTest {
     /** Verkaufen füllt das Lager nur bis zum Lagerplatz, jede weitere Einheit bringt weniger; dann ist Schluss. */
     @Test
     void sellingToBrandtStopsAtTheCap() {
-        MarktConfig.LagerItem m = get("\"minecraft:mending\":1");
+        LagerItem m = get("\"minecraft:mending\":1");
         long base = m.baseTenths(LAGER.capacityFactor), cap = m.capacity(LAGER.capacityFactor), target = m.weekly;
         int n = StockMath.buyable(base, target, target, cap, LAGER.spread, 1, 100);
         assertEquals(cap - target, n, "nur bis Lagerplatz " + cap);
@@ -129,7 +129,7 @@ class LagerTest {
         }
         assertEquals(0, StockMath.buyable(base, cap, target, cap, LAGER.spread, 1, 100), "voll → nimmt nichts mehr");
         // Rückkauf immer unter dem Verkaufspreis
-        for (MarktConfig.LagerItem i : LAGER.items) {
+        for (LagerItem i : LAGER.items) {
             long b = i.baseTenths(LAGER.capacityFactor), c = i.capacity(LAGER.capacityFactor);
             assertTrue(StockMath.nextBuyPrice(b, i.weekly, i.weekly, c, LAGER.spread, i.unit) < StockMath.nextSellPrice(b, i.weekly, i.weekly, c, i.unit), i.toString());
         }
@@ -143,7 +143,7 @@ class LagerTest {
     void noRoundTripPaysForTheDefaultLager() {
         Random rnd = new Random(7);
         int checked = 0;
-        for (MarktConfig.LagerItem i : LAGER.items) {
+        for (LagerItem i : LAGER.items) {
             long base = i.baseTenths(LAGER.capacityFactor), cap = i.capacity(LAGER.capacityFactor), target = i.weekly;
             int u = i.unit;
             for (double sp : new double[]{LAGER.spread, StockMath.MAX_SPREAD}) {
@@ -172,7 +172,7 @@ class LagerTest {
     /** Ankaufstelle der Vorlage zahlt je Stück nie mehr, als Brandt mindestens verlangt (auch Roherz → Barren). */
     @Test
     void buyerDefaultsNeverUndercutBrandt() {
-        MarktConfig c = MarktConfig.defaults();
+        MarktConfig c = MarktDefaults.defaults();
         assertEquals(List.of(), LagerCheck.buyerConflicts(c));
         // die Prüfung schlägt an, wenn jemand den Ankauf hochsetzt
         c.buyerItem("minecraft:iron_ingot").price = 1.0;
@@ -180,13 +180,13 @@ class LagerTest {
         assertEquals(1, w.size(), w.toString());
         assertTrue(w.getFirst().startsWith("minecraft:raw_iron"), w.getFirst());
         // Kerzen (Faden + Honigwabe) bringen an der Ankaufstelle nicht mehr, als die Zutaten bei Brandt mindestens kosten
-        MarktConfig.LagerItem s = get("minecraft:string"), h = get("minecraft:honeycomb");
+        LagerItem s = get("minecraft:string"), h = get("minecraft:honeycomb");
         double candle = cheapest(s) + cheapest(h);
         MarktConfig.BuyerItem bi = c.buyerItem("minecraft:candle");
         assertTrue(MarketMath.tenths(bi.price) / (double) bi.bundle <= candle, "Kerze " + candle);
     }
 
-    private static double cheapest(MarktConfig.LagerItem i) {
+    private static double cheapest(LagerItem i) {
         return StockMath.cheapestSell(i.baseTenths(LAGER.capacityFactor), i.weekly, i.capacity(LAGER.capacityFactor), i.unit) / (double) i.unit;
     }
 
@@ -196,7 +196,7 @@ class LagerTest {
                 {"configVersion": 2, "lager": {"laden": "Brandt Lager!", "restockDay": "Sonntag", "restockTime": "xx", "zone": "Mond",
                  "spread": 3, "capacityFactor": 0,
                  "items": [null, {"item": ""}, {"item": "minecraft:coal", "unit": 0, "price": -1, "weekly": -5}]}}""", MarktConfig.class);
-        c.sanitize();
+        MarktConfigCheck.sanitize(c);
         assertEquals("materiallager", c.lager.laden);
         assertEquals("SUNDAY", c.lager.restockDay);
         assertEquals("06:00", c.lager.restockTime);
@@ -204,17 +204,17 @@ class LagerTest {
         assertEquals(StockMath.MAX_SPREAD, c.lager.spread);
         assertEquals(1, c.lager.capacityFactor);
         assertEquals(1, c.lager.items.size());
-        MarktConfig.LagerItem i = c.lager.items.getFirst();
+        LagerItem i = c.lager.items.getFirst();
         assertEquals(1, i.unit);
         assertEquals(0.1, i.price);
         assertEquals(0, i.weekly);
         // Gson übernimmt Stapel-JSON und schreibt ihn wieder
-        String json = new com.google.gson.Gson().toJson(MarktConfig.defaults());
+        String json = new com.google.gson.Gson().toJson(MarktDefaults.defaults());
         MarktConfig back = new com.google.gson.Gson().fromJson(json, MarktConfig.class);
-        back.sanitize();
+        MarktConfigCheck.sanitize(back);
         assertEquals(107, back.lager.items.size());
         Map<String, Integer> books = new HashMap<>();
-        for (MarktConfig.LagerItem x : back.lager.items) if (x.stack != null) books.merge(x.item, 1, Integer::sum);
+        for (LagerItem x : back.lager.items) if (x.stack != null) books.merge(x.item, 1, Integer::sum);
         assertEquals(Map.of("minecraft:enchanted_book", 4), books);
     }
 }

@@ -2,6 +2,8 @@ package de.twogg.markt;
 
 import de.twogg.economy.api.Economy;
 import de.twogg.markt.core.MarketMath;
+import de.twogg.markt.core.MarktDefaults;
+import de.twogg.markt.core.MarktConfigCheck;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.data.Store;
@@ -20,7 +22,7 @@ import java.time.LocalDate;
 /** Laufender Zustand des Markts: Einstellungen, Weltdaten, Takt, Speichern. Alles im Server-Thread. */
 public final class MarktRuntime {
     private static MinecraftServer server;
-    private static MarktConfig config = MarktConfig.defaults();
+    private static MarktConfig config = MarktDefaults.defaults();
     private static MarktData data = new MarktData();
     private static boolean dirty;
     private static boolean saveSoon;
@@ -31,7 +33,7 @@ public final class MarktRuntime {
     public static void start(MinecraftServer s) {
         server = s;
         MarktConfig c = Store.loadConfig();
-        config = c == null ? MarktConfig.defaults() : c;
+        config = c == null ? MarktDefaults.defaults() : c;
         data = Store.loadData(dir());
         // Seit 0.6.0: Weltdaten einmal umstellen (Beispielaufträge, unbegrenzter Vorrat in Brandts Lager), vorher Kopie
         if (data.version < MarktData.VERSION) {
@@ -115,7 +117,7 @@ public final class MarktRuntime {
 
     /** Einstellungen ändern (Admin-Fenster) und schreiben. */
     public static void saveConfig() {
-        config.sanitize();
+        MarktConfigCheck.sanitize(config);
         Store.saveConfig(config);
     }
 

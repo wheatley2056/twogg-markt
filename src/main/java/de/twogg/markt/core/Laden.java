@@ -9,7 +9,7 @@ import java.util.List;
  * Server-Laden (seit 0.4.0), kein Stand. Geöffnet wird er per Befehl ({@code /markt laden oeffnen <id> <spieler>}),
  * z. B. von einem Storyteller-NPC aus. Er verkauft zu festen Preisen ohne Bestand ({@link #sells}), kauft an
  * ({@link #buys}) und führt Waren mit Lagerbestand ({@link #waren}, seit 0.5.0). Brandts Lager (seit 0.6.0, siehe
- * {@link MarktConfig.Lager}) hat nur Waren mit Bestand.
+ * {@link LagerConfig}) hat nur Waren mit Bestand.
  */
 public final class Laden {
     public String id = "";

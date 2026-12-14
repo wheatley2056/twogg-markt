@@ -23,7 +23,7 @@ public final class LagerCheck {
     public static List<String> buyerConflicts(MarktConfig c) {
         List<String> out = new ArrayList<>();
         if (c.lager == null || c.buyer == null) return out;
-        for (MarktConfig.LagerItem it : c.lager.items) {
+        for (LagerItem it : c.lager.items) {
             if (it.stack != null) continue;
             long base = it.baseTenths(c.lager.capacityFactor);
             long cap = it.capacity(c.lager.capacityFactor), target = Math.min(cap, it.weekly);

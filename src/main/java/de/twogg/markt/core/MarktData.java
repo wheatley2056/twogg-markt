@@ -82,7 +82,7 @@ public final class MarktData {
             // NaN/unendlich aus Hand-Edits ließe das Speichern scheitern; Ankauf höchstens 0,95 × Preis (seit 0.5.2)
             l.spread = Double.isFinite(l.spread) ? StockMath.spread(l.spread) : 0.6;
             l.waren.removeIf(java.util.Objects::isNull);
-            for (Laden.Ware w : l.waren) w.spread = MarktConfig.wareSpread(w.spread);
+            for (Laden.Ware w : l.waren) w.spread = MarktConfigCheck.wareSpread(w.spread);
         }
         if (zones == null) zones = new LinkedHashMap<>();
         if (jobs == null) jobs = new ArrayList<>();
@@ -169,9 +169,9 @@ public final class MarktData {
         List<String> out = new ArrayList<>();
         if (version >= VERSION) return out;
         int before = jobs.size();
-        jobs.removeIf(j -> j.system && (j.poster == null || j.poster.isBlank()) && MarktConfig.isSampleJob(j.title, j.item));
+        jobs.removeIf(j -> j.system && (j.poster == null || j.poster.isBlank()) && MarktDefaults.isSampleJob(j.title, j.item));
         if (jobs.size() < before) out.add((before - jobs.size()) + " Beispielaufträge vom Auftragsbrett entfernt (Spieleraufträge bleiben).");
-        MarktConfig.Lager lc = cfg == null ? null : cfg.lager;
+        LagerConfig lc = cfg == null ? null : cfg.lager;
         Laden l = lc == null || !lc.enabled ? null : laeden.get(lc.laden);
         if (l != null && (!l.sells.isEmpty() || !l.buys.isEmpty())) {
             out.add("Brandts Lager „" + l.id + "“: " + l.sells.size() + " Verkaufszeilen mit unbegrenztem Vorrat und " + l.buys.size()
