@@ -109,7 +109,23 @@ public final class MarktConfigCheck {
         sanitizeWerkstatt(c.werkstatt);
         if (c.tierheim == null) c.tierheim = new TierheimConfig();
         sanitizeTierheim(c.tierheim);
-        Event e = c.event;
+        sanitizeEvent(c.event);
+        if (c.title == null || c.title.isBlank()) c.title = "Weihnachtsmarkt";
+        if (c.subtitle == null) c.subtitle = "";
+        if (c.accent == null) c.accent = "#EE5A4F";
+        sanitizeStalls(c.stalls);
+        c.shop.feePercent = clamp(c.shop.feePercent, 0, 100);
+        c.shop.maxOffers = Math.max(1, Math.min(48, c.shop.maxOffers));
+        c.shop.maxPrice = Math.max(0.1, c.shop.maxPrice);
+        c.shop.counterPrice = Math.max(0, c.shop.counterPrice);
+        sanitizeBuyer(c.buyer);
+        sanitizeJobs(c.jobs);
+        c.snow.blocksPerPay = Math.max(1, c.snow.blocksPerPay);
+        c.snow.pay = Math.max(0, c.snow.pay);
+        c.snow.dailyMax = Math.max(0, c.snow.dailyMax);
+    }
+
+    private static void sanitizeEvent(Event e) {
         if (e.schedule == null) e.schedule = new ArrayList<>();
         if (e.announceMinutes == null) e.announceMinutes = new ArrayList<>();
         if (e.lotteryShares == null || e.lotteryShares.isEmpty()) e.lotteryShares = new ArrayList<>(List.of(100.0));
@@ -135,49 +151,48 @@ public final class MarktConfigCheck {
         e.musicVolume = (float) clamp(e.musicVolume, 0, 4);
         e.musicPauseSeconds = Math.max(0, e.musicPauseSeconds);
         e.musicTicksPerEighth = Math.max(1, Math.min(20, e.musicTicksPerEighth));
-        if (c.title == null || c.title.isBlank()) c.title = "Weihnachtsmarkt";
-        if (c.subtitle == null) c.subtitle = "";
-        if (c.accent == null) c.accent = "#EE5A4F";
-        c.stalls.periodMinutes = Math.max(1, c.stalls.periodMinutes);
-        if (c.stalls.periodName == null || c.stalls.periodName.isBlank()) c.stalls.periodName = "Tag";
-        if (c.stalls.periodNamePlural == null || c.stalls.periodNamePlural.isBlank()) c.stalls.periodNamePlural = c.stalls.periodName;
-        c.stalls.maxPerPlayer = Math.max(0, c.stalls.maxPerPlayer);
-        c.stalls.maxHelpers = Math.max(0, c.stalls.maxHelpers);
-        c.stalls.buybackPercent = clamp(c.stalls.buybackPercent, 0, 100);
-        c.stalls.rentRefundPercent = clamp(c.stalls.rentRefundPercent, 0, 100);
-        c.stalls.maxVolume = Math.max(1, c.stalls.maxVolume);
-        c.shop.feePercent = clamp(c.shop.feePercent, 0, 100);
-        c.shop.maxOffers = Math.max(1, Math.min(48, c.shop.maxOffers));
-        c.shop.maxPrice = Math.max(0.1, c.shop.maxPrice);
-        c.shop.counterPrice = Math.max(0, c.shop.counterPrice);
-        c.buyer.recoverMinutes = Math.max(1, c.buyer.recoverMinutes);
-        c.buyer.minFactor = clamp(c.buyer.minFactor, 0, 1);
-        if (c.buyer.items == null) c.buyer.items = new ArrayList<>();
-        c.buyer.items.removeIf(i -> i == null || i.item == null || i.item.isBlank());
-        for (BuyerItem i : c.buyer.items) {
+    }
+
+    private static void sanitizeStalls(Stalls st) {
+        st.periodMinutes = Math.max(1, st.periodMinutes);
+        if (st.periodName == null || st.periodName.isBlank()) st.periodName = "Tag";
+        if (st.periodNamePlural == null || st.periodNamePlural.isBlank()) st.periodNamePlural = st.periodName;
+        st.maxPerPlayer = Math.max(0, st.maxPerPlayer);
+        st.maxHelpers = Math.max(0, st.maxHelpers);
+        st.buybackPercent = clamp(st.buybackPercent, 0, 100);
+        st.rentRefundPercent = clamp(st.rentRefundPercent, 0, 100);
+        st.maxVolume = Math.max(1, st.maxVolume);
+    }
+
+    private static void sanitizeBuyer(Buyer b) {
+        b.recoverMinutes = Math.max(1, b.recoverMinutes);
+        b.minFactor = clamp(b.minFactor, 0, 1);
+        if (b.items == null) b.items = new ArrayList<>();
+        b.items.removeIf(i -> i == null || i.item == null || i.item.isBlank());
+        for (BuyerItem i : b.items) {
             if (i.name == null) i.name = "";
             i.bundle = Math.max(1, Math.min(64 * 36, i.bundle));
             i.price = Math.max(0, i.price);
             i.demand = Math.max(1, i.demand);
             i.dailyLimit = Math.max(0, i.dailyLimit);
         }
-        c.jobs.active = Math.max(0, Math.min(12, c.jobs.active));
-        c.jobs.slots = Math.max(1, c.jobs.slots);
-        c.jobs.refreshMinutes = Math.max(1, c.jobs.refreshMinutes);
-        c.jobs.maxPerPlayer = Math.max(0, c.jobs.maxPerPlayer);
-        c.jobs.playerJobHours = Math.max(1, c.jobs.playerJobHours);
-        c.jobs.maxReward = Math.max(0.1, c.jobs.maxReward);
-        if (c.jobs.pool == null) c.jobs.pool = new ArrayList<>();
-        c.jobs.pool.removeIf(t -> t == null || t.item == null || t.item.isBlank());
-        for (JobTemplate t : c.jobs.pool) {
+    }
+
+    private static void sanitizeJobs(Jobs j) {
+        j.active = Math.max(0, Math.min(12, j.active));
+        j.slots = Math.max(1, j.slots);
+        j.refreshMinutes = Math.max(1, j.refreshMinutes);
+        j.maxPerPlayer = Math.max(0, j.maxPerPlayer);
+        j.playerJobHours = Math.max(1, j.playerJobHours);
+        j.maxReward = Math.max(0.1, j.maxReward);
+        if (j.pool == null) j.pool = new ArrayList<>();
+        j.pool.removeIf(t -> t == null || t.item == null || t.item.isBlank());
+        for (JobTemplate t : j.pool) {
             if (t.title == null || t.title.isBlank()) t.title = "Lieferung";
             t.count = Math.max(1, Math.min(64 * 36, t.count));
             t.reward = Math.max(0.1, t.reward);
             t.weight = Math.max(1, t.weight);
         }
-        c.snow.blocksPerPay = Math.max(1, c.snow.blocksPerPay);
-        c.snow.pay = Math.max(0, c.snow.pay);
-        c.snow.dailyMax = Math.max(0, c.snow.dailyMax);
     }
 
     static void sanitizeWerkstatt(WerkstattConfig w) {
