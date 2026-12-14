@@ -108,89 +108,92 @@ public final class ShopService {
         String me = p.getUUID().toString();
         boolean member = plot.member(me, now);
         MarktConfig c = MarktRuntime.config();
-        String msg;
-        boolean error = false;
         // Seit 0.7.0.s1: Kauf und Kasse leeren höchstens alle 120 ms je Spieler
         if (("buy".equals(act.a) || "collect".equals(act.a)) && Sessions.actionTooSoon(p)) return;
-        switch (act.a) {
-            case "buy" -> {
-                String[] r = buy(p, plot, act.id, Math.max(1, Math.min(64, act.count)), act.cash, act.amount, act.value);
-                msg = r[0];
-                error = r[1] != null;
-            }
-            case "offer_add" -> {
-                if (!member) { msg = "Das ist nicht dein Stand."; error = true; break; }
-                ItemStack hand = p.getMainHandItem();
-                long price = act.amount;
-                int count = Math.max(1, Math.min(64 * 9, act.count));
-                if (hand.isEmpty()) { msg = "Nimm die Ware, die du verkaufen willst, in die Hand."; error = true; }
-                else if (hand.is(ModContent.COUNTER_ITEM)) { msg = "Die Theke selbst kannst du nicht anbieten."; error = true; }
-                else if (plot.offers.size() >= c.shop.maxOffers) { msg = "Mehr als " + c.shop.maxOffers + " Angebote gehen nicht."; error = true; }
-                else if (price <= 0 || price > MarketMath.tenths(c.shop.maxPrice)) {
-                    msg = "Preis zwischen 0,1 und " + MarketMath.coins(MarketMath.tenths(c.shop.maxPrice)) + " eingeben."; error = true;
-                } else {
-                    Offer o = new Offer();
-                    o.id = "o" + (plot.nextOffer++);
-                    o.item = Stacks.toJson(p.level().registryAccess(), hand.copyWithCount(1));
-                    o.name = hand.getHoverName().getString();
-                    o.count = count;
-                    o.price = price;
-                    plot.offers.add(o);
-                    MarktRuntime.markDirty();
-                    msg = "Angebot: " + count + "× " + o.name + " für " + MarktRuntime.fmt(price) + ". Ware in eine Kiste im Stand legen.";
-                }
-            }
-            case "offer_remove" -> {
-                if (!member) { msg = "Das ist nicht dein Stand."; error = true; break; }
-                Offer o = plot.offer(act.id);
-                if (o == null) { msg = "Das Angebot gibt es nicht mehr."; error = true; }
-                else {
-                    plot.offers.remove(o);
-                    MarktRuntime.markDirty();
-                    msg = "Angebot entfernt.";
-                }
-            }
-            case "offer_edit" -> {
-                if (!member) { msg = "Das ist nicht dein Stand."; error = true; break; }
-                Offer o = plot.offer(act.id);
-                long price = act.amount;
-                if (o == null) { msg = "Das Angebot gibt es nicht mehr."; error = true; }
-                else if (price <= 0 || price > MarketMath.tenths(c.shop.maxPrice)) { msg = "Ungültiger Preis."; error = true; }
-                else {
-                    o.price = price;
-                    if (act.count > 0) o.count = Math.min(64 * 9, act.count);
-                    MarktRuntime.markDirty();
-                    msg = "Angebot geändert: " + o.count + "× für " + MarktRuntime.fmt(o.price) + ".";
-                }
-            }
-            case "vote" -> {
-                String[] r = EventService.vote(p, plot.id);
-                msg = r[0];
-                error = r[1] != null;
-            }
-            case "toggle" -> {
-                if (!member) { msg = "Das ist nicht dein Stand."; error = true; break; }
-                msg = StallService.setOpen(plot, !plot.shopOpen, p);
-                StallService.refreshOpen();
-            }
-            case "collect" -> {
-                if (!plot.isOwner(me, now)) { msg = "Nur der Besitzer leert die Kasse."; error = true; }
-                else if (plot.till <= 0) { msg = "Die Kasse ist leer."; error = true; }
-                else {
-                    long v = plot.till;
-                    plot.till = 0;
-                    MarktRuntime.markDirty();
-                    boolean cash = act.cash && MarktRuntime.config().stalls.allowCash;
-                    if (Pay.payout(p, v, cash, "markt:kasse", "Standkasse " + plot.name)) {
-                        msg = MarktRuntime.fmt(v) + " aus der Kasse " + (cash ? "bar ausgezahlt." : "aufs Konto.");
-                    } else {
-                        msg = MarktRuntime.fmt(v) + " aus der Kasse vorgemerkt.";
-                    }
-                }
-            }
-            default -> msg = "";
+        String[] r = switch (act.a) {
+            case "buy" -> buy(p, plot, act.id, Math.max(1, Math.min(64, act.count)), act.cash, act.amount, act.value);
+            case "offer_add" -> member ? offerAdd(p, plot, act, c) : fail(NOT_YOURS);
+            case "offer_remove" -> member ? offerRemove(plot, act) : fail(NOT_YOURS);
+            case "offer_edit" -> member ? offerEdit(plot, act, c) : fail(NOT_YOURS);
+            case "vote" -> EventService.vote(p, plot.id);
+            case "toggle" -> member ? toggle(p, plot) : fail(NOT_YOURS);
+            case "collect" -> collect(p, plot, act, plot.isOwner(me, now));
+            default -> ok("");
+        };
+        send(p, plot, r[0], r[1] != null);
+    }
+
+    private static final String NOT_YOURS = "Das ist nicht dein Stand.";
+
+    /** @return {Meldung, null} */
+    private static String[] ok(String msg) {
+        return new String[]{msg, null};
+    }
+
+    /** @return {Meldung, Fehler} */
+    private static String[] fail(String msg) {
+        return new String[]{msg, msg};
+    }
+
+    /** Ware aus der Hand als Angebot. */
+    private static String[] offerAdd(ServerPlayer p, Plot plot, Views.Action act, MarktConfig c) {
+        ItemStack hand = p.getMainHandItem();
+        long price = act.amount;
+        int count = Math.max(1, Math.min(64 * 9, act.count));
+        if (hand.isEmpty()) return fail("Nimm die Ware, die du verkaufen willst, in die Hand.");
+        if (hand.is(ModContent.COUNTER_ITEM)) return fail("Die Theke selbst kannst du nicht anbieten.");
+        if (plot.offers.size() >= c.shop.maxOffers) return fail("Mehr als " + c.shop.maxOffers + " Angebote gehen nicht.");
+        if (price <= 0 || price > MarketMath.tenths(c.shop.maxPrice)) {
+            return fail("Preis zwischen 0,1 und " + MarketMath.coins(MarketMath.tenths(c.shop.maxPrice)) + " eingeben.");
         }
-        send(p, plot, msg, error);
+        Offer o = new Offer();
+        o.id = "o" + (plot.nextOffer++);
+        o.item = Stacks.toJson(p.level().registryAccess(), hand.copyWithCount(1));
+        o.name = hand.getHoverName().getString();
+        o.count = count;
+        o.price = price;
+        plot.offers.add(o);
+        MarktRuntime.markDirty();
+        return ok("Angebot: " + count + "× " + o.name + " für " + MarktRuntime.fmt(price) + ". Ware in eine Kiste im Stand legen.");
+    }
+
+    private static String[] offerRemove(Plot plot, Views.Action act) {
+        Offer o = plot.offer(act.id);
+        if (o == null) return fail("Das Angebot gibt es nicht mehr.");
+        plot.offers.remove(o);
+        MarktRuntime.markDirty();
+        return ok("Angebot entfernt.");
+    }
+
+    private static String[] offerEdit(Plot plot, Views.Action act, MarktConfig c) {
+        Offer o = plot.offer(act.id);
+        long price = act.amount;
+        if (o == null) return fail("Das Angebot gibt es nicht mehr.");
+        if (price <= 0 || price > MarketMath.tenths(c.shop.maxPrice)) return fail("Ungültiger Preis.");
+        o.price = price;
+        if (act.count > 0) o.count = Math.min(64 * 9, act.count);
+        MarktRuntime.markDirty();
+        return ok("Angebot geändert: " + o.count + "× für " + MarktRuntime.fmt(o.price) + ".");
+    }
+
+    private static String[] toggle(ServerPlayer p, Plot plot) {
+        String msg = StallService.setOpen(plot, !plot.shopOpen, p);
+        StallService.refreshOpen();
+        return ok(msg);
+    }
+
+    /** Kasse leeren (nur der Besitzer): aufs Konto oder bar, sonst vorgemerkt. */
+    private static String[] collect(ServerPlayer p, Plot plot, Views.Action act, boolean owner) {
+        if (!owner) return fail("Nur der Besitzer leert die Kasse.");
+        if (plot.till <= 0) return fail("Die Kasse ist leer.");
+        long v = plot.till;
+        plot.till = 0;
+        MarktRuntime.markDirty();
+        boolean cash = act.cash && MarktRuntime.config().stalls.allowCash;
+        if (Pay.payout(p, v, cash, "markt:kasse", "Standkasse " + plot.name)) {
+            return ok(MarktRuntime.fmt(v) + " aus der Kasse " + (cash ? "bar ausgezahlt." : "aufs Konto."));
+        }
+        return ok(MarktRuntime.fmt(v) + " aus der Kasse vorgemerkt.");
     }
 
     /** @return {Meldung, null = ok / sonst Fehler} */

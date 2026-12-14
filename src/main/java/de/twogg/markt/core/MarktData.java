@@ -75,15 +75,7 @@ public final class MarktData {
     public void sanitize() {
         if (plots == null) plots = new LinkedHashMap<>();
         if (laeden == null) laeden = new LinkedHashMap<>();
-        for (Laden l : laeden.values()) {
-            if (l.sells == null) l.sells = new ArrayList<>();
-            if (l.buys == null) l.buys = new ArrayList<>();
-            if (l.waren == null) l.waren = new ArrayList<>();
-            // NaN/unendlich aus Hand-Edits ließe das Speichern scheitern; Ankauf höchstens 0,95 × Preis (seit 0.5.2)
-            l.spread = Double.isFinite(l.spread) ? StockMath.spread(l.spread) : 0.6;
-            l.waren.removeIf(java.util.Objects::isNull);
-            for (Laden.Ware w : l.waren) w.spread = MarktConfigCheck.wareSpread(w.spread);
-        }
+        sanitizeLaeden();
         if (zones == null) zones = new LinkedHashMap<>();
         if (jobs == null) jobs = new ArrayList<>();
         if (sold == null) sold = new HashMap<>();
@@ -96,6 +88,28 @@ public final class MarktData {
         if (advent == null) advent = new HashMap<>();
         if (guideGiven == null) guideGiven = new java.util.HashSet<>();
         if (leaderboardHolo == null) leaderboardHolo = "";
+        sanitizeWerkstatt();
+        sanitizeTierheim();
+        sanitizePlots();
+        zones.values().removeIf(z -> z == null || z.box == null);
+        sanitizeJobs();
+    }
+
+    /** Läden: Listen anlegen, Ankauf-Faktoren begrenzen. */
+    private void sanitizeLaeden() {
+        for (Laden l : laeden.values()) {
+            if (l.sells == null) l.sells = new ArrayList<>();
+            if (l.buys == null) l.buys = new ArrayList<>();
+            if (l.waren == null) l.waren = new ArrayList<>();
+            // NaN/unendlich aus Hand-Edits ließe das Speichern scheitern; Ankauf höchstens 0,95 × Preis (seit 0.5.2)
+            l.spread = Double.isFinite(l.spread) ? StockMath.spread(l.spread) : 0.6;
+            l.waren.removeIf(java.util.Objects::isNull);
+            for (Laden.Ware w : l.waren) w.spread = MarktConfigCheck.wareSpread(w.spread);
+        }
+    }
+
+    /** Werkstatt: Kunden und Aufträge vervollständigen, Aufträge ohne Stapel entfernen. */
+    private void sanitizeWerkstatt() {
         if (werkstatt == null) werkstatt = new LinkedHashMap<>();
         werkstatt.values().removeIf(java.util.Objects::isNull);
         for (Werkstatt.Kunde k : werkstatt.values()) {
@@ -113,6 +127,10 @@ public final class MarktData {
             }
         }
         nextRepair = Math.max(1, nextRepair);
+    }
+
+    /** Tierheim: Halter und Tiere vervollständigen, unbekannte Arten entfernen. */
+    private void sanitizeTierheim() {
         if (tierheim == null) tierheim = new LinkedHashMap<>();
         tierheim.values().removeIf(java.util.Objects::isNull);
         nextPet = Math.max(1, nextPet);
@@ -130,6 +148,10 @@ public final class MarktData {
                 if (t.entity == null) t.entity = "";
             }
         }
+    }
+
+    /** Stände: ID aus dem Schlüssel, fehlende Felder, Preise nicht negativ. */
+    private void sanitizePlots() {
         plots.values().removeIf(p -> p == null || p.box == null);
         for (Map.Entry<String, Plot> e : plots.entrySet()) {
             Plot p = e.getValue();
@@ -147,7 +169,10 @@ public final class MarktData {
             p.rentPrice = Math.max(0, p.rentPrice);
             p.buyPrice = Math.max(0, p.buyPrice);
         }
-        zones.values().removeIf(z -> z == null || z.box == null);
+    }
+
+    /** Aufträge ohne Item entfernen, fehlende Felder füllen. */
+    private void sanitizeJobs() {
         jobs.removeIf(j -> j == null || j.item == null || j.item.isBlank());
         for (Job j : jobs) {
             if (j.doneBy == null) j.doneBy = new ArrayList<>();
