@@ -1,25 +1,15 @@
 package de.twogg.markt.client;
 
 import de.twogg.markt.TwoggMarkt;
+import de.twogg.markt.content.TierAussehen;
 import de.twogg.markt.core.Tierheim;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.animal.axolotl.Axolotl;
-import net.minecraft.world.entity.animal.parrot.Parrot;
-import net.minecraft.world.entity.animal.rabbit.Rabbit;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -76,35 +66,10 @@ final class TierVorschau {
         Tierheim.Variante v = a.variante(varKey);
         if (v == null && !a.varianten.isEmpty()) v = a.varianten.getFirst();
         if (v == null) return null;
-        EntityType<? extends Mob> type = switch (a) {
-            case KATZE -> EntityType.CAT;
-            case HUND -> EntityType.WOLF;
-            case PAPAGEI -> EntityType.PARROT;
-            case FROSCH -> EntityType.FROG;
-            case HASE -> EntityType.RABBIT;
-            case AXOLOTL -> EntityType.AXOLOTL;
-        };
-        Mob mob = type.create(lv, EntitySpawnReason.LOAD);
+        Mob mob = TierAussehen.type(a).create(lv, EntitySpawnReason.LOAD);
         if (mob == null) return null;
-        switch (a) {
-            case KATZE -> mob.setComponent(DataComponents.CAT_VARIANT, holder(lv, Registries.CAT_VARIANT, v.mc()));
-            case HUND -> mob.setComponent(DataComponents.WOLF_VARIANT, holder(lv, Registries.WOLF_VARIANT, v.mc()));
-            case PAPAGEI -> mob.setComponent(DataComponents.PARROT_VARIANT, byName(Parrot.Variant.values(), v.mc()));
-            case FROSCH -> mob.setComponent(DataComponents.FROG_VARIANT, holder(lv, Registries.FROG_VARIANT, v.mc()));
-            case HASE -> mob.setComponent(DataComponents.RABBIT_VARIANT, byName(Rabbit.Variant.values(), v.mc()));
-            case AXOLOTL -> mob.setComponent(DataComponents.AXOLOTL_VARIANT, byName(Axolotl.Variant.values(), v.mc()));
-        }
+        TierAussehen.apply(mob, lv, a, v);
         return mob;
-    }
-
-    private static <T> Holder<T> holder(ClientLevel lv, ResourceKey<Registry<T>> reg, String path) {
-        return lv.registryAccess().lookupOrThrow(reg).get(ResourceKey.create(reg, Identifier.withDefaultNamespace(path)))
-                .orElseThrow(() -> new IllegalStateException("Variante fehlt: " + reg.identifier() + " " + path));
-    }
-
-    private static <E extends Enum<E> & StringRepresentable> E byName(E[] values, String name) {
-        for (E e : values) if (e.getSerializedName().equals(name)) return e;
-        throw new IllegalStateException("Variante fehlt: " + name);
     }
 
     private static void fail(String what, Throwable ex) {

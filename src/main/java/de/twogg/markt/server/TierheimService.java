@@ -4,6 +4,7 @@ import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
+import de.twogg.markt.content.TierAussehen;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.Restock;
 import de.twogg.markt.core.Tierheim;
@@ -17,17 +18,12 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -36,14 +32,11 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
-import net.minecraft.world.entity.animal.parrot.Parrot;
-import net.minecraft.world.entity.animal.rabbit.Rabbit;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -136,39 +129,15 @@ public final class TierheimService {
 
     // ------------------------------------------------------------------ Texte
 
-    private static MutableComponent npc() {
-        return Component.literal(cfg().npc + ": ").withStyle(ChatFormatting.GOLD);
-    }
-
-    private static void say(ServerPlayer p, Component text) {
-        p.sendSystemMessage(npc().append(text));
-    }
-
-    private static void say(ServerPlayer p, String text) {
-        say(p, Component.literal(text).withStyle(ChatFormatting.YELLOW));
-    }
-
-    private static void fail(ServerPlayer p, String text) {
-        p.sendSystemMessage(npc().append(Component.literal(text).withStyle(ChatFormatting.RED)));
-    }
+    private static final Reply.Npc NPC = new Reply.Npc(() -> cfg().npc);
 
     private static Reply chat(ServerPlayer p) {
-        return new Reply() {
-            @Override
-            public void ok(Component text) {
-                say(p, text);
-            }
-
-            @Override
-            public void fail(String text) {
-                TierheimService.fail(p, text);
-            }
-        };
+        return NPC.chat(p);
     }
 
     /** Antworten in Brandts Fenster (Fußzeile); Erfolge zusätzlich im Chat. */
     static Reply.Window window(ServerPlayer p) {
-        return new Reply.Window(text -> say(p, text));
+        return NPC.window(p);
     }
 
     private static String fmt(long tenths) {
@@ -249,7 +218,7 @@ public final class TierheimService {
         Tierheim.Halter h = find(p.getUUID());
         p.sendSystemMessage(Component.literal("— " + c.npc + "s Tierheim —").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         if (intro) {
-            say(p, "Hier warten ein paar Tiere auf ein Zuhause. Such dir eins aus – " + (c.perWeek == 1 ? "eins pro Woche" : c.perWeek + " pro Woche")
+            NPC.say(p, "Hier warten ein paar Tiere auf ein Zuhause. Such dir eins aus – " + (c.perWeek == 1 ? "eins pro Woche" : c.perWeek + " pro Woche")
                     + ", und du gibst ihm einen Namen.");
         }
         int n = h == null ? 0 : h.tiere.size();
@@ -305,10 +274,10 @@ public final class TierheimService {
         Art a = Art.of(artKey);
         String err = check(p, a);
         if (err != null) {
-            fail(p, err);
+            NPC.fail(p, err);
             return;
         }
-        say(p, what(a, null) + " – " + (a.genus == Tierheim.Genus.F ? "welches " + a.look + " soll sie haben?" : "welches " + a.look + " soll er haben?")
+        NPC.say(p, what(a, null) + " – " + (a.genus == Tierheim.Genus.F ? "welches " + a.look + " soll sie haben?" : "welches " + a.look + " soll er haben?")
                 .replace("welches Farbe", "welche Farbe"));
         MutableComponent row = Component.literal(" ");
         boolean first = true;
@@ -319,7 +288,7 @@ public final class TierheimService {
         }
         row.append(" ").append(WerkstattService.button("Zurück", "/tierheim", "Andere Tierart", ChatFormatting.GRAY));
         p.sendSystemMessage(row);
-        if (cfg().onlyAtNpc && !nearNpc(p)) fail(p, "Aussuchen kannst du nur bei mir – sprich mich an.");
+        if (cfg().onlyAtNpc && !nearNpc(p)) NPC.fail(p, "Aussuchen kannst du nur bei mir – sprich mich an.");
     }
 
     /** {@code /tierheim aussehen <art> <variante>}: Tier vormerken, nach dem Namen fragen. */
@@ -327,26 +296,26 @@ public final class TierheimService {
         Art a = Art.of(artKey);
         String err = check(p, a);
         if (err != null) {
-            fail(p, err);
+            NPC.fail(p, err);
             return;
         }
         Variante v = a.variante(varKey);
         if (v == null) {
-            fail(p, "Das Aussehen kenne ich nicht.");
+            NPC.fail(p, "Das Aussehen kenne ich nicht.");
             choose(p, a.key);
             return;
         }
         MarktConfig.Tierheim c = cfg();
         GlobalPos at = WerkstattService.npcAt(p.getUUID());
         if (c.onlyAtNpc && (at == null || !nearNpc(p))) {
-            fail(p, "Aussuchen kannst du nur bei mir – sprich mich an.");
+            NPC.fail(p, "Aussuchen kannst du nur bei mir – sprich mich an.");
             return;
         }
         String dim = at == null ? p.level().dimension().identifier().toString() : at.dimension().identifier().toString();
         Vec3 pos = at == null ? p.position() : Vec3.atCenterOf(at.pos());
         String tok = token();
         OFFERS.put(p.getUUID().toString(), new Tierheim.Offer(tok, MarktRuntime.now() + c.offerSeconds * 1000L, dim, pos.x, pos.y, pos.z, a, v, null));
-        say(p, what(a, v) + ". Wie soll " + (a.genus == Tierheim.Genus.F ? "sie" : "er") + " heißen?");
+        NPC.say(p, what(a, v) + ". Wie soll " + (a.genus == Tierheim.Genus.F ? "sie" : "er") + " heißen?");
         p.sendSystemMessage(Component.literal(" ").append(namePrompt(tok))
                 .append(" ").append(WerkstattService.button("Zurück", "/tierheim art " + a.key, "Anderes Aussehen", ChatFormatting.GRAY)));
     }
@@ -366,9 +335,9 @@ public final class TierheimService {
                 p.getX(), p.getY(), p.getZ(), cfg().onlyAtNpc ? RANGE : 0, consume);
         if (u.problem() == null) return u.offer();
         switch (u.problem()) {
-            case INVALID -> fail(p, "Dieser Knopf gilt nicht (mehr). " + (open ? "Nimm den neuesten." : "Sprich mich noch einmal an."));
-            case EXPIRED -> fail(p, "Das hat zu lange gedauert – such dir das Tier noch einmal aus.");
-            case FAR -> fail(p, "Komm wieder zu mir, dann suchen wir das Tier zusammen aus.");
+            case INVALID -> NPC.fail(p, "Dieser Knopf gilt nicht (mehr). " + (open ? "Nimm den neuesten." : "Sprich mich noch einmal an."));
+            case EXPIRED -> NPC.fail(p, "Das hat zu lange gedauert – such dir das Tier noch einmal aus.");
+            case FAR -> NPC.fail(p, "Komm wieder zu mir, dann suchen wir das Tier zusammen aus.");
         }
         return null;
     }
@@ -380,12 +349,12 @@ public final class TierheimService {
         String err = check(p, o.art());
         if (err != null) {
             OFFERS.remove(p.getUUID().toString());
-            fail(p, err);
+            NPC.fail(p, err);
             return;
         }
         String problem = Tierheim.nameProblem(raw);
         if (problem != null) {
-            fail(p, problem);
+            NPC.fail(p, problem);
             p.sendSystemMessage(Component.literal(" ").append(namePrompt(o.token())));
             return;
         }
@@ -394,7 +363,7 @@ public final class TierheimService {
         Tierheim.Offer named = o.withName(next, MarktRuntime.now() + cfg().offerSeconds * 1000L, name);
         OFFERS.put(p.getUUID().toString(), named);
         long price = price(o.art());
-        say(p, what(o.art(), o.variante()) + ", namens „" + name + "“ – " + fmt(price) + ".");
+        NPC.say(p, what(o.art(), o.variante()) + ", namens „" + name + "“ – " + fmt(price) + ".");
         MutableComponent row = Component.literal(" ");
         row.append(WerkstattService.button("Konto", "/tierheim kaufen " + next + " konto", fmt(price) + " vom Konto", ChatFormatting.GREEN));
         if (MarktRuntime.config().stalls.allowCash) {
@@ -409,7 +378,7 @@ public final class TierheimService {
     public static void cancel(ServerPlayer p, String tok) {
         Tierheim.Offer o = OFFERS.get(p.getUUID().toString());
         if (o != null && (tok == null || o.token().equals(tok))) OFFERS.remove(p.getUUID().toString());
-        say(p, "Schade. Die Tiere warten hier – vielleicht ein andermal.");
+        NPC.say(p, "Schade. Die Tiere warten hier – vielleicht ein andermal.");
     }
 
     // ------------------------------------------------------------------ Kauf
@@ -422,7 +391,7 @@ public final class TierheimService {
         Tierheim.Offer o = valid(p, tok, true);   // Einmal-Schlüssel: gilt nur für einen Klick
         if (o == null) return false;
         if (o.name() == null) {
-            fail(p, "Erst einen Namen, dann bezahlen.");
+            NPC.fail(p, "Erst einen Namen, dann bezahlen.");
             return false;
         }
         return buy(p, o.art(), o.variante(), o.name(), mode, chat(p));
@@ -537,44 +506,16 @@ public final class TierheimService {
 
     // ------------------------------------------------------------------ Tiere erzeugen
 
-    private static <T> Holder<T> holder(ServerLevel level, ResourceKey<Registry<T>> reg, String path) {
-        return level.registryAccess().lookupOrThrow(reg).get(ResourceKey.create(reg, Identifier.withDefaultNamespace(path)))
-                .orElseThrow(() -> new IllegalStateException("Variante fehlt: " + reg.identifier() + " " + path));
-    }
-
-    private static <E extends Enum<E> & net.minecraft.util.StringRepresentable> E byName(E[] values, String name) {
-        for (E e : values) if (e.getSerializedName().equals(name)) return e;
-        throw new IllegalStateException("Variante fehlt: " + name);
-    }
-
-    private static EntityType<? extends Mob> type(Art a) {
-        return switch (a) {
-            case KATZE -> EntityType.CAT;
-            case HUND -> EntityType.WOLF;
-            case PAPAGEI -> EntityType.PARROT;
-            case FROSCH -> EntityType.FROG;
-            case HASE -> EntityType.RABBIT;
-            case AXOLOTL -> EntityType.AXOLOTL;
-        };
-    }
-
     /** Tier fertig machen (noch nicht in der Welt) und auf einen freien Platz neben dem Spieler stellen; kein Platz: {@code null}. */
     static Mob create(ServerLevel level, ServerPlayer p, Art a, Variante v, String name, String id) {
-        Mob mob = type(a).create(level, EntitySpawnReason.COMMAND);
+        Mob mob = TierAussehen.type(a).create(level, EntitySpawnReason.COMMAND);
         if (mob == null) return null;
         BlockPos spot = spot(level, p, mob);
         if (spot == null) return null;
         mob.snapTo(spot.getBottomCenter(), p.getYRot() + 180f, 0f);
         mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), EntitySpawnReason.COMMAND, null);
         if (mob instanceof AgeableMob am) am.setAge(0);   // kein Jungtier
-        switch (a) {
-            case KATZE -> mob.setComponent(DataComponents.CAT_VARIANT, holder(level, Registries.CAT_VARIANT, v.mc()));
-            case HUND -> mob.setComponent(DataComponents.WOLF_VARIANT, holder(level, Registries.WOLF_VARIANT, v.mc()));
-            case PAPAGEI -> mob.setComponent(DataComponents.PARROT_VARIANT, byName(Parrot.Variant.values(), v.mc()));
-            case FROSCH -> mob.setComponent(DataComponents.FROG_VARIANT, holder(level, Registries.FROG_VARIANT, v.mc()));
-            case HASE -> mob.setComponent(DataComponents.RABBIT_VARIANT, byName(Rabbit.Variant.values(), v.mc()));
-            case AXOLOTL -> mob.setComponent(DataComponents.AXOLOTL_VARIANT, byName(Axolotl.Variant.values(), v.mc()));
-        }
+        TierAussehen.apply(mob, level, a, v);
         mob.setCustomName(Component.literal(name));
         mob.setPersistenceRequired();
         mob.addTag(Tierheim.OWNER_TAG + p.getUUID());
@@ -620,7 +561,7 @@ public final class TierheimService {
     static ItemStack bucket(ServerPlayer p, Variante v, String name, String id) {
         ItemStack s = new ItemStack(Items.AXOLOTL_BUCKET);
         s.set(DataComponents.CUSTOM_NAME, Component.literal(name));
-        s.set(DataComponents.AXOLOTL_VARIANT, byName(Axolotl.Variant.values(), v.mc()));
+        s.set(DataComponents.AXOLOTL_VARIANT, TierAussehen.byName(Axolotl.Variant.values(), v.mc()));
         s.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Axolotl, " + v.label() + " – aus " + cfg().npc + "s Tierheim")
                 .withStyle(s2 -> s2.withItalic(false).withColor(ChatFormatting.GRAY)))));
         CustomData.update(DataComponents.BUCKET_ENTITY_DATA, s, tag -> {
@@ -769,10 +710,8 @@ public final class TierheimService {
     // ------------------------------------------------------------------ Verwaltung
 
     static UUID resolve(String name) {
-        var server = MarktRuntime.server();
-        ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(name);
-        if (online != null) return online.getUUID();
-        return Uuids.byName(MarktRuntime.data().tierheim, h -> h.name, name);
+        ServerPlayer online = MarktRuntime.online(name);
+        return online != null ? online.getUUID() : Uuids.byName(MarktRuntime.data().tierheim, h -> h.name, name);
     }
 
     public static List<String> names() {

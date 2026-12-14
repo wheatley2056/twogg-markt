@@ -101,40 +101,15 @@ public final class WerkstattService {
 
     // ------------------------------------------------------------------ Texte
 
-    private static MutableComponent npc() {
-        return Component.literal(cfg().npc + ": ").withStyle(ChatFormatting.GOLD);
-    }
+    private static final Reply.Npc NPC = new Reply.Npc(() -> cfg().npc);
 
-    private static void say(ServerPlayer p, Component text) {
-        p.sendSystemMessage(npc().append(text));
-    }
-
-    private static void say(ServerPlayer p, String text) {
-        say(p, Component.literal(text).withStyle(ChatFormatting.YELLOW));
-    }
-
-    private static void fail(ServerPlayer p, String text) {
-        p.sendSystemMessage(npc().append(Component.literal(text).withStyle(ChatFormatting.RED)));
-    }
-
-    /** Antworten in den Chat (Chat-Menü, {@code /werkstatt}). */
-    static Reply chat(ServerPlayer p) {
-        return new Reply() {
-            @Override
-            public void ok(Component text) {
-                say(p, text);
-            }
-
-            @Override
-            public void fail(String text) {
-                WerkstattService.fail(p, text);
-            }
-        };
+    private static Reply chat(ServerPlayer p) {
+        return NPC.chat(p);
     }
 
     /** Antworten in Brandts Fenster (Fußzeile); Erfolge zusätzlich im Chat. */
     static Reply.Window window(ServerPlayer p) {
-        return new Reply.Window(text -> say(p, text));
+        return NPC.window(p);
     }
 
     /** Klickbarer Text „[…]“, der einen Befehl ausführt. */
@@ -214,7 +189,7 @@ public final class WerkstattService {
         Werkstatt.Kunde k = find(p.getUUID());
         p.sendSystemMessage(Component.literal("— " + c.npc + "s Werkstatt —").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         if (intro) {
-            say(p, "Gib mir dein beschädigtes Werkzeug, deine Waffe oder ein Rüstungsteil – in " + Werkstatt.remainingText(c.minutes * 60_000L)
+            NPC.say(p, "Gib mir dein beschädigtes Werkzeug, deine Waffe oder ein Rüstungsteil – in " + Werkstatt.remainingText(c.minutes * 60_000L)
                     + " ist es wie neu. Verzauberungen bleiben, wie sie sind.");
         }
         int marken = k == null ? 0 : k.marken;
@@ -280,19 +255,19 @@ public final class WerkstattService {
     /** {@code /werkstatt abgeben}: Preis nennen und fragen. */
     public static void quote(ServerPlayer p) {
         if (!enabled()) {
-            fail(p, "Die Werkstatt ist gerade geschlossen.");
+            NPC.fail(p, "Die Werkstatt ist gerade geschlossen.");
             return;
         }
         MarktConfig.Werkstatt c = cfg();
         ItemStack s = p.getMainHandItem();
         String err = check(s);
         if (err != null) {
-            fail(p, err);
+            NPC.fail(p, err);
             return;
         }
         Werkstatt.Kunde k = find(p.getUUID());
         if (!Werkstatt.hasRoom(k, c.maxOrders)) {
-            fail(p, "Ich habe schon " + c.maxOrders + " Teile von dir in Arbeit – hol erst etwas ab.");
+            NPC.fail(p, "Ich habe schon " + c.maxOrders + " Teile von dir in Arbeit – hol erst etwas ab.");
             return;
         }
         long fee = fee(s);
@@ -300,9 +275,9 @@ public final class WerkstattService {
         MutableComponent t = Component.empty().withStyle(ChatFormatting.YELLOW);
         t.append(itemName(s, Stacks.id(s))).append(", zu " + Werkstatt.wearPercent(s.getDamageValue(), s.getMaxDamage()) + " % abgenutzt"
                 + (enchanted(s) ? ", verzaubert" : "") + ". Reparatur " + fmt(fee) + ", fertig in " + Werkstatt.remainingText(c.minutes * 60_000L) + ".");
-        say(p, t);
+        NPC.say(p, t);
         if (c.onlyAtNpc && !nearNpc(p)) {
-            fail(p, "Bring es zu mir " + place() + " – dort kannst du es abgeben.");
+            NPC.fail(p, "Bring es zu mir " + place() + " – dort kannst du es abgeben.");
             return;
         }
         int marken = k == null ? 0 : k.marken;
@@ -560,13 +535,13 @@ public final class WerkstattService {
             if (p == null) continue;
             boolean joined = JOINED.remove(id);
             if (k.markenNeu > 0) {
-                say(p, Component.literal("Für deine " + (k.markenNeu == 1 ? "Schicht habe ich dir eine Werkstattmarke" : "Schichten habe ich dir "
+                NPC.say(p, Component.literal("Für deine " + (k.markenNeu == 1 ? "Schicht habe ich dir eine Werkstattmarke" : "Schichten habe ich dir "
                         + k.markenNeu + " Werkstattmarken") + " gutgeschrieben (jetzt " + k.marken + ").").withStyle(ChatFormatting.AQUA));
                 k.markenNeu = 0;
                 MarktRuntime.markDirty();
             }
             for (Werkstatt.Auftrag a : joined ? Werkstatt.ready(k, now) : Werkstatt.due(k, now)) {
-                p.sendSystemMessage(npc().append(readyText(a)).append(" ")
+                p.sendSystemMessage(NPC.prefix().append(readyText(a)).append(" ")
                         .append(button("Abholen", "/werkstatt abholen", "Bei " + cfg().npc + " abholen", ChatFormatting.AQUA)));
                 if (!a.notified) {
                     a.notified = true;
@@ -583,7 +558,7 @@ public final class WerkstattService {
         Werkstatt.Kunde k = find(p.getUUID());
         List<Werkstatt.Auftrag> ready = Werkstatt.ready(k, MarktRuntime.now());
         if (ready.isEmpty()) return;
-        p.sendSystemMessage(npc().append(Component.literal(ready.size() == 1 ? "Ein Teil aus der Werkstatt ist fertig. "
+        p.sendSystemMessage(NPC.prefix().append(Component.literal(ready.size() == 1 ? "Ein Teil aus der Werkstatt ist fertig. "
                 : ready.size() + " Teile aus der Werkstatt sind fertig. ").withStyle(ChatFormatting.YELLOW))
                 .append(button("Abholen", "/werkstatt abholen", "Fertige Teile mitnehmen", ChatFormatting.AQUA)));
     }
@@ -618,10 +593,8 @@ public final class WerkstattService {
 
     /** UUID zu einem Namen: online zuerst, sonst aus den Werkstatt-Konten. */
     static UUID resolve(String name) {
-        var server = MarktRuntime.server();
-        ServerPlayer online = server == null ? null : server.getPlayerList().getPlayer(name);
-        if (online != null) return online.getUUID();
-        return Uuids.byName(MarktRuntime.data().werkstatt, k -> k.name, name);
+        ServerPlayer online = MarktRuntime.online(name);
+        return online != null ? online.getUUID() : Uuids.byName(MarktRuntime.data().werkstatt, k -> k.name, name);
     }
 
     public static List<String> names() {
@@ -716,7 +689,7 @@ public final class WerkstattService {
                 k.auftraege.removeAll(done);
                 persist(p);
             }
-            say(p, Component.literal("Die Marktleitung hat deine Werkstatt-Aufträge zurückgezogen" + (direct > 0 ? " – " + direct + " Teil(e) liegen wieder in deinem Inventar" : "")
+            NPC.say(p, Component.literal("Die Marktleitung hat deine Werkstatt-Aufträge zurückgezogen" + (direct > 0 ? " – " + direct + " Teil(e) liegen wieder in deinem Inventar" : "")
                     + (k.auftraege.isEmpty() ? "." : ", der Rest liegt " + place() + " zum Abholen bereit.")
                     + (refund > 0 ? " Gebühr " + fmt(refund) + " erstattet." : "") + (tokens > 0 ? " " + tokens + " Werkstattmarke(n) zurück." : ""))
                     .withStyle(ChatFormatting.YELLOW));

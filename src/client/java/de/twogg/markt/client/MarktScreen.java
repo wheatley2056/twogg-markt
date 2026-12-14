@@ -99,12 +99,7 @@ abstract class MarktScreen extends KitScreen {
     }
 
     static String duration(long ms) {
-        if (ms <= 0) return "abgelaufen";
-        long min = ms / 60_000;
-        long d = min / 1440, h = (min % 1440) / 60, m = min % 60;
-        if (d > 0) return d + " T " + h + " Std";
-        if (h > 0) return h + " Std " + m + " Min";
-        return Math.max(1, m) + " Min";
+        return de.twogg.markt.core.MarketMath.duration(ms);
     }
 
     /** "12,5" → 125 Zehntel; -1 bei ungültig (höchstens eine Nachkommastelle). */

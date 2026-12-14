@@ -67,6 +67,11 @@ public final class MarktRuntime {
         return server;
     }
 
+    /** Spieler, der gerade online ist (Name), sonst {@code null} – auch ohne laufenden Server. */
+    public static net.minecraft.server.level.ServerPlayer online(String name) {
+        return server == null ? null : server.getPlayerList().getPlayer(name);
+    }
+
     public static MarktConfig config() {
         return config;
     }
