@@ -4,16 +4,16 @@
 
 ```
 Client (src/client)                       Server (src/main)
-┌───────────────────────┐   Action   ┌──────────────────────────────────────────────┐
-│ MarketScreen  (market)│ ─────────► │ TwoggMarkt.handle → StallService / ShopService │
-│ ShopScreen    (shop)  │            │   BuyerService / BoardService / AdminService   │
-│ BuyerScreen   (buyer) │ ◄───────── │        │ Sessions (Fenster, Block, Abstand)    │
-│ BoardScreen   (board) │    View    │        ▼                                       │
-│ AdminScreen   (admin) │            │ Pay ──► de.twogg.economy.api.Economy           │
-└───────────────────────┘            │ Protection (Fabric-Events)  SnowService        │
-                                     │ Outlines (Partikel, Hinweise)  Snapshots (NBT) │
-                                     │ MarktRuntime: MarktConfig + MarktData + Store  │
-                                     └──────────────────────────────────────────────┘
+┌─────────────────────────┐   Action   ┌──────────────────────────────────────────────┐
+│ StallListScreen (market)│ ─────────► │ TwoggMarkt.handle → StallService / ShopService │
+│ ShopScreen    (shop)    │            │   BuyerService / BoardService / AdminService   │
+│ BuyerScreen   (buyer)   │ ◄───────── │        │ Sessions (Fenster, Block, Abstand)    │
+│ BoardScreen   (board)   │    View    │        ▼                                       │
+│ AdminScreen   (admin)   │            │ Pay ──► de.twogg.economy.api.Economy           │
+└─────────────────────────┘            │ Protection (Fabric-Events)  SnowService        │
+                                       │ Outlines (Partikel, Hinweise)  Snapshots (NBT) │
+                                       │ MarktRuntime: MarktConfig + MarktData + Store  │
+                                       └──────────────────────────────────────────────┘
 ```
 
 Grundsatz wie bei der Economy: **Der Server entscheidet alles; der Client zeigt nur an und schickt Wünsche.**
@@ -123,7 +123,7 @@ de.twogg.markt.client     (src/client)
 ├── TwoggMarktClient      Empfänger, Toolbox-Kachel „Markt“ (adminOnly)
 ├── MarktScreens          verteilt eine Ansicht auf das passende Fenster (aktualisieren oder öffnen)
 ├── MarktScreen           Basis: Felder mit Einheit, Blättern, Bestätigungs-Knopf
-├── MarketScreen, ShopScreen, BuyerScreen, BoardScreen, ActivityScreen, AdminScreen, LadenScreen
+├── StallListScreen, ShopScreen, BuyerScreen, BoardScreen, ActivityScreen, AdminScreen, LadenScreen
 ├── TierVorschau          Tiermodell im Tierheim-Reiter
 └── HandbookScreen        Markt-Handbuch als Buch mit Doppelseiten
 ```
@@ -207,7 +207,7 @@ Einstellungen haben `configVersion`, Weltdaten `version`. Ist eine Datei älter,
 Der Laden von Brandts Lager (`lager.laden`) bekommt in der Ansicht das Feld `brandt` (`Views.Brandt`: `werkstatt`,
 `zeit`, `tierheim`; ein Feld `null` = Reiter aus) – nur für Clients, die `twogg_markt:caps` anmelden. `View.page`
 wählt beim Öffnen den Reiter (`werkstatt`, `zeit`, `tierheim`; leer = Kaufen). `markt werkstatt|zeit|tierheim oeffnen`
-öffnen damit das Fenster (`BrandtService.open` → `LadenService.open(p, id, page)`); geht das nicht (alter Client, Lager
+öffnen damit das Fenster (`BrandtService.openWindow` → `LadenService.open(p, id, page)`); geht das nicht (alter Client, Lager
 aus oder geschlossen), gilt der Chat-Weg wie in 0.6.1.
 
 | Reiter | Daten | Aktion | Prüfung auf dem Server |

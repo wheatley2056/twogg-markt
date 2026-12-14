@@ -1,11 +1,10 @@
 package de.twogg.markt.server;
 
-import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
+import de.twogg.markt.core.MarktDefaults;
 import de.twogg.markt.core.Plot;
 import de.twogg.markt.net.Views;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -23,18 +22,14 @@ class AdminAktionenTest {
 
     @BeforeEach
     void stand() {
-        d = MarktRuntime.data();
-        c = MarktRuntime.config();
+        // eigene Objekte statt der globalen aus MarktRuntime: kein Test hinterlässt Spuren für den nächsten
+        d = new MarktData();
+        c = MarktDefaults.defaults();
         d.sanitize();
         Plot p = new Plot();
         p.id = "testbude";
         p.name = "Testbude";
         d.plots.put(p.id, p);
-    }
-
-    @AfterEach
-    void weg() {
-        d.plots.remove("testbude");
     }
 
     private static Views.Action act(String a) {

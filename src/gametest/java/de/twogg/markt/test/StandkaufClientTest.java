@@ -3,8 +3,9 @@ package de.twogg.markt.test;
 import com.mojang.authlib.GameProfile;
 import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
+import de.twogg.markt.TestHooks;
 import de.twogg.markt.MarktRuntime;
-import de.twogg.markt.client.MarketScreen;
+import de.twogg.markt.client.StallListScreen;
 import de.twogg.markt.client.ShopScreen;
 import de.twogg.markt.content.ModContent;
 import de.twogg.markt.core.Box;
@@ -58,7 +59,8 @@ public final class StandkaufClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
-        Sessions.ACTIONS.gapMs = 0;
+        TestHooks.reset();
+        TestHooks.noActionGap = true;
         TestWorldSave save;
         BlockPos base;
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
@@ -97,7 +99,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
 
             // 1) Schild anklicken, Stand kaufen
             ctx.getInput().pressKey(options -> options.keyUse);
-            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
+            ctx.waitFor(mc -> mc.screen instanceof StallListScreen, 100);
             ctx.waitTicks(10);
             press(ctx, "Kaufen", true);
             ctx.waitTicks(3);
@@ -243,7 +245,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
 
             // Standübersicht (/markt): „zu“ in der Liste, GESCHLOSSEN im Detail
             sp.getServer().runOnServer(s -> StallService.open(player(s), "lebkuchen"));
-            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
+            ctx.waitFor(mc -> mc.screen instanceof StallListScreen, 100);
             ctx.waitTicks(10);
             ctx.takeScreenshot("standkauf-05-uebersicht-zu");
             press(ctx, "Mein Stand", false);
@@ -280,7 +282,7 @@ public final class StandkaufClientTest implements FabricClientGameTest {
             ctx.waitFor(mc -> mc.screen == null, 100);
             check(customerBuys(sp, inside) == 4, "Kauf nach dem Öffnen");
             sp.getServer().runOnServer(s -> StallService.open(player(s), "lebkuchen"));
-            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
+            ctx.waitFor(mc -> mc.screen instanceof StallListScreen, 100);
             ctx.waitTicks(10);
             ctx.takeScreenshot("standkauf-09-uebersicht-offen");
             press(ctx, "Fertig", false);

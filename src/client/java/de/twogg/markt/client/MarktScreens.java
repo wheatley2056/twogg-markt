@@ -30,7 +30,7 @@ final class MarktScreens {
             return;
         }
         MarktScreen s = switch (v.screen) {
-            case Screens.MARKET -> new MarketScreen(v);
+            case Screens.MARKET -> new StallListScreen(v);
             case Screens.SHOP -> new ShopScreen(v);
             case Screens.BUYER -> new BuyerScreen(v);
             case Screens.LADEN -> new LadenScreen(v);

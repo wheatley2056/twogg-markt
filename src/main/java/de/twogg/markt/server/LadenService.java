@@ -102,7 +102,7 @@ public final class LadenService {
             line.note = stockNote(w);
             v.offers.add(line);
         }
-        MarktData.Daily daily = MarktRuntime.data().daily(p.getUUID().toString());
+        MarktData.Daily daily = MarktRuntime.data().dailyOrEmpty(p.getUUID().toString());
         for (Laden.Ware w : l.waren) {
             // Waren ohne Ankauf (eigener spread 0, seit 0.7.0.s1) stehen nur unter „Kaufen“
             if (!l.buysBack(w)) continue;
@@ -175,7 +175,7 @@ public final class LadenService {
     }
 
     static Result buy(ServerPlayer p, Laden l, String offerId, int times, boolean cash) {
-        Offer o = l.sell(offerId);
+        Offer o = l.sellOffer(offerId);
         if (o == null) return Result.fail("Das Angebot gibt es nicht mehr.");
         var reg = p.level().registryAccess();
         ItemStack proto = Stacks.fromJson(reg, o.item);
@@ -203,7 +203,7 @@ public final class LadenService {
     }
 
     static Result sell(ServerPlayer p, Laden l, String buyId, boolean all) {
-        Laden.Buy b = l.buy(buyId);
+        Laden.Buy b = l.buyLine(buyId);
         if (b == null) return Result.fail("Das kauft " + l.name + " nicht an.");
         ItemStack proto = Stacks.fromJson(p.level().registryAccess(), b.item);
         if (proto.isEmpty()) return Result.fail("Diese Ware gibt es auf dem Server nicht mehr.");

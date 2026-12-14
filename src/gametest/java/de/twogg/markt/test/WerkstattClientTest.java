@@ -3,6 +3,7 @@ package de.twogg.markt.test;
 import com.google.gson.JsonElement;
 import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
+import de.twogg.markt.TestHooks;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.api.MarktWerkstatt;
 import de.twogg.markt.client.LadenScreen;
@@ -47,7 +48,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Teil 1 (seit 0.7.0): Brandts Fenster, Reiter „Werkstatt“ und „Farmwelt-Zeit“ (siehe {@link #window}).
  * <p>
- * Teil 2 – alter Client ohne Reiter ({@code BrandtService.forceChat}): Brandts Werkstatt (seit 0.6.1.s1) wie ein normaler Spieler (ohne Adminrechte), nur über Chat und klickbare Texte:
+ * Teil 2 – alter Client ohne Reiter ({@code TestHooks.forceChat}): Brandts Werkstatt (seit 0.6.1.s1) wie ein normaler Spieler (ohne Adminrechte), nur über Chat und klickbare Texte:
  * abseits von Brandt abgelehnt → NPC öffnet ({@code markt werkstatt oeffnen @p}) → Preis nennen → Klick „Abgeben“ zieht die
  * Gebühr ab → Werkstattmarke über die Schnittstelle (gleicher Schlüssel zählt nicht doppelt), Klick „Ja“ macht den
  * zweiten Auftrag gratis → dritter Auftrag, der vierte scheitert am Limit → zu früh abholen geht nicht → Welt neu
@@ -63,18 +64,19 @@ public final class WerkstattClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
-        Sessions.ACTIONS.gapMs = 0;
+        TestHooks.reset();
+        TestHooks.noActionGap = true;
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
             if (!overlay) CHAT.add(msg);
         });
         // Teil 1 (seit 0.7.0): Brandts Fenster mit den Reitern „Werkstatt“ und „Farmwelt-Zeit“
         window(ctx);
         // Teil 2: alter Client ohne Reiter – alles wie bisher im Chat
-        BrandtService.forceChat = true;
+        TestHooks.forceChat = true;
         try {
             chat(ctx);
         } finally {
-            BrandtService.forceChat = false;
+            TestHooks.forceChat = false;
         }
     }
 
@@ -223,10 +225,10 @@ public final class WerkstattClientTest implements FabricClientGameTest {
 
             // 7b) Mit Farmwelt (Antworten wie de.twogg.farmwelt.TimeShop, hier nachgestellt): Angebot, Kaufen
             AtomicInteger bought = new AtomicInteger();
-            FarmweltCompat.testStatus = p -> "{\"enabled\":true,\"minutes\":60,\"price\":25.0,\"priceText\":\"25 WLC\",\"canBuy\":" + (bought.get() == 0)
+            TestHooks.farmweltStatus = p -> "{\"enabled\":true,\"minutes\":60,\"price\":25.0,\"priceText\":\"25 WLC\",\"canBuy\":" + (bought.get() == 0)
                     + ",\"reason\":" + (bought.get() == 0 ? "null" : "\"Diese Woche schon gekauft.\"") + ",\"remainingSeconds\":" + (1800 + bought.get() * 3600)
                     + ",\"dayEndsInSeconds\":14400,\"warning\":\"Die Zusatzzeit gilt nur heute bis 05:00 Uhr.\"}";
-            FarmweltCompat.testBuy = p -> {
+            TestHooks.farmweltBuy = p -> {
                 bought.incrementAndGet();
                 return "{\"ok\":true,\"message\":\"+60 Min Farmwelt-Zeit gekauft.\",\"remainingSeconds\":5400}";
             };
@@ -248,8 +250,8 @@ public final class WerkstattClientTest implements FabricClientGameTest {
                 // die nachgestellte Farmwelt hier schreibt nichts in den Chat, also darf die Zeile nicht (doppelt) vom Markt kommen
                 check(!chatHas("Farmwelt-Zeit gekauft"), "Zeitkauf-Erfolg doppelt im Chat (Markt meldet zusätzlich zur Farmwelt)");
             } finally {
-                FarmweltCompat.testStatus = null;
-                FarmweltCompat.testBuy = null;
+                TestHooks.farmweltStatus = null;
+                TestHooks.farmweltBuy = null;
             }
 
             // 8) Laden normal geöffnet: Reiter „Kaufen“

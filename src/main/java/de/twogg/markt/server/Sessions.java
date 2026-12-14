@@ -1,5 +1,6 @@
 package de.twogg.markt.server;
 
+import de.twogg.markt.TestHooks;
 import de.twogg.markt.core.Throttle;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -53,8 +54,8 @@ public final class Sessions {
     }
 
     /**
-     * Mindestabstand zwischen Kauf, Verkauf, Liefern, Aushängen und Kasse leeren je Spieler. Öffentlich,
-     * damit Spieltests ihn abschalten können ({@code gapMs = 0}).
+     * Mindestabstand zwischen Kauf, Verkauf, Liefern, Aushängen und Kasse leeren je Spieler. Öffentlich, damit
+     * Spieltests einen Spieler vergessen lassen können; abschalten über {@link TestHooks#noActionGap}.
      */
     public static final Throttle ACTIONS = new Throttle(120);
 
@@ -63,7 +64,7 @@ public final class Sessions {
      * kein Chat) und {@code true} – der Aufrufer verwirft die Aktion ohne neue Ansicht.
      */
     public static boolean actionTooSoon(ServerPlayer p) {
-        if (!ACTIONS.tooSoon(p.getUUID(), System.currentTimeMillis())) return false;
+        if (TestHooks.noActionGap || !ACTIONS.tooSoon(p.getUUID(), System.currentTimeMillis())) return false;
         p.sendOverlayMessage(Component.literal("Nicht so schnell – einen Moment.").withStyle(ChatFormatting.GRAY));
         return true;
     }

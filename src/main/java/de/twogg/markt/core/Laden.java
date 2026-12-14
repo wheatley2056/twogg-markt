@@ -96,12 +96,14 @@ public final class Laden {
         public long bought;
     }
 
-    public Offer sell(String id) {
+    /** Verkaufszeile mit dieser Kennung oder {@code null}. */
+    public Offer sellOffer(String id) {
         for (Offer o : sells) if (o.id.equals(id)) return o;
         return null;
     }
 
-    public Buy buy(String id) {
+    /** Ankaufszeile mit dieser Kennung oder {@code null}. */
+    public Buy buyLine(String id) {
         for (Buy b : buys) if (b.id.equals(id)) return b;
         return null;
     }

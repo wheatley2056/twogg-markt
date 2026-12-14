@@ -68,7 +68,7 @@ public final class BuyerService {
         v.title = "Ankauf";
         v.subtitle = c.title + " · Preise fallen, je mehr heute verkauft wird";
         v.payCash = c.buyer.payCash;
-        MarktData.Daily daily = MarktRuntime.data().daily(p.getUUID().toString());
+        MarktData.Daily daily = MarktRuntime.data().dailyOrEmpty(p.getUUID().toString());
         var reg = p.level().registryAccess();
         for (MarktConfig.BuyerItem bi : c.buyer.items) {
             Item item = Stacks.item(bi.item);

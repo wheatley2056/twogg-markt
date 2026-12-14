@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -180,7 +181,12 @@ public final class AdminService {
     }
 
     static Plot plot(Views.Action act) {
-        Plot plot = act.plot == null ? null : MarktRuntime.data().plots.get(act.plot);
+        return plot(act, MarktRuntime.data());
+    }
+
+    /** Stand aus {@code act.plot} in diesen Weltdaten, sonst Absage. */
+    static Plot plot(Views.Action act, MarktData d) {
+        Plot plot = act.plot == null ? null : d.plots.get(act.plot);
         if (plot == null) throw err("Diesen Stand gibt es nicht.");
         return plot;
     }
@@ -192,21 +198,27 @@ public final class AdminService {
         String a = act.a == null ? "open" : act.a;
         switch (a) {
             case "open", "refresh" -> { return ""; }
-            case "sel_expand", "sel_clear", "plot_create", "zone_create", "zone_delete", "plot_delete", "plot_evict",
-                 "plot_reset", "plot_snapshot" -> { return AdminAktionen.auswahl(p, act, a, d, c); }
-            case "plot_mode", "plot_rent", "plot_buy", "plot_periods", "plot_name", "plot_note", "plot_extend",
-                 "plot_tp", "plot_show" -> { return AdminAktionen.stand(p, act, a, d, c); }
-            case "buyer_add", "buyer_edit", "buyer_remove", "jobs_reroll", "job_remove" -> { return AdminAktionen.ankauf(p, act, a, d, c); }
-            case "atmos", "setting", "event_start", "event_stop", "event_abort", "area_set", "area_clear",
-                 "leaderboard_here", "leaderboard_remove" -> { return AdminAktionen.event(p, act, a, d, c); }
-            case "advent_item", "advent_clear", "advent_coins", "advent_text", "advent_default", "advent_reopen" -> { return AdminAktionen.advent(p, act, a, d, c); }
             case "reload" -> {
                 if (!MarktRuntime.reload()) throw err("Einstellungen fehlerhaft, nichts geändert (siehe Log).");
                 return "Einstellungen neu geladen.";
             }
-            default -> { return ""; }
+            default -> { }
         }
+        for (Bereich b : BEREICHE) {
+            String r = b.run(p, act, a, d, c);
+            if (r != null) return r;
+        }
+        return "";
     }
+
+    /** Ein Bereich der Admin-Aktionen; {@code null} = Aktion gehört nicht hierher. */
+    @FunctionalInterface
+    private interface Bereich {
+        String run(ServerPlayer p, Views.Action act, String a, MarktData d, MarktConfig c);
+    }
+
+    private static final List<Bereich> BEREICHE = List.of(AdminAktionen::auswahl, AdminAktionen::stand,
+            AdminAktionen::ankauf, AdminAktionen::event, AdminAktionen::advent);
 
     static int day(Views.Action act) {
         if (act.count < 1 || act.count > 24) throw err("Türchen 1 bis 24.");

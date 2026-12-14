@@ -91,7 +91,7 @@ final class BrandtCommands {
         for (ServerPlayer p : to) {
             // seit 0.7.0: Brandts Fenster auf dem Reiter „Werkstatt“; alte Clients (ohne Reiter) bekommen das Chat-Menü
             if (!WerkstattService.enabled()) { c.getSource().sendFailure(Component.literal("Brandts Werkstatt ist abgeschaltet (werkstatt.enabled).")); return 0; }
-            if (!BrandtService.open(p, BrandtService.WERKSTATT)) {
+            if (!BrandtService.openWindow(p, BrandtService.WERKSTATT)) {
                 String err = WerkstattService.open(p);
                 if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
             }
@@ -119,7 +119,7 @@ final class BrandtCommands {
         if (!MarktRuntime.running()) return 0;
         int n = 0;
         for (ServerPlayer p : to) {
-            if (BrandtService.open(p, BrandtService.ZEIT)) {
+            if (BrandtService.openWindow(p, BrandtService.ZEIT)) {
                 n++;
                 continue;
             }
@@ -206,7 +206,7 @@ final class BrandtCommands {
         for (ServerPlayer p : to) {
             // seit 0.7.0: Brandts Fenster auf dem Reiter „Tierheim“; alte Clients (ohne Reiter) bekommen das Chat-Menü
             if (!TierheimService.enabled()) { c.getSource().sendFailure(Component.literal("Brandts Tierheim ist abgeschaltet (tierheim.enabled).")); return 0; }
-            if (!BrandtService.open(p, BrandtService.TIERHEIM)) {
+            if (!BrandtService.openWindow(p, BrandtService.TIERHEIM)) {
                 String err = TierheimService.open(p);
                 if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
             }

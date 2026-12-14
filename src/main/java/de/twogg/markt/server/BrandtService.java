@@ -3,6 +3,7 @@ package de.twogg.markt.server;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.TestHooks;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.compat.FarmweltCompat;
 import de.twogg.markt.core.Laden;
@@ -31,15 +32,12 @@ public final class BrandtService {
     public static final String ZEIT = "zeit";
     public static final String TIERHEIM = "tierheim";
 
-    /** Nur für Tests: so tun, als hätte kein Client die Reiter (alter Client → Chat-Menüs). */
-    public static volatile boolean forceChat;
-
     /** Gegen Doppelklicks beim Tierkauf und Zeitkauf (1 s je Spieler). */
     private static final Throttle BUYS = new Throttle(1000);
 
     /** Kann der Client Brandts Fenster mit Reitern zeigen (Markt-Client ab 0.7.0)? */
     public static boolean hasWindow(ServerPlayer p) {
-        return !forceChat && MarktRuntime.running() && ServerPlayNetworking.canSend(p, Payloads.Caps.TYPE)
+        return !TestHooks.forceChat && MarktRuntime.running() && ServerPlayNetworking.canSend(p, Payloads.Caps.TYPE)
                 && ServerPlayNetworking.canSend(p, Payloads.View.TYPE);
     }
 
@@ -52,11 +50,13 @@ public final class BrandtService {
     }
 
     /**
-     * Brandts Fenster direkt auf einem Reiter öffnen ({@code markt werkstatt|zeit|tierheim oeffnen}).
+     * Brandts Fenster direkt auf einem Reiter öffnen ({@code markt werkstatt|zeit|tierheim oeffnen}), wenn es geht.
+     * Anders als die {@code open}-Methoden der Dienste kein Fehlerfall: {@code false} heißt nur „kein Fenster möglich“
+     * (alter Client, Lager aus oder geschlossen), der Aufrufer nimmt dann den Chat-Weg.
      *
-     * @return {@code false}, wenn es nicht geht (alter Client, Lager aus oder geschlossen) – dann gilt der Chat-Weg
+     * @return {@code true}, wenn das Fenster offen ist
      */
-    public static boolean open(ServerPlayer p, String page) {
+    public static boolean openWindow(ServerPlayer p, String page) {
         if (!hasWindow(p)) return false;
         Laden l = lager();
         if (l == null) return false;

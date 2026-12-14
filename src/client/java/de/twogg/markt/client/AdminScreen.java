@@ -652,12 +652,12 @@ public class AdminScreen extends MarktScreen {
         Views.PlotLine p = plot(selected);
         if (p == null) return;
         int dx = x + listW() + 10, dw = x + w - dx;
-        String status = MarketScreen.statusText(p, view.periodName);
+        String status = StallListScreen.statusText(p, view.periodName);
         if ("RENTED".equals(p.status)) status = "vermietet an " + p.ownerName + " · noch " + duration(p.remaining);
         if ("OWNED".equals(p.status)) status = "gekauft von " + p.ownerName;
         int titleW = Math.min(KitDraw.titleWidth(p.name), dw / 2);
         KitDraw.drawTitle(g, KitDraw.fit(p.name, dw / 2), dx, y - 2, KitColors.TEXT);
-        text(g, KitDraw.fit(status, dw - titleW - 8), dx + titleW + 8, y + 2, MarketScreen.statusColor(p.status));
+        text(g, KitDraw.fit(status, dw - titleW - 8), dx + titleW + 8, y + 2, StallListScreen.statusColor(p.status));
         int ty = y + 18 + 66 + 22 + 22 + 4;   // unter den Knöpfen
         String info = p.size + " · " + p.pos + " · = " + money(p.rentTenths) + " / " + money(p.buyTenths);
         if (ty + 9 <= cy + ch - PAD) text(g, KitDraw.fit(info, dw), dx, ty, KitColors.MUTED);
@@ -674,7 +674,7 @@ public class AdminScreen extends MarktScreen {
         int x = cx + PAD, y = cy + PAD, lw = listW();
         int rows = listRows();
         for (int i = 0; i < rows && offset + i < view.plots.size(); i++) {
-            KitDraw.dot(g, x + lw - 11, y + 14 + i * ROW + 8, MarketScreen.statusColor(view.plots.get(offset + i).status));
+            KitDraw.dot(g, x + lw - 11, y + 14 + i * ROW + 8, StallListScreen.statusColor(view.plots.get(offset + i).status));
         }
     }
 

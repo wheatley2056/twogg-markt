@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** {@code /markt} und Standschild: alle Stände mit Preisen, mieten/kaufen, der eigene Stand, Verdienst-Infos. */
-public class MarketScreen extends MarktScreen {
+public class StallListScreen extends MarktScreen {
     private enum Page { STALLS, MINE, EVENT, INFO }
 
     private int board;
@@ -24,7 +24,7 @@ public class MarketScreen extends MarktScreen {
     private int periods = 1;
     private String helperName = "";
 
-    MarketScreen(Views.View v) {
+    StallListScreen(Views.View v) {
         super(null, v, v.title, v.subtitle, 96);
         if (!v.focus.isEmpty()) selected = v.focus;
         if ("mine".equals(v.page)) page = Page.MINE;

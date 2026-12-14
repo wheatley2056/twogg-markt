@@ -1,5 +1,6 @@
 package de.twogg.markt.compat;
 
+import de.twogg.markt.TestHooks;
 import de.twogg.markt.TwoggMarkt;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,8 +19,6 @@ public final class FarmweltCompat {
     private static boolean looked;
     private static Method status;
     private static Method buy;
-    /** Nur für Tests: statt der Farmwelt antworten diese Funktionen ({@code null} = echte Farmwelt). */
-    public static volatile Function<ServerPlayer, String> testStatus, testBuy;
 
     private FarmweltCompat() {}
 
@@ -50,13 +49,15 @@ public final class FarmweltCompat {
 
     /** Stand als JSON oder {@code null}. */
     public static String status(ServerPlayer p) {
-        if (testStatus != null) return testStatus.apply(p);
+        Function<ServerPlayer, String> test = TestHooks.farmweltStatus;
+        if (test != null) return test.apply(p);
         return call(status, p);
     }
 
     /** Kaufen; Ergebnis als JSON oder {@code null}. */
     public static String buy(ServerPlayer p) {
-        if (testBuy != null) return testBuy.apply(p);
+        Function<ServerPlayer, String> test = TestHooks.farmweltBuy;
+        if (test != null) return test.apply(p);
         return call(buy, p);
     }
 

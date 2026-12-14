@@ -3,6 +3,7 @@ package de.twogg.markt.test;
 import com.mojang.authlib.GameProfile;
 import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
+import de.twogg.markt.TestHooks;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.client.LadenScreen;
 import de.twogg.markt.core.Tierheim;
@@ -56,7 +57,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * Teil 1 (seit 0.7.0): Brandts Fenster, Reiter „Tierheim“ (siehe {@link #window}).
  * <p>
- * Teil 2 – alter Client ohne Reiter ({@code BrandtService.forceChat}): Brandts Tierheim (seit 0.6.1.s2) wie ein normaler Spieler (ohne Adminrechte), nur über Chat und klickbare Texte:
+ * Teil 2 – alter Client ohne Reiter ({@code TestHooks.forceChat}): Brandts Tierheim (seit 0.6.1.s2) wie ein normaler Spieler (ohne Adminrechte), nur über Chat und klickbare Texte:
  * abseits von Brandt abgelehnt → NPC öffnet ({@code markt tierheim oeffnen @p}) → Katze → schwarz → Name per vorgefüllter
  * Chatzeile (falsche Namen abgelehnt) → [Konto]: Katze „Mieze“ steht neben dem Spieler, gezähmt, −20 WLC; derselbe Knopf
  * gilt kein zweites Mal → zweite Adoption in derselben Woche abgelehnt, ohne Abbuchung → Wochenwechsel: kein Platz
@@ -71,18 +72,19 @@ public final class TierheimClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
-        Sessions.ACTIONS.gapMs = 0;
+        TestHooks.reset();
+        TestHooks.noActionGap = true;
         ClientReceiveMessageEvents.GAME.register((msg, overlay) -> {
             if (!overlay) CHAT.add(msg);
         });
         // Teil 1 (seit 0.7.0): Brandts Fenster, Reiter „Tierheim“
         window(ctx);
         // Teil 2: alter Client ohne Reiter – alles wie bisher im Chat
-        BrandtService.forceChat = true;
+        TestHooks.forceChat = true;
         try {
             chat(ctx);
         } finally {
-            BrandtService.forceChat = false;
+            TestHooks.forceChat = false;
         }
     }
 

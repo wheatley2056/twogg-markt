@@ -3,13 +3,14 @@ package de.twogg.markt.test;
 import com.mojang.authlib.GameProfile;
 import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
+import de.twogg.markt.TestHooks;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.client.ActivityScreen;
 import de.twogg.markt.client.AdminScreen;
 import de.twogg.markt.client.BoardScreen;
 import de.twogg.markt.client.BuyerScreen;
 import de.twogg.markt.client.LadenScreen;
-import de.twogg.markt.client.MarketScreen;
+import de.twogg.markt.client.StallListScreen;
 import de.twogg.markt.client.ShopScreen;
 import de.twogg.markt.content.BoardBlock;
 import de.twogg.markt.content.MarktBlock;
@@ -100,7 +101,8 @@ public final class MarktClientTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         // Seit 0.7.0.s1: Mindestabstand zwischen Aktionen aus – Tests schicken mehrere Aktionen im selben Tick
-        Sessions.ACTIONS.gapMs = 0;
+        TestHooks.reset();
+        TestHooks.noActionGap = true;
         try (TestSingleplayerContext sp = ctx.worldBuilder().adjustSettings(ui -> ui.setAllowCommands(true)).create()) {
             sp.getClientLevel().waitForChunksRender();
             sp.getServer().runCommand("time set noon");
@@ -153,7 +155,7 @@ public final class MarktClientTest implements FabricClientGameTest {
 
             // 2) Standschild per Rechtsklick → Marktfenster mit dem Stand vorgewählt
             ctx.getInput().pressKey(options -> options.keyUse);
-            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
+            ctx.waitFor(mc -> mc.screen instanceof StallListScreen, 100);
             ctx.waitTicks(10);
             shot(ctx, "markt-02-staende");
             long bal0 = sp.getServer().computeOnServer(server -> Economy.balance(player(server)));
@@ -715,7 +717,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             press(ctx, "Fertig", false);
             ctx.waitFor(mc -> mc.screen == null, 100);
             ctx.runOnClient(mc -> mc.player.connection.sendCommand("markt"));
-            ctx.waitFor(mc -> mc.screen instanceof MarketScreen, 100);
+            ctx.waitFor(mc -> mc.screen instanceof StallListScreen, 100);
             ctx.waitTicks(5);
             press(ctx, "Event", false);
             ctx.waitTicks(5);
@@ -1065,7 +1067,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             Economy.pay(p, Money.ofCoins(40), "test", "Takt");
             p.getInventory().clearContent();
             Sessions.open(p, "laden", p.blockPosition(), null, "materiallager");
-            Sessions.ACTIONS.gapMs = 120;
+            TestHooks.noActionGap = false;
             Sessions.ACTIONS.forget(p.getUUID());
             Views.Action buy = Views.Action.of("buy");
             buy.screen = "laden";
@@ -1074,7 +1076,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             LadenService.handle(p, buy);
             LadenService.handle(p, buy);   // im selben Tick: verworfen
             int n = p.getInventory().countItem(Items.DIAMOND);
-            Sessions.ACTIONS.gapMs = 0;
+            TestHooks.noActionGap = true;
             LadenService.handle(p, buy);
             return n + ":" + p.getInventory().countItem(Items.DIAMOND);
         });

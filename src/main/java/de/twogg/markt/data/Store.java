@@ -119,9 +119,7 @@ public final class Store {
     public static MarktData loadData(Path dir) {
         Path f = dir.resolve("markt.json");
         if (!Files.exists(f)) {
-            MarktData fresh = new MarktData();
-            fresh.version = MarktData.VERSION;   // neue Welt: nichts umzustellen
-            return fresh;
+            return MarktData.fresh();   // neue Welt: nichts umzustellen
         }
         try {
             MarktData d = GSON.fromJson(Files.readString(f, StandardCharsets.UTF_8), MarktData.class);
@@ -144,7 +142,7 @@ public final class Store {
                     Gesichert als {}. Der Markt startet LEER.
                     Server stoppen, Datei reparieren, als markt.json zurücklegen.
                     ==============================================================""", f, e.toString(), broken.getFileName());
-            return new MarktData();
+            return MarktData.fresh();   // leer, aber nichts umzustellen
         }
     }
 

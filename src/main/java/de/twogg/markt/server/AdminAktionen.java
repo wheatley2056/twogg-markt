@@ -24,7 +24,11 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Locale;
 import java.util.Set;
 
-/** Aktionen der Marktleitung aus dem Admin-Fenster und den Befehlen, nach Bereichen (aus {@link AdminService#run}). */
+/**
+ * Aktionen der Marktleitung aus dem Admin-Fenster und den Befehlen, nach Bereichen. {@link AdminService#run} fragt die
+ * Bereiche der Reihe nach; jeder kennt nur seine eigenen Aktionsnamen und gibt für fremde {@code null} zurück. Daten
+ * und Einstellungen kommen als Parameter, damit Unit-Tests eigene Objekte übergeben können.
+ */
 final class AdminAktionen {
     private AdminAktionen() {}
 
@@ -61,7 +65,7 @@ final class AdminAktionen {
             return "Räumzone gelöscht.";
         }
         case "plot_delete" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             if (plot.active(MarktRuntime.now())) StallAblauf.release(plot, "von der Marktleitung aufgelöst");
             Holograms.removePlot(plot);
             d.plots.remove(plot.id);
@@ -69,24 +73,24 @@ final class AdminAktionen {
             return "Stand „" + plot.name + "“ gelöscht.";
         }
         case "plot_evict" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             if (!plot.hasOwner()) throw AdminService.err("Der Stand ist nicht vergeben.");
             StallAblauf.release(plot, "von der Marktleitung geräumt");
             return "Stand „" + plot.name + "“ geräumt.";
         }
         case "plot_reset" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             if (!Snapshots.exists(plot.id)) throw AdminService.err("Für diesen Stand gibt es keinen Leerzustand.");
             StallAblauf.stashGoods(plot);   // vergeben: Ware vorher ins Abholfach des Besitzers
             if (!Snapshots.restore(plot)) throw AdminService.err("Zurücksetzen fehlgeschlagen (siehe Log).");
             return "Stand „" + plot.name + "“ zurückgesetzt.";
         }
         case "plot_snapshot" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             if (!Snapshots.take(plot)) throw AdminService.err("Sichern fehlgeschlagen (siehe Log).");
             return "Leerzustand von „" + plot.name + "“ neu gesichert.";
         }
-            default -> { return ""; }
+            default -> { return null; }
         }
     }
 
@@ -94,7 +98,7 @@ final class AdminAktionen {
     static String stand(ServerPlayer p, Views.Action act, String a, MarktData d, MarktConfig c) {
         switch (a) {
         case "plot_mode" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             Plot.Mode m;
             try {
                 m = Plot.Mode.valueOf(act.text == null ? "" : act.text.toUpperCase(Locale.ROOT));
@@ -105,42 +109,42 @@ final class AdminAktionen {
             return "„" + plot.name + "“: " + AdminService.modeName(m) + ".";
         }
         case "plot_rent" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             if (act.value < 0) throw AdminService.err("Preis darf nicht negativ sein.");
             plot.rentPrice = act.value;
             return "Miete „" + plot.name + "“: " + AdminService.euro(act.value) + " pro " + c.stalls.periodName + ".";
         }
         case "plot_buy" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             if (act.value < 0) throw AdminService.err("Preis darf nicht negativ sein.");
             plot.buyPrice = act.value;
             return "Kaufpreis „" + plot.name + "“: " + AdminService.euro(act.value) + ".";
         }
         case "plot_periods" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             plot.maxPeriods = Math.max(1, Math.min(365, act.count));
             return "„" + plot.name + "“: höchstens " + MarktRuntime.periods(plot.maxPeriods) + " im Voraus.";
         }
         case "plot_name" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             if (act.text == null || act.text.isBlank()) throw AdminService.err("Name eingeben.");
             plot.name = act.text.trim().length() > 32 ? act.text.trim().substring(0, 32) : act.text.trim();
             return "Umbenannt in „" + plot.name + "“.";
         }
         case "plot_note" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             String n = act.text == null ? "" : act.text.trim();
             plot.note = n.length() > 60 ? n.substring(0, 60) : n;
             return "Beschreibung gespeichert.";
         }
         case "plot_extend" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             if (!plot.hasOwner() || plot.bought) throw AdminService.err("Nur vermietete Stände.");
             plot.rentedUntil = MarketMath.extend(plot.rentedUntil, MarktRuntime.now(), Math.max(1, act.count), MarktRuntime.periodMs());
             return "„" + plot.name + "“ um " + MarktRuntime.periods(Math.max(1, act.count)) + " verlängert (kostenlos).";
         }
         case "plot_tp" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             Identifier id = Identifier.tryParse(plot.box.dim);
             ServerLevel level = id == null ? null : p.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
             if (level == null) throw AdminService.err("Dimension nicht geladen.");
@@ -148,11 +152,11 @@ final class AdminAktionen {
             return "";
         }
         case "plot_show" -> {
-            Plot plot = AdminService.plot(act);
+            Plot plot = AdminService.plot(act, d);
             Outlines.show(p, plot.id, 15_000);
             return "";
         }
-            default -> { return ""; }
+            default -> { return null; }
         }
     }
 
@@ -196,7 +200,7 @@ final class AdminAktionen {
             if (!j.system && j.remaining() > 0) Pay.later(j.poster, j.posterName, j.reward * j.remaining(), "Auftrag entfernt: " + j.title);
             return "Auftrag entfernt" + (j.system ? "." : ", Belohnung geht an " + j.posterName + " zurück.");
         }
-            default -> { return ""; }
+            default -> { return null; }
         }
     }
 
@@ -249,7 +253,7 @@ final class AdminAktionen {
             Holograms.removeLeaderboard();
             return "Bestenliste-Tafel entfernt.";
         }
-            default -> { return ""; }
+            default -> { return null; }
         }
     }
 
@@ -310,7 +314,7 @@ final class AdminAktionen {
             d.advent.remove(t.getUUID().toString());
             return "Geöffnete Türchen von " + t.getGameProfile().name() + " zurückgesetzt.";
         }
-            default -> { return ""; }
+            default -> { return null; }
         }
     }
 }

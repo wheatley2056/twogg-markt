@@ -222,8 +222,22 @@ public final class MarktData {
         return null;
     }
 
+    /** Tageszähler zum Ändern (legt die Zeile an). */
     public Daily daily(String uuid) {
         return daily.computeIfAbsent(uuid, k -> new Daily());
+    }
+
+    /** Tageszähler nur zum Lesen (Ansichten): legt nichts an, ohne Eintrag eine leere Zeile. */
+    public Daily dailyOrEmpty(String uuid) {
+        Daily d = daily.get(uuid);
+        return d != null ? d : new Daily();
+    }
+
+    /** Weltdaten für eine neue Welt oder nach einer unlesbaren Datei: aktueller Stand, nichts umzustellen. */
+    public static MarktData fresh() {
+        MarktData d = new MarktData();
+        d.version = VERSION;
+        return d;
     }
 
     public void addPending(String uuid, String name, long amount, String reason) {
