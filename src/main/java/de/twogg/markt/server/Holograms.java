@@ -81,7 +81,7 @@ public final class Holograms {
                 d.leaderboardHolo = id;
                 MarktRuntime.markDirty();
             }
-            setText(b.dim, id, EventService::leaderboardText);
+            setText(b.dim, id, EventAnzeige::leaderboardText);
         }
     }
 

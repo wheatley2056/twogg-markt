@@ -65,7 +65,7 @@ public final class ShopService {
         v.maxPrice = MarketMath.tenths(c.shop.maxPrice);
         v.maxOffers = c.shop.maxOffers;
         v.counterPrice = MarketMath.priceTenths(c.shop.counterPrice, MarktRuntime.rate());
-        v.event = EventService.info(p, false);
+        v.event = EventAnzeige.info(p, false);
         var reg = p.level().registryAccess();
         List<Container> storage = Inv.storage((ServerLevel) p.level(), plot.box);
         for (Offer o : plot.offers) {

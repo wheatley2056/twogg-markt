@@ -115,7 +115,7 @@ public final class MarktCommands {
                 .then(literal("status").executes(c -> {
                     ServerPlayer p = CommandSupport.player(c);
                     if (p == null) return 0;
-                    var i = EventService.info(p, true);
+                    var i = EventAnzeige.info(p, true);
                     c.getSource().sendSuccess(() -> Component.literal("Weihnachtsmarkt #" + i.round + ": " + i.status
                             + (i.next.isEmpty() ? "" : " · nächste Öffnung " + i.next) + " · Lose " + i.ticketsTotal
                             + " · Wichtelgeschenke " + i.wichtelCount), false);

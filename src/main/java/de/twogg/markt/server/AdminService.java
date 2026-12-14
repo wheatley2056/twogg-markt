@@ -59,7 +59,7 @@ public final class AdminService {
         jobLines(v, d, reg, now);
         v.jobRefreshIn = Math.max(0, d.lastJobRefresh + c.jobs.refreshMinutes * MarketMath.MINUTE - now);
         v.settings = settings(c);
-        v.event = EventService.info(p, true);
+        v.event = EventAnzeige.info(p, true);
         for (int day = 1; day <= 24; day++) v.advent.add(adventDoor(reg, c.advent(day), day));
         ItemStack hand = p.getMainHandItem();
         if (!hand.isEmpty()) {

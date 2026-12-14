@@ -85,7 +85,7 @@ public final class ActivityService {
 
     static void send(ServerPlayer p, String screen, String msg, boolean error) {
         Views.View v = Send.base(p, screen, msg, error);
-        v.event = EventService.info(p, false);
+        v.event = EventAnzeige.info(p, false);
         switch (screen) {
             case "lottery" -> {
                 v.title = "Losbude";

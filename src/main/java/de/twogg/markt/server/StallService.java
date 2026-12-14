@@ -100,7 +100,7 @@ public final class StallService {
         for (Plot plot : list) v.plots.add(line(plot, me, now));
         v.maxPerPlayer = MarktRuntime.config().stalls.maxPerPlayer;
         v.ownedCount = owned(me, now);
-        v.event = EventService.info(p, false);
+        v.event = EventAnzeige.info(p, false);
         Send.send(p, v);
     }
 

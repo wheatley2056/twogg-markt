@@ -12,31 +12,20 @@ import de.twogg.markt.core.Melodies;
 import de.twogg.markt.core.Plot;
 import de.twogg.markt.core.Schedule;
 import de.twogg.markt.core.Uuids;
-import de.twogg.markt.data.Stacks;
-import de.twogg.markt.net.Views;
-import it.unimi.dsi.fastutil.ints.IntList;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
-import net.minecraft.world.entity.projectile.FireworkRocketEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.FireworkExplosion;
-import net.minecraft.world.item.component.Fireworks;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -57,13 +46,13 @@ import java.util.function.Function;
  * Losziehung, Wichteln und Siegerehrung mit Preisen und Feuerwerk.
  */
 public final class EventService {
-    private static final Random RND = new Random();
+    static final Random RND = new Random();
     private static final UUID BAR_ID = UUID.nameUUIDFromBytes("twogg_markt:event".getBytes());
     private static ServerBossEvent bar;
     private static final Set<String> ANNOUNCED = new HashSet<>();
     private static final Set<UUID> ATMOS = new HashSet<>();
     private static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EE dd.MM. HH:mm", Locale.GERMANY);
+    static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EE dd.MM. HH:mm", Locale.GERMANY);
 
     // Musik
     private static int song = -1, note, wait;
@@ -294,9 +283,9 @@ public final class EventService {
         e.phaseUntil = MarktRuntime.now() + cfg().finaleSeconds * 1000L;
         List<String> results = new ArrayList<>();
         results.add("Weihnachtsmarkt #" + e.round + " – " + DAY.format(LocalDateTime.now()));
-        results.addAll(lottery());
-        results.addAll(wichteln());
-        results.addAll(contest());
+        results.addAll(EventFinale.lottery());
+        results.addAll(EventFinale.wichteln());
+        results.addAll(EventFinale.contest());
         e.lastResults = results;
         e.lastEnded = MarktRuntime.now();
         MarktRuntime.markDirty();
@@ -304,7 +293,7 @@ public final class EventService {
                 Component.literal(MarktRuntime.config().title + " #" + e.round).withStyle(ChatFormatting.WHITE));
         broadcast(Component.literal("⭐ Siegerehrung auf dem " + MarktRuntime.config().title + " ⭐").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         for (int i = 1; i < results.size(); i++) broadcast(Component.literal(results.get(i)).withStyle(ChatFormatting.YELLOW));
-        fireworks();
+        EventFinale.fireworks();
         TwoggMarkt.LOGGER.info("Weihnachtsmarkt-Event {} beendet: {}", e.round, results);
         StallService.refreshOpen();
     }
@@ -344,44 +333,6 @@ public final class EventService {
         return MarketMath.priceTenths(cfg().ticketPrice, MarktRuntime.rate());
     }
 
-    private static List<String> lottery() {
-        MarktEvent e = ev();
-        List<String> out = new ArrayList<>();
-        if (!cfg().lottery || e.tickets.isEmpty()) return out;
-        long payout = MarketMath.percent(e.pot, cfg().potPayoutPercent);
-        List<Double> shares = cfg().lotteryShares;
-        List<String> winners = MarketMath.drawLottery(e.tickets, shares.size(), RND);
-        out.add("Losbude (" + e.tickets.values().stream().mapToInt(Integer::intValue).sum() + " Lose, Topf " + MarktRuntime.fmt(e.pot) + "):");
-        for (int i = 0; i < winners.size(); i++) {
-            long prize = MarketMath.percent(payout, shares.get(i));
-            String w = winners.get(i);
-            payTo(w, prize, "Losbude: Platz " + (i + 1));
-            out.add("  " + (i + 1) + ". " + name(w) + " gewinnt " + MarktRuntime.fmt(prize));
-        }
-        e.pot = 0;
-        return out;
-    }
-
-    private static List<String> wichteln() {
-        MarktEvent e = ev();
-        List<String> out = new ArrayList<>();
-        if (!cfg().wichteln || e.wichtel.isEmpty()) return out;
-        int[] to = MarketMath.wichtel(e.wichtel.size(), RND);
-        for (int i = 0; i < to.length; i++) {
-            MarktEvent.Gift g = e.wichtel.get(i);
-            MarktEvent.Gift receiver = e.wichtel.get(to[i]);
-            MarktRuntime.data().pickup.computeIfAbsent(receiver.from, k -> new ArrayList<>()).add(g.item);
-            ServerPlayer p = online(receiver.from);
-            if (p != null) {
-                p.sendSystemMessage(Component.literal("🎁 Dein Wichtelgeschenk ist da! Abholen an der Losbude oder am Auftragsbrett (Abholfach).")
-                        .withStyle(ChatFormatting.GREEN));
-            }
-        }
-        out.add("Wichteln: " + e.wichtel.size() + " Geschenke verteilt – abholen im Abholfach.");
-        e.wichtel.clear();
-        return out;
-    }
-
     /** Kategorien der Bestenliste. */
     record Category(String key, String title, Function<MarktEvent.Stats, Long> value, Function<Long, String> fmt) {}
 
@@ -405,65 +356,6 @@ public final class EventService {
             if (p != null) m.put(p.id, v.getValue());
         }
         return m;
-    }
-
-    private static List<String> contest() {
-        List<String> out = new ArrayList<>();
-        List<Double> prizes = cfg().prizes;
-        long now = MarktRuntime.now();
-        if (cfg().vote) {
-            var top = MarketMath.top(voteValues(), Math.max(1, prizes.size()));
-            if (!top.isEmpty()) out.add("Schönster Stand:");
-            for (int i = 0; i < top.size(); i++) {
-                Plot p = MarktRuntime.data().plots.get(top.get(i).getKey());
-                long prize = i < prizes.size() ? MarketMath.tenths(prizes.get(i)) : 0;
-                String owner = p.active(now) ? p.owner : "";
-                if (!owner.isEmpty() && prize > 0) payTo(owner, prize, "Schönster Stand: Platz " + (i + 1));
-                out.add("  " + (i + 1) + ". " + p.name + (owner.isEmpty() ? "" : " (" + p.ownerName + ")") + " – " + top.get(i).getValue() + (top.get(i).getValue() == 1 ? " Stimme" : " Stimmen")
-                        + (prize > 0 && !owner.isEmpty() ? ", " + MarktRuntime.fmt(prize) : ""));
-            }
-        }
-        for (Category c : CATEGORIES) {
-            var top = MarketMath.top(values(c), Math.max(1, prizes.size()));
-            if (top.isEmpty()) continue;
-            out.add(c.title() + ":");
-            for (int i = 0; i < top.size(); i++) {
-                long prize = i < prizes.size() ? MarketMath.tenths(prizes.get(i)) : 0;
-                String who = top.get(i).getKey();
-                if (prize > 0) payTo(who, prize, c.title() + ": Platz " + (i + 1));
-                out.add("  " + (i + 1) + ". " + name(who) + " – " + c.fmt().apply(top.get(i).getValue()) + (prize > 0 ? ", " + MarktRuntime.fmt(prize) : ""));
-            }
-        }
-        return out;
-    }
-
-    private static void fireworks() {
-        if (!cfg().fireworks) return;
-        List<double[]> spots = new ArrayList<>();
-        var top = MarketMath.top(voteValues(), 1);
-        Box area = MarktRuntime.data().area;
-        String dim = area != null ? area.dim : "minecraft:overworld";
-        if (!top.isEmpty()) {
-            Plot p = MarktRuntime.data().plots.get(top.getFirst().getKey());
-            dim = p.box.dim;
-            spots.add(new double[]{p.box.centerX(), p.box.maxY + 2, p.box.centerZ()});
-        }
-        if (area != null) {
-            for (int i = 0; i < 4; i++) spots.add(new double[]{area.minX + RND.nextInt(Math.max(1, area.sizeX())), area.maxY + 1, area.minZ + RND.nextInt(Math.max(1, area.sizeZ()))});
-        } else {
-            for (ServerPlayer p : MarktRuntime.server().getPlayerList().getPlayers()) spots.add(new double[]{p.getX(), p.getY() + 3, p.getZ()});
-        }
-        ServerLevel level = Levels.of(dim);
-        if (level == null) return;
-        int[][] colors = {{0xE5484D, 0xFFFFFF}, {0xF2B13A, 0xFFE9A8}, {0x55E07A, 0xE5484D}};
-        for (double[] s : spots) {
-            int[] col = colors[RND.nextInt(colors.length)];
-            ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
-            rocket.set(DataComponents.FIREWORKS, new Fireworks(1 + RND.nextInt(2), List.of(new FireworkExplosion(
-                    RND.nextBoolean() ? FireworkExplosion.Shape.STAR : FireworkExplosion.Shape.LARGE_BALL,
-                    IntList.of(col), IntList.of(0xFFFFFF), true, true))));
-            level.addFreshEntity(new FireworkRocketEntity(level, s[0], s[1], s[2], rocket));
-        }
     }
 
     // ------------------------------------------------------------------ Statistik, Stimmen
@@ -523,106 +415,9 @@ public final class EventService {
         return new String[]{"Deine Stimme geht an „" + plot.name + "“" + (before != null ? " (vorher: anderer Stand)" : "") + ". ★", null};
     }
 
-    // ------------------------------------------------------------------ Anzeige
-
-    public static Views.EventInfo info(ServerPlayer p, boolean admin) {
-        MarktEvent e = ev();
-        MarktConfig.Event c = cfg();
-        long now = MarktRuntime.now();
-        Views.EventInfo i = new Views.EventInfo();
-        i.phase = e.phase.name();
-        i.round = e.round;
-        i.status = switch (e.phase) {
-            case CLOSED -> "geschlossen";
-            case OPENING -> "Eröffnung!";
-            case OPEN -> "geöffnet – noch " + MarketMath.duration(e.endsAt - now);
-            case FINALE -> "Siegerehrung";
-        };
-        i.remaining = e.running() ? Math.max(0, e.endsAt - now) : 0;
-        i.total = Math.max(1, e.endsAt - e.startedAt);
-        for (String s : c.schedule) i.schedule.add(Schedule.pretty(s));
-        Schedule.Window next = new Schedule(c.schedule).next(LocalDateTime.now());
-        i.next = next == null ? "" : DAY.format(next.start());
-        i.lottery = c.lottery;
-        i.wichteln = c.wichteln;
-        i.vote = c.vote;
-        i.advent = c.advent;
-        String me = p.getUUID().toString();
-        i.myTickets = e.tickets.getOrDefault(me, 0);
-        i.maxTickets = c.maxTickets;
-        i.ticketsTotal = e.tickets.values().stream().mapToInt(Integer::intValue).sum();
-        i.players = e.tickets.size();
-        i.ticketPrice = ticketPrice();
-        i.pot = e.pot;
-        i.potPayout = MarketMath.percent(e.pot, c.potPayoutPercent);
-        String vote = e.votes.get(me);
-        Plot vp = vote == null ? null : MarktRuntime.data().plots.get(vote);
-        i.myVote = vp == null ? "" : vp.name;
-        for (MarktEvent.Gift g : e.wichtel) {
-            if (g.from.equals(me)) i.wichtelGift = Stacks.fromJson(p.level().registryAccess(), g.item).getHoverName().getString();
-        }
-        i.wichtelCount = e.wichtel.size();
-        i.boards = boards(5);
-        i.lastResults = new ArrayList<>(e.lastResults);
-        i.giftReward = MarketMath.tenths(c.giftReward);
-        Box area = MarktRuntime.data().area;
-        i.area = area == null ? "" : area.size() + " · " + area;
-        Box lb = MarktRuntime.data().leaderboard;
-        i.leaderboard = lb == null ? "" : lb.minX + " " + lb.minY + " " + lb.minZ;
-        if (admin) {
-            i.atmosPreset = c.atmosPreset;
-            i.atmosLoaded = AtmosCompat.loaded();
-            i.music = c.music;
-            i.bossbar = c.bossbar;
-            i.onlyDuringEvent = c.onlyDuringEvent;
-            i.weatherSnow = c.weatherSnow;
-            i.fireworks = c.fireworks;
-            i.defaultMinutes = c.defaultMinutes;
-        }
-        return i;
-    }
-
-    static List<Views.Board> boards(int n) {
-        List<Views.Board> out = new ArrayList<>();
-        if (cfg().vote) {
-            Views.Board b = new Views.Board();
-            b.title = "Schönster Stand";
-            int k = 1;
-            for (var t : MarketMath.top(voteValues(), n)) {
-                Plot p = MarktRuntime.data().plots.get(t.getKey());
-                b.lines.add(k++ + ". " + p.name + " – " + t.getValue() + " ★");
-            }
-            out.add(b);
-        }
-        for (Category c : CATEGORIES) {
-            Views.Board b = new Views.Board();
-            b.title = c.title();
-            int k = 1;
-            for (var t : MarketMath.top(values(c), n)) b.lines.add(k++ + ". " + name(t.getKey()) + " – " + c.fmt().apply(t.getValue()));
-            out.add(b);
-        }
-        return out;
-    }
-
-    /** Text der Bestenliste-Tafel; wechselt alle 10 Sekunden die Kategorie. */
-    static Component leaderboardText() {
-        List<Views.Board> boards = boards(5);
-        MutableComponent t = Component.literal("⭐ Bestenliste · " + MarktRuntime.config().title).withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
-        if (ev().phase == MarktEvent.Phase.CLOSED) {
-            t.append(Holograms.line(ev().lastResults.isEmpty() ? "Noch kein Event gelaufen" : "Letztes Event:", ChatFormatting.GRAY));
-            for (int i = 1; i < ev().lastResults.size() && i < 9; i++) t.append(Holograms.line(ev().lastResults.get(i).trim(), ChatFormatting.WHITE));
-            return t;
-        }
-        Views.Board b = boards.get((int) ((System.currentTimeMillis() / 10_000) % boards.size()));
-        t.append(Holograms.line(b.title, ChatFormatting.YELLOW));
-        if (b.lines.isEmpty()) t.append(Holograms.line("noch niemand", ChatFormatting.GRAY));
-        for (String l : b.lines) t.append(Holograms.line(l, ChatFormatting.WHITE));
-        return t;
-    }
-
     // ------------------------------------------------------------------ Hilfen
 
-    private static String name(String uuid) {
+    static String name(String uuid) {
         MarktEvent.Stats s = ev().stats.get(uuid);
         if (s != null && !s.name.isBlank()) return s.name;
         ServerPlayer p = online(uuid);
