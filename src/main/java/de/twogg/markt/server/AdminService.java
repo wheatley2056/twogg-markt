@@ -5,7 +5,6 @@ import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.Box;
 import de.twogg.markt.core.Job;
 import de.twogg.markt.core.MarketMath;
-import de.twogg.markt.core.MarktDefaults;
 import de.twogg.markt.core.MarktConfigCheck;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
@@ -13,12 +12,7 @@ import de.twogg.markt.core.Plot;
 import de.twogg.markt.data.Stacks;
 import de.twogg.markt.net.Views;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.Relative;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -59,21 +53,40 @@ public final class AdminService {
             l.pos = z.box.toString();
             v.zones.add(l);
         }
-        Selections.Sel s = Selections.get(p);
-        if (s != null) {
-            Views.Selection sel = new Views.Selection();
-            sel.a = s.a == null ? "" : s.a.getX() + " " + s.a.getY() + " " + s.a.getZ();
-            sel.b = s.b == null ? "" : s.b.getX() + " " + s.b.getY() + " " + s.b.getZ();
-            sel.complete = s.complete();
-            Box box = s.box();
-            if (box != null) {
-                sel.size = box.size();
-                sel.volume = box.volume();
-                for (Plot o : d.plots.values()) if (o.box.intersects(box)) { sel.overlap = o.name; break; }
-            }
-            v.selection = sel;
-        }
+        v.selection = selection(p, d);
         var reg = p.level().registryAccess();
+        buyerLines(v, c, d, reg);
+        jobLines(v, d, reg, now);
+        v.jobRefreshIn = Math.max(0, d.lastJobRefresh + c.jobs.refreshMinutes * MarketMath.MINUTE - now);
+        v.settings = settings(c);
+        v.event = EventService.info(p, true);
+        for (int day = 1; day <= 24; day++) v.advent.add(adventDoor(reg, c.advent(day), day));
+        ItemStack hand = p.getMainHandItem();
+        if (!hand.isEmpty()) {
+            v.hand = Stacks.id(hand);
+            v.handName = hand.getHoverName().getString();
+        }
+        Send.send(p, v);
+    }
+
+    /** Auswahl mit dem Marktplaner, oder {@code null}. */
+    private static Views.Selection selection(ServerPlayer p, MarktData d) {
+        Selections.Sel s = Selections.get(p);
+        if (s == null) return null;
+        Views.Selection sel = new Views.Selection();
+        sel.a = s.a == null ? "" : s.a.getX() + " " + s.a.getY() + " " + s.a.getZ();
+        sel.b = s.b == null ? "" : s.b.getX() + " " + s.b.getY() + " " + s.b.getZ();
+        sel.complete = s.complete();
+        Box box = s.box();
+        if (box != null) {
+            sel.size = box.size();
+            sel.volume = box.volume();
+            for (Plot o : d.plots.values()) if (o.box.intersects(box)) { sel.overlap = o.name; break; }
+        }
+        return sel;
+    }
+
+    private static void buyerLines(Views.View v, MarktConfig c, MarktData d, net.minecraft.core.HolderLookup.Provider reg) {
         for (MarktConfig.BuyerItem bi : c.buyer.items) {
             Item item = Stacks.item(bi.item);
             Views.BuyerLine l = new Views.BuyerLine();
@@ -87,6 +100,9 @@ public final class AdminService {
             l.sold = d.sold.getOrDefault(bi.item, 0.0);
             v.buyerItems.add(l);
         }
+    }
+
+    private static void jobLines(Views.View v, MarktData d, net.minecraft.core.HolderLookup.Provider reg, long now) {
         for (Job j : d.jobs) {
             Item item = Stacks.item(j.item);
             Views.JobLine l = new Views.JobLine();
@@ -103,7 +119,9 @@ public final class AdminService {
             l.expiresIn = j.expires <= 0 ? 0 : j.expires - now;
             v.jobs.add(l);
         }
-        v.jobRefreshIn = Math.max(0, d.lastJobRefresh + c.jobs.refreshMinutes * MarketMath.MINUTE - now);
+    }
+
+    private static Views.Settings settings(MarktConfig c) {
         Views.Settings st = new Views.Settings();
         st.periodMinutes = c.stalls.periodMinutes;
         st.maxPerPlayer = c.stalls.maxPerPlayer;
@@ -127,15 +145,7 @@ public final class AdminService {
         st.snowPay = c.snow.pay;
         st.snowDailyMax = c.snow.dailyMax;
         st.snowBlocksPerPay = c.snow.blocksPerPay;
-        v.settings = st;
-        v.event = EventService.info(p, true);
-        for (int day = 1; day <= 24; day++) v.advent.add(adventDoor(reg, c.advent(day), day));
-        ItemStack hand = p.getMainHandItem();
-        if (!hand.isEmpty()) {
-            v.hand = Stacks.id(hand);
-            v.handName = hand.getHoverName().getString();
-        }
-        Send.send(p, v);
+        return st;
     }
 
     public static void handle(ServerPlayer p, Views.Action act) {
@@ -163,11 +173,11 @@ public final class AdminService {
         if (!msg.isEmpty()) StallService.refreshOpen();
     }
 
-    private static IllegalArgumentException err(String m) {
+    static IllegalArgumentException err(String m) {
         return new IllegalArgumentException(m);
     }
 
-    private static Plot plot(Views.Action act) {
+    static Plot plot(Views.Action act) {
         Plot plot = act.plot == null ? null : MarktRuntime.data().plots.get(act.plot);
         if (plot == null) throw err("Diesen Stand gibt es nicht.");
         return plot;
@@ -180,257 +190,14 @@ public final class AdminService {
         String a = act.a == null ? "open" : act.a;
         switch (a) {
             case "open", "refresh" -> { return ""; }
-            case "sel_expand" -> {
-                Selections.expand(p, Math.max(0, act.count), 0);
-                return "Auswahl um " + act.count + " nach oben erweitert.";
-            }
-            case "sel_clear" -> {
-                Selections.clear(p);
-                return "Auswahl gelöscht.";
-            }
-            case "plot_create" -> {
-                Plot plot = createPlot(p, act.name, act.value, act.amount / 10.0);
-                return "Stand „" + plot.name + "“ angelegt (" + plot.box.size() + ")" + (Snapshots.exists(plot.id) ? ", Leerzustand gesichert." : ".");
-            }
-            case "zone_create" -> {
-                Selections.Sel s = Selections.get(p);
-                if (s == null || !s.complete()) throw err("Erst mit dem Marktplaner zwei Ecken setzen.");
-                String name = act.name == null || act.name.isBlank() ? "Gasse " + (d.zones.size() + 1) : act.name.trim();
-                String id = uniqueId(MarketMath.slug(name), d.zones.keySet());
-                MarktData.Zone z = new MarktData.Zone();
-                z.id = id;
-                z.name = name;
-                z.box = s.box();
-                d.zones.put(id, z);
-                Selections.clear(p);
-                return "Räumzone „" + name + "“ angelegt.";
-            }
-            case "zone_delete" -> {
-                if (d.zones.remove(act.id == null ? "" : act.id) == null) throw err("Diese Zone gibt es nicht.");
-                return "Räumzone gelöscht.";
-            }
-            case "plot_delete" -> {
-                Plot plot = plot(act);
-                if (plot.active(MarktRuntime.now())) StallAblauf.release(plot, "von der Marktleitung aufgelöst");
-                Holograms.removePlot(plot);
-                d.plots.remove(plot.id);
-                Snapshots.delete(plot.id);
-                return "Stand „" + plot.name + "“ gelöscht.";
-            }
-            case "plot_evict" -> {
-                Plot plot = plot(act);
-                if (!plot.hasOwner()) throw err("Der Stand ist nicht vergeben.");
-                StallAblauf.release(plot, "von der Marktleitung geräumt");
-                return "Stand „" + plot.name + "“ geräumt.";
-            }
-            case "plot_reset" -> {
-                Plot plot = plot(act);
-                if (!Snapshots.exists(plot.id)) throw err("Für diesen Stand gibt es keinen Leerzustand.");
-                StallAblauf.stashGoods(plot);   // vergeben: Ware vorher ins Abholfach des Besitzers (seit 0.7.1.s1)
-                if (!Snapshots.restore(plot)) throw err("Zurücksetzen fehlgeschlagen (siehe Log).");
-                return "Stand „" + plot.name + "“ zurückgesetzt.";
-            }
-            case "plot_snapshot" -> {
-                Plot plot = plot(act);
-                if (!Snapshots.take(plot)) throw err("Sichern fehlgeschlagen (siehe Log).");
-                return "Leerzustand von „" + plot.name + "“ neu gesichert.";
-            }
-            case "plot_mode" -> {
-                Plot plot = plot(act);
-                Plot.Mode m;
-                try {
-                    m = Plot.Mode.valueOf(act.text == null ? "" : act.text.toUpperCase(Locale.ROOT));
-                } catch (IllegalArgumentException e) {
-                    throw err("Unbekannte Art.");
-                }
-                plot.mode = m;
-                return "„" + plot.name + "“: " + modeName(m) + ".";
-            }
-            case "plot_rent" -> {
-                Plot plot = plot(act);
-                if (act.value < 0) throw err("Preis darf nicht negativ sein.");
-                plot.rentPrice = act.value;
-                return "Miete „" + plot.name + "“: " + euro(act.value) + " pro " + c.stalls.periodName + ".";
-            }
-            case "plot_buy" -> {
-                Plot plot = plot(act);
-                if (act.value < 0) throw err("Preis darf nicht negativ sein.");
-                plot.buyPrice = act.value;
-                return "Kaufpreis „" + plot.name + "“: " + euro(act.value) + ".";
-            }
-            case "plot_periods" -> {
-                Plot plot = plot(act);
-                plot.maxPeriods = Math.max(1, Math.min(365, act.count));
-                return "„" + plot.name + "“: höchstens " + MarktRuntime.periods(plot.maxPeriods) + " im Voraus.";
-            }
-            case "plot_name" -> {
-                Plot plot = plot(act);
-                if (act.text == null || act.text.isBlank()) throw err("Name eingeben.");
-                plot.name = act.text.trim().length() > 32 ? act.text.trim().substring(0, 32) : act.text.trim();
-                return "Umbenannt in „" + plot.name + "“.";
-            }
-            case "plot_note" -> {
-                Plot plot = plot(act);
-                String n = act.text == null ? "" : act.text.trim();
-                plot.note = n.length() > 60 ? n.substring(0, 60) : n;
-                return "Beschreibung gespeichert.";
-            }
-            case "plot_extend" -> {
-                Plot plot = plot(act);
-                if (!plot.hasOwner() || plot.bought) throw err("Nur vermietete Stände.");
-                plot.rentedUntil = MarketMath.extend(plot.rentedUntil, MarktRuntime.now(), Math.max(1, act.count), MarktRuntime.periodMs());
-                return "„" + plot.name + "“ um " + MarktRuntime.periods(Math.max(1, act.count)) + " verlängert (kostenlos).";
-            }
-            case "plot_tp" -> {
-                Plot plot = plot(act);
-                Identifier id = Identifier.tryParse(plot.box.dim);
-                ServerLevel level = id == null ? null : p.level().getServer().getLevel(ResourceKey.create(Registries.DIMENSION, id));
-                if (level == null) throw err("Dimension nicht geladen.");
-                p.teleportTo(level, plot.box.centerX(), plot.box.minY + 1, plot.box.centerZ(), Set.<Relative>of(), p.getYRot(), p.getXRot(), true);
-                return "";
-            }
-            case "plot_show" -> {
-                Plot plot = plot(act);
-                Outlines.show(p, plot.id, 15_000);
-                return "";
-            }
-            case "buyer_add" -> {
-                ItemStack hand = p.getMainHandItem();
-                if (hand.isEmpty()) throw err("Das Item, das der Markt kaufen soll, in die Hand nehmen.");
-                String id = Stacks.id(hand);
-                if (c.buyerItem(id) != null) throw err("Das kauft der Markt schon.");
-                if (act.value <= 0) throw err("Preis in Coins eingeben.");
-                c.buyer.items.add(new MarktConfig.BuyerItem(id, "", Math.max(1, act.count), act.value, 64, 32));
-                MarktRuntime.saveConfig();
-                return "Ankauf: " + Math.max(1, act.count) + "× " + hand.getHoverName().getString() + " für " + act.value + " Coins.";
-            }
-            case "buyer_edit" -> {
-                MarktConfig.BuyerItem bi = c.buyerItem(act.id == null ? "" : act.id);
-                if (bi == null) throw err("Unbekannter Ankaufsposten.");
-                if (act.value > 0) bi.price = act.value;
-                if (act.count > 0) bi.bundle = act.count;
-                if (act.amount > 0) bi.demand = (int) act.amount;
-                MarktRuntime.saveConfig();
-                return "Ankauf " + bi.item + ": " + bi.bundle + " Stück für " + bi.price + " Coins, Bedarf " + bi.demand + ".";
-            }
-            case "buyer_remove" -> {
-                if (!c.buyer.items.removeIf(i -> i.item.equals(act.id))) throw err("Unbekannter Ankaufsposten.");
-                MarktRuntime.saveConfig();
-                return "Ankaufsposten entfernt.";
-            }
-            case "jobs_reroll" -> {
-                BoardService.reroll();
-                // seit 0.6.0 ist der Pool anfangs leer (keine Beispielaufträge)
-                return c.jobs.pool.isEmpty() ? "Der Auftrags-Pool ist leer (jobs.pool in config/twogg-markt/markt.json) – keine Marktaufträge."
-                        : "Neue Marktaufträge ausgehängt.";
-            }
-            case "job_remove" -> {
-                Job j = d.job(act.id == null ? "" : act.id);
-                if (j == null) throw err("Diesen Auftrag gibt es nicht.");
-                d.jobs.remove(j);
-                if (!j.system && j.remaining() > 0) Pay.later(j.poster, j.posterName, j.reward * j.remaining(), "Auftrag entfernt: " + j.title);
-                return "Auftrag entfernt" + (j.system ? "." : ", Belohnung geht an " + j.posterName + " zurück.");
-            }
-            case "atmos" -> {
-                c.event.atmosPreset = act.text == null ? "" : act.text.trim();
-                MarktRuntime.saveConfig();
-                return c.event.atmosPreset.isEmpty() ? "Atmos-Stimmung aus." : "Atmos-Preset „" + c.event.atmosPreset + "“ gespeichert.";
-            }
-            case "setting" -> {
-                String r = setting(c, act.id == null ? "" : act.id, act.value, act.flag);
-                MarktRuntime.saveConfig();
-                return r;
-            }
-            case "event_start" -> {
-                int min = act.count > 0 ? act.count : c.event.defaultMinutes;
-                return EventService.start(MarktRuntime.now() + min * MarketMath.MINUTE, null, p);
-            }
-            case "event_stop" -> {
-                if (!EventService.running()) throw err("Der Markt ist nicht geöffnet.");
-                EventService.finale();
-                return "Siegerehrung läuft – danach schließt der Markt.";
-            }
-            case "event_abort" -> {
-                if (d.event.phase == de.twogg.markt.core.MarktEvent.Phase.CLOSED) throw err("Es läuft kein Event.");
-                EventService.abort();
-                return "Event abgebrochen, Lose und Wichtelgeschenke gehen zurück.";
-            }
-            case "area_set" -> {
-                Selections.Sel s = Selections.get(p);
-                if (s == null || !s.complete()) throw err("Erst mit dem Marktplaner zwei Ecken setzen.");
-                d.area = s.box();
-                Selections.clear(p);
-                return "Marktgelände gesetzt (" + d.area.size() + "). Musik und Stimmung gelten dort.";
-            }
-            case "area_clear" -> {
-                d.area = null;
-                return "Marktgelände entfernt – Musik und Stimmung gelten jetzt überall.";
-            }
-            case "leaderboard_here" -> {
-                Holograms.removeLeaderboard();
-                var bp = p.blockPosition().above(2);
-                d.leaderboard = Box.of(p.level().dimension().identifier().toString(), bp.getX(), bp.getY(), bp.getZ(), bp.getX(), bp.getY(), bp.getZ());
-                Holograms.tick();
-                return "Bestenliste-Tafel über dir aufgestellt.";
-            }
-            case "leaderboard_remove" -> {
-                Holograms.removeLeaderboard();
-                return "Bestenliste-Tafel entfernt.";
-            }
-            case "advent_item" -> {
-                ItemStack hand = p.getMainHandItem();
-                if (hand.isEmpty()) throw err("Das Geschenk für das Türchen in die Hand nehmen.");
-                if (hand.is(de.twogg.markt.content.ModContent.PLANNER)) throw err("Den Marktplaner lieber nicht verschenken.");
-                MarktConfig.AdventDay door = c.adventOrCreate(day(act));
-                door.stack = Stacks.toJson(p.level().registryAccess(), hand.copy());
-                if (door.stack == null) throw err("Dieses Item lässt sich nicht speichern.");
-                door.item = Stacks.id(hand);
-                door.count = hand.getCount();
-                MarktRuntime.saveConfig();
-                return "Türchen " + door.day + ": " + hand.getCount() + "× " + hand.getHoverName().getString() + " (mit allen Daten).";
-            }
-            case "advent_clear" -> {
-                MarktConfig.AdventDay door = c.adventOrCreate(day(act));
-                door.stack = null;
-                door.item = "";
-                door.count = 0;
-                MarktRuntime.saveConfig();
-                return "Türchen " + door.day + ": kein Item mehr" + (door.coins > 0 ? ", nur " + door.coins + " Coins." : " – und keine Coins (leer).");
-            }
-            case "advent_coins" -> {
-                if (!Double.isFinite(act.value) || act.value < 0 || act.value > 10_000) throw err("Coins von 0 bis 10 000.");
-                MarktConfig.AdventDay door = c.adventOrCreate(day(act));
-                door.coins = MarketMath.tenths(act.value) / 10.0;
-                MarktRuntime.saveConfig();
-                return "Türchen " + door.day + ": " + door.coins + " Coins.";
-            }
-            case "advent_text" -> {
-                MarktConfig.AdventDay door = c.adventOrCreate(day(act));
-                String t = act.text == null ? "" : act.text.trim();
-                door.text = t.equals("-") ? "" : t.length() > 60 ? t.substring(0, 60) : t;
-                MarktRuntime.saveConfig();
-                return "Türchen " + door.day + ": " + (door.text.isEmpty() ? "ohne Text." : "Text „" + door.text + "“.");
-            }
-            case "advent_default" -> {
-                int day = act.count;
-                if (day < 0 || day > 24) throw err("Türchen 1 bis 24 (0 = alle).");
-                MarktDefaults.resetAdvent(c, day);
-                MarktRuntime.saveConfig();
-                return day == 0 ? "Alle 24 Türchen auf die Vorlage zurückgesetzt." : "Türchen " + day + " auf die Vorlage zurückgesetzt.";
-            }
-            case "advent_reopen" -> {
-                // Geöffnete Türchen vergessen: name = Spieler (online) oder leer = alle
-                String who = act.name == null ? "" : act.name.trim();
-                if (who.isEmpty()) {
-                    int n = d.advent.size();
-                    d.advent.clear();
-                    return "Geöffnete Türchen aller Spieler zurückgesetzt (" + n + " Spieler) – das heutige Türchen geht wieder auf.";
-                }
-                ServerPlayer t = p.level().getServer().getPlayerList().getPlayerByName(who);
-                if (t == null) throw err("Spieler " + who + " ist nicht online.");
-                d.advent.remove(t.getUUID().toString());
-                return "Geöffnete Türchen von " + t.getGameProfile().name() + " zurückgesetzt.";
-            }
+            case "sel_expand", "sel_clear", "plot_create", "zone_create", "zone_delete", "plot_delete", "plot_evict",
+                 "plot_reset", "plot_snapshot" -> { return AdminAktionen.auswahl(p, act, a, d, c); }
+            case "plot_mode", "plot_rent", "plot_buy", "plot_periods", "plot_name", "plot_note", "plot_extend",
+                 "plot_tp", "plot_show" -> { return AdminAktionen.stand(p, act, a, d, c); }
+            case "buyer_add", "buyer_edit", "buyer_remove", "jobs_reroll", "job_remove" -> { return AdminAktionen.ankauf(p, act, a, d, c); }
+            case "atmos", "setting", "event_start", "event_stop", "event_abort", "area_set", "area_clear",
+                 "leaderboard_here", "leaderboard_remove" -> { return AdminAktionen.event(p, act, a, d, c); }
+            case "advent_item", "advent_clear", "advent_coins", "advent_text", "advent_default", "advent_reopen" -> { return AdminAktionen.advent(p, act, a, d, c); }
             case "reload" -> {
                 if (!MarktRuntime.reload()) throw err("Einstellungen fehlerhaft, nichts geändert (siehe Log).");
                 return "Einstellungen neu geladen.";
@@ -439,7 +206,7 @@ public final class AdminService {
         }
     }
 
-    private static int day(Views.Action act) {
+    static int day(Views.Action act) {
         if (act.count < 1 || act.count > 24) throw err("Türchen 1 bis 24.");
         return act.count;
     }
@@ -513,7 +280,7 @@ public final class AdminService {
         return String.format(Locale.GERMANY, "%.2f €", v);
     }
 
-    private static String setting(MarktConfig c, String key, double v, boolean flag) {
+    static String setting(MarktConfig c, String key, double v, boolean flag) {
         switch (key) {
             case "periodMinutes" -> c.stalls.periodMinutes = (int) Math.max(1, v);
             case "maxPerPlayer" -> c.stalls.maxPerPlayer = (int) Math.max(0, v);
