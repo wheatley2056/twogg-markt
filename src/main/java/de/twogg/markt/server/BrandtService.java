@@ -7,7 +7,6 @@ import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.compat.FarmweltCompat;
 import de.twogg.markt.core.Laden;
 import de.twogg.markt.core.LagerConfig;
-import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.net.Payloads;
 import de.twogg.markt.net.Views;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;

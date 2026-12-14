@@ -526,14 +526,14 @@ public final class WerkstattClientTest implements FabricClientGameTest {
     /** Feld eines Fensters lesen (auch aus Oberklassen). */
     static Object field(Object o, String name) {
         for (Class<?> c = o == null ? null : o.getClass(); c != null; c = c.getSuperclass()) {
-            try {
-                java.lang.reflect.Field f = c.getDeclaredField(name);
-                f.setAccessible(true);
-                return f.get(o);
-            } catch (NoSuchFieldException e) {
-                // weiter in der Oberklasse
-            } catch (IllegalAccessException e) {
-                throw new AssertionError(e);
+            for (java.lang.reflect.Field f : c.getDeclaredFields()) {
+                if (!f.getName().equals(name)) continue;   // sonst weiter in der Oberklasse
+                try {
+                    f.setAccessible(true);
+                    return f.get(o);
+                } catch (IllegalAccessException e) {
+                    throw new AssertionError(e);
+                }
             }
         }
         return null;
