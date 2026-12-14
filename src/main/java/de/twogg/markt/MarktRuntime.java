@@ -12,7 +12,7 @@ import de.twogg.markt.server.BuyerService;
 import de.twogg.markt.server.EventService;
 import de.twogg.markt.server.Holograms;
 import de.twogg.markt.server.Outlines;
-import de.twogg.markt.server.StallService;
+import de.twogg.markt.server.StallAblauf;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -129,7 +129,7 @@ public final class MarktRuntime {
         if (ticks % 20 == 0) EventService.tick();
         if (ticks % 100 == 0) {
             rollDay();
-            StallService.checkExpiry();
+            StallAblauf.checkExpiry();
             BoardService.refreshIfDue(false);
             BoardService.expirePlayerJobs();
             BuyerService.decay();

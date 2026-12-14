@@ -58,7 +58,7 @@ final class LadenCommands {
                 }))
                 .then(literal("neu").then(argument("laden", StringArgumentType.word())
                         .then(argument("name", StringArgumentType.greedyString()).executes(c -> {
-                            String err = LadenService.create(StringArgumentType.getString(c, "laden"), StringArgumentType.getString(c, "name"));
+                            String err = LadenVerwaltung.create(StringArgumentType.getString(c, "laden"), StringArgumentType.getString(c, "name"));
                             if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
                             return CommandSupport.say(c, "Laden angelegt. Ware in die Hand: /markt laden verkauf|ankauf "
                                     + StringArgumentType.getString(c, "laden") + " <preis> [stück]");
@@ -104,7 +104,7 @@ final class LadenCommands {
                             ServerPlayer p = CommandSupport.player(c);
                             var l = ladenArg(c);
                             if (p == null || l == null) return 0;
-                            return CommandSupport.say(c, LadenService.putWare(p.level().registryAccess(), l, p.getMainHandItem(), null,
+                            return CommandSupport.say(c, LadenVerwaltung.putWare(p.level().registryAccess(), l, p.getMainHandItem(), null,
                                     DoubleArgumentType.getDouble(c, "preis"), IntegerArgumentType.getInteger(c, "einheit"),
                                     IntegerArgumentType.getInteger(c, "lager"), IntegerArgumentType.getInteger(c, "soll")));
                         })))))))
@@ -112,7 +112,7 @@ final class LadenCommands {
                         .then(argument("datei", StringArgumentType.word()).executes(c -> {
                             var l = ladenArg(c);
                             if (l == null) return 0;
-                            for (String line : LadenService.importFile(c.getSource().registryAccess(), l, StringArgumentType.getString(c, "datei"))) CommandSupport.say(c, line);
+                            for (String line : LadenVerwaltung.importFile(c.getSource().registryAccess(), l, StringArgumentType.getString(c, "datei"))) CommandSupport.say(c, line);
                             return 1;
                         }))));
     }
@@ -152,7 +152,7 @@ final class LadenCommands {
                             var l = ladenArg(c);
                             if (l == null) return 0;
                             String z = StringArgumentType.getString(c, "zeile");
-                            if (!LadenService.remove(l, z)) { c.getSource().sendFailure(Component.literal("Keine Zeile " + z + " (/markt laden info " + l.id + ")")); return 0; }
+                            if (!LadenVerwaltung.remove(l, z)) { c.getSource().sendFailure(Component.literal("Keine Zeile " + z + " (/markt laden info " + l.id + ")")); return 0; }
                             return CommandSupport.say(c, "Zeile " + z + " entfernt.");
                         }))))
                 .then(literal("untertitel").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN)
@@ -215,7 +215,7 @@ final class LadenCommands {
         ServerPlayer p = CommandSupport.player(c);
         var l = ladenArg(c);
         if (p == null || l == null) return 0;
-        return CommandSupport.say(c, LadenService.addSell(p, l, DoubleArgumentType.getDouble(c, "preis"), count));
+        return CommandSupport.say(c, LadenVerwaltung.addSell(p, l, DoubleArgumentType.getDouble(c, "preis"), count));
     }
 
     private static ItemStack itemArg(CommandContext<CommandSourceStack> c) {
@@ -232,7 +232,7 @@ final class LadenCommands {
         var l = ladenArg(c);
         ItemStack st = itemArg(c);
         if (l == null || st.isEmpty()) return 0;
-        return CommandSupport.say(c, LadenService.addSell(c.getSource().registryAccess(), st, l, DoubleArgumentType.getDouble(c, "preis"),
+        return CommandSupport.say(c, LadenVerwaltung.addSell(c.getSource().registryAccess(), st, l, DoubleArgumentType.getDouble(c, "preis"),
                 IntegerArgumentType.getInteger(c, "stueck")));
     }
 
@@ -240,7 +240,7 @@ final class LadenCommands {
         var l = ladenArg(c);
         ItemStack st = itemArg(c);
         if (l == null || st.isEmpty()) return 0;
-        return CommandSupport.say(c, LadenService.addBuy(c.getSource().registryAccess(), st, l, DoubleArgumentType.getDouble(c, "preis"),
+        return CommandSupport.say(c, LadenVerwaltung.addBuy(c.getSource().registryAccess(), st, l, DoubleArgumentType.getDouble(c, "preis"),
                 IntegerArgumentType.getInteger(c, "stueck"), IntegerArgumentType.getInteger(c, "tageslimit")));
     }
 
@@ -248,7 +248,7 @@ final class LadenCommands {
         ServerPlayer p = CommandSupport.player(c);
         var l = ladenArg(c);
         if (p == null || l == null) return 0;
-        return CommandSupport.say(c, LadenService.addBuy(p, l, DoubleArgumentType.getDouble(c, "preis"), count, limit));
+        return CommandSupport.say(c, LadenVerwaltung.addBuy(p, l, DoubleArgumentType.getDouble(c, "preis"), count, limit));
     }
 
     private static int openState(CommandContext<CommandSourceStack> c, boolean open) {

@@ -211,7 +211,7 @@ public final class AdminService {
             }
             case "plot_delete" -> {
                 Plot plot = plot(act);
-                if (plot.active(MarktRuntime.now())) StallService.release(plot, "von der Marktleitung aufgelöst");
+                if (plot.active(MarktRuntime.now())) StallAblauf.release(plot, "von der Marktleitung aufgelöst");
                 Holograms.removePlot(plot);
                 d.plots.remove(plot.id);
                 Snapshots.delete(plot.id);
@@ -220,13 +220,13 @@ public final class AdminService {
             case "plot_evict" -> {
                 Plot plot = plot(act);
                 if (!plot.hasOwner()) throw err("Der Stand ist nicht vergeben.");
-                StallService.release(plot, "von der Marktleitung geräumt");
+                StallAblauf.release(plot, "von der Marktleitung geräumt");
                 return "Stand „" + plot.name + "“ geräumt.";
             }
             case "plot_reset" -> {
                 Plot plot = plot(act);
                 if (!Snapshots.exists(plot.id)) throw err("Für diesen Stand gibt es keinen Leerzustand.");
-                StallService.stashGoods(plot);   // vergeben: Ware vorher ins Abholfach des Besitzers (seit 0.7.1.s1)
+                StallAblauf.stashGoods(plot);   // vergeben: Ware vorher ins Abholfach des Besitzers (seit 0.7.1.s1)
                 if (!Snapshots.restore(plot)) throw err("Zurücksetzen fehlgeschlagen (siehe Log).");
                 return "Stand „" + plot.name + "“ zurückgesetzt.";
             }

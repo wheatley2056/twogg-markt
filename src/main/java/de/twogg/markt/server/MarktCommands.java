@@ -352,7 +352,7 @@ public final class MarktCommands {
         }
         ServerPlayer target = EntityArgument.getPlayer(c, "spieler");
         long now = MarktRuntime.now();
-        StallService.takeOver(plot, "an jemand anderen vergeben");   // alte Kasse an den alten Besitzer (seit 0.7.0.s1)
+        StallAblauf.takeOver(plot, "an jemand anderen vergeben");   // alte Kasse an den alten Besitzer (seit 0.7.0.s1)
         plot.owner = target.getUUID().toString();
         plot.ownerName = target.getGameProfile().name();
         plot.since = now;

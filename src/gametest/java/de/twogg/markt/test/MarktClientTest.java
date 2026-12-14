@@ -15,7 +15,7 @@ import de.twogg.markt.server.Protection;
 import de.twogg.markt.server.Selections;
 import de.twogg.markt.server.Sessions;
 import de.twogg.markt.server.ShopService;
-import de.twogg.markt.server.StallService;
+import de.twogg.markt.server.StallAblauf;
 import de.twogg.markt.client.ActivityScreen;
 import de.twogg.markt.client.BoardScreen;
 import de.twogg.markt.client.BuyerScreen;
@@ -447,10 +447,10 @@ public final class MarktClientTest implements FabricClientGameTest {
                 p.owner = "00000000-0000-4000-8000-0000000000ff";   // offline
                 p.rentedUntil = MarktRuntime.now() + 30 * 60_000L;
                 p.warned = 0;
-                StallService.checkExpiry();
+                StallAblauf.checkExpiry();
                 int offline = p.warned;
                 p.owner = me;
-                StallService.join(player(server));
+                StallAblauf.join(player(server));
                 int online = p.warned;
                 p.rentedUntil = until;
                 p.warned = 0;
@@ -466,7 +466,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                 p.rentedUntil = MarktRuntime.now() - 1;
                 long before = Economy.balance(player(server));
                 MarktRuntime.data().pickup.remove(player(server).getUUID().toString());
-                StallService.checkExpiry();
+                StallAblauf.checkExpiry();
                 int left = ((ChestBlockEntity) server.overworld().getBlockEntity(chest)).countItem(Items.COOKIE);
                 var box = MarktRuntime.data().pickup.get(player(server).getUUID().toString());
                 int stashed = 0;
@@ -825,7 +825,7 @@ public final class MarktClientTest implements FabricClientGameTest {
                         + "\"name\":\"Reparatur\",\"einheit\":1,\"preis\":12,\"lager\":4,\"soll\":1},"
                         + "{\"item\":\"gibtsnicht:holz\",\"preis\":1}]}");
                 var l = MarktRuntime.data().laeden.get("lager");
-                return String.join(" | ", de.twogg.markt.server.LadenService.importFile(server.registryAccess(), l, "testlager"));
+                return String.join(" | ", de.twogg.markt.server.LadenVerwaltung.importFile(server.registryAccess(), l, "testlager"));
             } catch (Exception e) {
                 return e.toString();
             }
@@ -880,9 +880,9 @@ public final class MarktClientTest implements FabricClientGameTest {
                 java.nio.file.Path src = java.nio.file.Path.of(System.getProperty("user.dir")).resolve("../../../beispiele/materiallager.json").normalize();
                 java.nio.file.Files.copy(src, de.twogg.markt.data.Store.configFile().getParent().resolve("materiallager.json"),
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                de.twogg.markt.server.LadenService.create("beispiel", "Beispiel-Lager");
+                de.twogg.markt.server.LadenVerwaltung.create("beispiel", "Beispiel-Lager");
                 var l = MarktRuntime.data().laeden.get("beispiel");
-                var out = de.twogg.markt.server.LadenService.importFile(server.registryAccess(), l, "materiallager");
+                var out = de.twogg.markt.server.LadenVerwaltung.importFile(server.registryAccess(), l, "materiallager");
                 boolean onlyMod = out.stream().skip(1).allMatch(x -> x.contains("autumnal_winterly:") || x.contains("arts_and_crafts:"));
                 return out.get(0) + " · nur Mod-Items: " + onlyMod + " · " + l.waren.size();
             } catch (Exception e) {
@@ -911,7 +911,7 @@ public final class MarktClientTest implements FabricClientGameTest {
             var l = MarktRuntime.data().laeden.get("materiallager");
             if (l == null) return "kein Lager";
             long managed = l.waren.stream().filter(w -> w.managed).count();
-            String fixed = de.twogg.markt.server.LadenService.addSell(server.registryAccess(), new ItemStack(Items.TORCH), l, 1, 1);
+            String fixed = de.twogg.markt.server.LadenVerwaltung.addSell(server.registryAccess(), new ItemStack(Items.TORCH), l, 1, 1);
             return managed + "/" + (l.sells.isEmpty() && l.buys.isEmpty()) + "/" + fixed.startsWith("Brandts Lager führt nur") + "/" + l.deliveryDay
                     + "/" + l.trimSurplus;
         });

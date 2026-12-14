@@ -16,6 +16,7 @@ import de.twogg.markt.server.Pay;
 import de.twogg.markt.server.Protection;
 import de.twogg.markt.server.Sessions;
 import de.twogg.markt.server.ShopService;
+import de.twogg.markt.server.StallAblauf;
 import de.twogg.markt.server.StallService;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -60,7 +61,7 @@ public class TwoggMarkt implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
             if (!MarktRuntime.running()) return;
             Pay.settle(handler.getPlayer());
-            de.twogg.markt.server.StallService.join(handler.getPlayer());
+            de.twogg.markt.server.StallAblauf.join(handler.getPlayer());
             EventService.join(handler.getPlayer());
             de.twogg.markt.content.guide.GuideService.join(handler.getPlayer());
             de.twogg.markt.server.WerkstattService.join(handler.getPlayer());
