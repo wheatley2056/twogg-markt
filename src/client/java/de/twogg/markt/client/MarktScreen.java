@@ -37,37 +37,6 @@ abstract class MarktScreen extends KitScreen {
         this.view = view;
     }
 
-    /** Neuer Stand vom Server. */
-    static void receive(String json) {
-        Views.View v;
-        try {
-            v = Views.GSON.fromJson(json, Views.View.class);
-        } catch (RuntimeException e) {
-            return;
-        }
-        if (v == null || v.screen == null) return;
-        Minecraft mc = Minecraft.getInstance();
-        if ("handbuch".equals(v.screen)) {
-            mc.setScreen(new HandbookScreen(v.guide));
-            return;
-        }
-        if (mc.screen instanceof MarktScreen open && open.screenId().equals(v.screen) && open.sameContext(v)) {
-            open.update(v);
-            return;
-        }
-        MarktScreen s = switch (v.screen) {
-            case "market" -> new MarketScreen(v);
-            case "shop" -> new ShopScreen(v);
-            case "buyer" -> new BuyerScreen(v);
-            case "laden" -> new LadenScreen(v);
-            case "board" -> new BoardScreen(v);
-            case "admin" -> new AdminScreen(mc.screen instanceof AdminScreen ? null : mc.screen, v);
-            case "lottery", "advent" -> new ActivityScreen(v);
-            default -> null;
-        };
-        if (s != null) mc.setScreen(s);
-    }
-
     abstract String screenId();
 
     /** Gehört die neue Ansicht zu diesem offenen Fenster (z. B. dieselbe Theke)? */

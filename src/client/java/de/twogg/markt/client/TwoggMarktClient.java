@@ -13,7 +13,7 @@ public class TwoggMarktClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ClientPlayNetworking.registerGlobalReceiver(Payloads.View.TYPE, (p, ctx) -> MarktScreen.receive(p.json()));
+        ClientPlayNetworking.registerGlobalReceiver(Payloads.View.TYPE, (p, ctx) -> MarktScreens.receive(p.json()));
         // seit 0.7.0: Erkennungszeichen – der Server zeigt Brandts Fenster mit Reitern statt der Chat-Menüs
         ClientPlayNetworking.registerGlobalReceiver(Payloads.Caps.TYPE, (p, ctx) -> { });
         // Kachel in der TwoGG Toolbox: öffnet die Marktverwaltung (der Server prüft die Rechte)
