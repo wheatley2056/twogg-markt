@@ -76,12 +76,12 @@ final class BrandtCommands {
                             return 1;
                         }))
                         .then(literal("fertig").then(argument("name", StringArgumentType.word()).suggests(KUNDEN).executes(c ->
-                                CommandSupport.say(c, WerkstattAdmin.adminFinish(StringArgumentType.getString(c, "name"))))))
+                                CommandSupport.sayAdmin(c, WerkstattAdmin.adminFinish(StringArgumentType.getString(c, "name"))))))
                         .then(literal("zurueckgeben").then(argument("name", StringArgumentType.word()).suggests(KUNDEN).executes(c ->
-                                CommandSupport.say(c, WerkstattAdmin.adminReturn(StringArgumentType.getString(c, "name"))))))
+                                CommandSupport.sayAdmin(c, WerkstattAdmin.adminReturn(StringArgumentType.getString(c, "name"))))))
                         .then(literal("marken").then(argument("name", StringArgumentType.word()).suggests(KUNDEN)
                                 .then(argument("anzahl", IntegerArgumentType.integer(0, 1000)).executes(c ->
-                                        CommandSupport.say(c, WerkstattAdmin.adminTokens(StringArgumentType.getString(c, "name"),
+                                        CommandSupport.sayAdmin(c, WerkstattAdmin.adminTokens(StringArgumentType.getString(c, "name"),
                                                 IntegerArgumentType.getInteger(c, "anzahl"))))))));
     }
 
@@ -188,10 +188,10 @@ final class BrandtCommands {
                                 .executes(c -> tierheimList(c, null))
                                 .then(argument("name", StringArgumentType.word()).suggests(HALTER).executes(c -> tierheimList(c, StringArgumentType.getString(c, "name")))))
                         .then(literal("zuruecksetzen").then(argument("name", StringArgumentType.word()).suggests(HALTER).executes(c ->
-                                CommandSupport.say(c, TierheimAdmin.adminReset(StringArgumentType.getString(c, "name"))))))
+                                CommandSupport.sayAdmin(c, TierheimAdmin.adminReset(StringArgumentType.getString(c, "name"))))))
                         .then(literal("entfernen").then(argument("name", StringArgumentType.word()).suggests(HALTER)
                                 .then(argument("tier", StringArgumentType.greedyString()).executes(c ->
-                                        CommandSupport.say(c, TierheimAdmin.adminRemove(StringArgumentType.getString(c, "name"), StringArgumentType.getString(c, "tier"))))))));
+                                        CommandSupport.sayAdmin(c, TierheimAdmin.adminRemove(StringArgumentType.getString(c, "name"), StringArgumentType.getString(c, "tier"))))))));
     }
 
     private static int tierheimList(CommandContext<CommandSourceStack> c, String name) {

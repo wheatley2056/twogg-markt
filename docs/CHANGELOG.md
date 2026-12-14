@@ -2,6 +2,22 @@
 
 
 
+## Unveröffentlicht
+
+Noch keine Version, nicht ausgeliefert.
+
+- **Markt öffnen:** Läuft der Markt schon, meldet „Markt öffnen“ im Admin-Fenster das jetzt als Fehler (rot) statt
+  als Erfolg.
+- **Speichern nach jeder Zahlung:** Jede Abbuchung über den Markt (`Pay.charge`) merkt das Speichern am Ende des Ticks
+  vor – auch Miete, Standkauf, Theke, Aufträge, Werkstatt und Tierheim, nicht nur Lose und Standeinkäufe.
+- **Nicht so schnell auch für Lose und Reparaturen:** Der Mindestabstand von 120 ms je Spieler wird zentral beim
+  Verteilen der Pakete geprüft und gilt jetzt auch für Loskäufe und Reparaturaufträge bei Brandt.
+- **Protokoll für Admin-Befehle:** Ändernde `/markt laden …`- und Brandt-Befehle der Marktleitung schreiben eine Zeile
+  ins Server-Log (wer, was); keine Meldung an andere Ops.
+- **Wochentage:** Ein Parser für alle Tage in der Config: englisch (`SUNDAY`, `sun`) und deutsch (`Sonntag`, `So`),
+  Groß-/Kleinschreibung egal; Unbekanntes fällt wie bisher auf den jeweiligen Standard zurück. `SUNDAY` in der Live-Config
+  gilt unverändert.
+
 ## 0.7.1+26.1.2.s1 – 03.12.2026 – Standgrenze, Mietablauf, Erstattung und Bestenliste abgesichert (nur Server)
 
 Reines Server-Update (Kennung `.s1`): Die Clients behalten 0.7.0, der Kit-Updater bietet kein Client-Update an. Keine

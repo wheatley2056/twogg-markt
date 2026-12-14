@@ -103,6 +103,11 @@ public final class MarktRuntime {
         saveSoon = true;
     }
 
+    /** Steht ein Speichern am Ende des Ticks an ({@link #saveSoon})? Für Spieltests. */
+    public static boolean saveQueued() {
+        return saveSoon;
+    }
+
     public static void save() {
         if (server == null) return;
         Store.saveData(dir(), data);

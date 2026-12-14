@@ -109,8 +109,6 @@ public final class ShopService {
         String me = p.getUUID().toString();
         boolean member = plot.member(me, now);
         MarktConfig c = MarktRuntime.config();
-        // Kauf und Kasse leeren höchstens alle 120 ms je Spieler
-        if (("buy".equals(act.a) || "collect".equals(act.a)) && Sessions.actionTooSoon(p)) return;
         Result r = switch (act.a) {
             case "buy" -> buy(p, plot, act.id, Math.max(1, Math.min(64, act.count)), act.cash, act.amount, act.value);
             case "offer_add" -> member ? offerAdd(p, plot, act, c) : Result.fail(NOT_YOURS);
@@ -223,8 +221,6 @@ public final class ShopService {
         EventService.recordSale(p.getUUID().toString(), plot.owner, plot.ownerName, total);
         plot.salesTotal += total;
         o.sold += times;
-        // Geld ist schon abgebucht und die Ware weg: Kasse sofort speichern, sonst fehlt sie nach einem Absturz
-        MarktRuntime.saveSoon();
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.6f);
         ServerPlayer op = p.level().getServer().getPlayerList().getPlayer(UUID.fromString(plot.owner));
         if (op != null && op != p) {

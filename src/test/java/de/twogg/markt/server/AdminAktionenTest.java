@@ -3,6 +3,7 @@ package de.twogg.markt.server;
 import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.MarktData;
 import de.twogg.markt.core.MarktDefaults;
+import de.twogg.markt.core.MarktEvent;
 import de.twogg.markt.core.Plot;
 import de.twogg.markt.net.Views;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +45,18 @@ class AdminAktionenTest {
 
     private static String fehler(Runnable r) {
         return assertThrows(IllegalArgumentException.class, r::run).getMessage();
+    }
+
+    @Test
+    void eventStartWaehrendGeoeffnetIstFehler() {
+        // Die Absage kommt als Fehler (rot), nicht als Erfolgsmeldung; die Laufzeit bleibt unberührt
+        d.event.phase = MarktEvent.Phase.OPEN;
+        d.event.phaseUntil = 1234;
+        Views.Action start = Views.Action.of("event_start");
+        assertEquals("Der Markt ist schon geöffnet.", fehler(() -> AdminAktionen.event(null, start, start.a, d, c)));
+        assertEquals(1234, d.event.phaseUntil);
+        d.event.phase = MarktEvent.Phase.OPENING;
+        assertEquals("Der Markt ist schon geöffnet.", fehler(() -> AdminAktionen.event(null, start, start.a, d, c)));
     }
 
     @Test

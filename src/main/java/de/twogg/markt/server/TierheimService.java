@@ -79,7 +79,7 @@ public final class TierheimService {
     }
 
     private static DayOfWeek startDay() {
-        return Tierheim.parseDay(cfg().weekStart);
+        return Restock.day(cfg().weekStart, DayOfWeek.MONDAY);
     }
 
     private static LocalTime startTime() {
@@ -96,7 +96,7 @@ public final class TierheimService {
     }
 
     static long price(Art a) {
-        return Tierheim.tenths(cfg().art(a).price);
+        return Tierheim.clampedPriceTenths(cfg().art(a).price);
     }
 
     static String label(Art a) {

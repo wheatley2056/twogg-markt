@@ -14,6 +14,7 @@ import de.twogg.markt.server.Holograms;
 import de.twogg.markt.server.LadenService;
 import de.twogg.markt.server.MarktCommands;
 import de.twogg.markt.server.Protection;
+import de.twogg.markt.server.Sessions;
 import de.twogg.markt.server.ShopService;
 import de.twogg.markt.server.StallService;
 import de.twogg.markt.server.TierheimTiere;
@@ -75,6 +76,15 @@ public class TwoggMarkt implements ModInitializer {
         }
         // Pakete kommen vom Client: fehlende Felder dürfen keine Ausnahme im Netzwerk-Handler auslösen
         if (act == null || act.a == null || act.screen == null || !MarktRuntime.running()) return;
+        dispatch(player, act);
+    }
+
+    /**
+     * Eine Aktion an ihren Dienst geben. Bezahlte Aktionen ({@link Sessions#throttled}) höchstens alle 120 ms je
+     * Spieler – zu schnelle werden ohne neue Ansicht verworfen. Öffentlich für Spieltests.
+     */
+    public static void dispatch(ServerPlayer player, Views.Action act) {
+        if (Sessions.throttled(act.screen, act.a) && Sessions.actionTooSoon(player)) return;
         try {
             switch (act.screen) {
                 case Screens.MARKET -> StallService.handle(player, act);

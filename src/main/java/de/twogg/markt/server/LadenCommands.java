@@ -7,6 +7,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import de.twogg.markt.MarktRuntime;
+import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.Laden;
 import de.twogg.markt.core.StockMath;
 import de.twogg.markt.data.Stacks;
@@ -66,7 +67,7 @@ final class LadenCommands {
                         .then(argument("name", StringArgumentType.greedyString()).executes(c -> {
                             String err = LadenVerwaltung.create(StringArgumentType.getString(c, "laden"), StringArgumentType.getString(c, "name"));
                             if (err != null) { c.getSource().sendFailure(Component.literal(err)); return 0; }
-                            return CommandSupport.say(c, "Laden angelegt. Ware in die Hand: /markt laden verkauf|ankauf "
+                            return CommandSupport.sayAdmin(c, "Laden angelegt. Ware in die Hand: /markt laden verkauf|ankauf "
                                     + StringArgumentType.getString(c, "laden") + " <preis> [stück]");
                         }))))
                 .then(literal("info").then(id.executes(c -> {
@@ -110,7 +111,7 @@ final class LadenCommands {
                             ServerPlayer p = CommandSupport.player(c);
                             var l = ladenArg(c);
                             if (p == null || l == null) return 0;
-                            return CommandSupport.say(c, LadenVerwaltung.putWare(p.level().registryAccess(), l, p.getMainHandItem(), null,
+                            return CommandSupport.sayAdmin(c, LadenVerwaltung.putWare(p.level().registryAccess(), l, p.getMainHandItem(), null,
                                     DoubleArgumentType.getDouble(c, "preis"), IntegerArgumentType.getInteger(c, "einheit"),
                                     IntegerArgumentType.getInteger(c, "lager"), IntegerArgumentType.getInteger(c, "soll")));
                         })))))))
@@ -118,7 +119,7 @@ final class LadenCommands {
                         .then(argument("datei", StringArgumentType.word()).executes(c -> {
                             var l = ladenArg(c);
                             if (l == null) return 0;
-                            for (String line : LadenVerwaltung.importFile(c.getSource().registryAccess(), l, StringArgumentType.getString(c, "datei"))) CommandSupport.say(c, line);
+                            for (String line : LadenVerwaltung.importFile(c.getSource().registryAccess(), l, StringArgumentType.getString(c, "datei"))) CommandSupport.sayAdmin(c, line);
                             return 1;
                         }))));
     }
@@ -129,7 +130,7 @@ final class LadenCommands {
                     var l = ladenArg(c);
                     if (l == null) return 0;
                     LadenService.deliver(l);
-                    return CommandSupport.say(c, "Lieferung für " + l.name + ": alle Waren bis zum Soll aufgefüllt" + (l.trimSurplus ? ", Überschuss zurück." : " (Überschuss bleibt)."));
+                    return CommandSupport.sayAdmin(c, "Lieferung für " + l.name + ": alle Waren bis zum Soll aufgefüllt" + (l.trimSurplus ? ", Überschuss zurück." : " (Überschuss bleibt)."));
                 })))
                 .then(literal("lieferzeit").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN)
                         .then(argument("tag", StringArgumentType.word()).suggests((ctx, b) -> SharedSuggestionProvider.suggest(
@@ -140,7 +141,7 @@ final class LadenCommands {
                             l.deliveryDay = StringArgumentType.getString(c, "tag").toUpperCase(Locale.ROOT);
                             l.deliveryTime = StringArgumentType.getString(c, "zeit");
                             MarktRuntime.markDirty();
-                            return CommandSupport.say(c, "Lieferung jede Woche " + l.deliveryDay + " " + l.deliveryTime + " (" + l.zone + ").");
+                            return CommandSupport.sayAdmin(c, "Lieferung jede Woche " + l.deliveryDay + " " + l.deliveryTime + " (" + l.zone + ").");
                         })))))
                 .then(literal("bestand").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN)
                         .then(argument("zeile", StringArgumentType.word())
@@ -151,7 +152,7 @@ final class LadenCommands {
                             if (w == null) { c.getSource().sendFailure(Component.literal("Keine Ware mit dieser ID.")); return 0; }
                             w.stock = Math.min(w.capacity, IntegerArgumentType.getInteger(c, "stueck"));
                             MarktRuntime.markDirty();
-                            return CommandSupport.say(c, w.name + ": Bestand " + w.stock + "/" + w.capacity + ".");
+                            return CommandSupport.sayAdmin(c, w.name + ": Bestand " + w.stock + "/" + w.capacity + ".");
                         })))))
                 .then(literal("entfernen").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN)
                         .then(argument("zeile", StringArgumentType.word()).executes(c -> {
@@ -159,7 +160,7 @@ final class LadenCommands {
                             if (l == null) return 0;
                             String z = StringArgumentType.getString(c, "zeile");
                             if (!LadenVerwaltung.remove(l, z)) { c.getSource().sendFailure(Component.literal("Keine Zeile " + z + " (/markt laden info " + l.id + ")")); return 0; }
-                            return CommandSupport.say(c, "Zeile " + z + " entfernt.");
+                            return CommandSupport.sayAdmin(c, "Zeile " + z + " entfernt.");
                         }))))
                 .then(literal("untertitel").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN)
                         .then(argument("text", StringArgumentType.greedyString()).executes(c -> {
@@ -167,7 +168,7 @@ final class LadenCommands {
                             if (l == null) return 0;
                             l.subtitle = StringArgumentType.getString(c, "text");
                             MarktRuntime.markDirty();
-                            return CommandSupport.say(c, "Untertitel gesetzt.");
+                            return CommandSupport.sayAdmin(c, "Untertitel gesetzt.");
                         }))))
                 .then(literal("auf").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN).executes(c -> openState(c, true))))
                 .then(literal("zu").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN).executes(c -> openState(c, false))))
@@ -176,7 +177,7 @@ final class LadenCommands {
                     if (l == null) return 0;
                     MarktRuntime.data().laeden.remove(l.id);
                     MarktRuntime.markDirty();
-                    return CommandSupport.say(c, "Laden " + l.id + " gelöscht.");
+                    return CommandSupport.sayAdmin(c, "Laden " + l.id + " gelöscht.");
                 })))
                 .then(literal("oeffnen").then(argument("laden", StringArgumentType.word()).suggests(LAEDEN)
                         .executes(c -> {
@@ -192,6 +193,7 @@ final class LadenCommands {
                 .executes(LadenCommands::lagerInfo)
                 .then(literal("abgleich").executes(c -> {
                     LagerService.sync();
+                    TwoggMarkt.LOGGER.info("Marktleitung {}: Brandts Lager abgeglichen", c.getSource().getTextName());
                     return lagerInfo(c);
                 }))
                 .then(literal("nachschub").executes(c -> {
@@ -202,6 +204,7 @@ final class LadenCommands {
                         return 0;
                     }
                     LadenService.deliver(l);
+                    TwoggMarkt.LOGGER.info("Marktleitung {}: Nachschub für {}", c.getSource().getTextName(), l.name);
                     c.getSource().sendSuccess(() -> Component.literal("Nachschub für " + l.name + ": alle Waren bis zum Wochenbestand aufgefüllt."), true);
                     return 1;
                 }));
@@ -221,7 +224,7 @@ final class LadenCommands {
         ServerPlayer p = CommandSupport.player(c);
         var l = ladenArg(c);
         if (p == null || l == null) return 0;
-        return CommandSupport.say(c, LadenVerwaltung.addSell(p, l, DoubleArgumentType.getDouble(c, "preis"), count));
+        return CommandSupport.sayAdmin(c, LadenVerwaltung.addSell(p, l, DoubleArgumentType.getDouble(c, "preis"), count));
     }
 
     private static ItemStack itemArg(CommandContext<CommandSourceStack> c) {
@@ -238,7 +241,7 @@ final class LadenCommands {
         var l = ladenArg(c);
         ItemStack st = itemArg(c);
         if (l == null || st.isEmpty()) return 0;
-        return CommandSupport.say(c, LadenVerwaltung.addSell(c.getSource().registryAccess(), st, l, DoubleArgumentType.getDouble(c, "preis"),
+        return CommandSupport.sayAdmin(c, LadenVerwaltung.addSell(c.getSource().registryAccess(), st, l, DoubleArgumentType.getDouble(c, "preis"),
                 IntegerArgumentType.getInteger(c, "stueck")));
     }
 
@@ -246,7 +249,7 @@ final class LadenCommands {
         var l = ladenArg(c);
         ItemStack st = itemArg(c);
         if (l == null || st.isEmpty()) return 0;
-        return CommandSupport.say(c, LadenVerwaltung.addBuy(c.getSource().registryAccess(), st, l, DoubleArgumentType.getDouble(c, "preis"),
+        return CommandSupport.sayAdmin(c, LadenVerwaltung.addBuy(c.getSource().registryAccess(), st, l, DoubleArgumentType.getDouble(c, "preis"),
                 IntegerArgumentType.getInteger(c, "stueck"), IntegerArgumentType.getInteger(c, "tageslimit")));
     }
 
@@ -254,7 +257,7 @@ final class LadenCommands {
         ServerPlayer p = CommandSupport.player(c);
         var l = ladenArg(c);
         if (p == null || l == null) return 0;
-        return CommandSupport.say(c, LadenVerwaltung.addBuy(p, l, DoubleArgumentType.getDouble(c, "preis"), count, limit));
+        return CommandSupport.sayAdmin(c, LadenVerwaltung.addBuy(p, l, DoubleArgumentType.getDouble(c, "preis"), count, limit));
     }
 
     private static int openState(CommandContext<CommandSourceStack> c, boolean open) {
@@ -262,7 +265,7 @@ final class LadenCommands {
         if (l == null) return 0;
         l.open = open;
         MarktRuntime.markDirty();
-        return CommandSupport.say(c, l.name + (open ? " ist geöffnet." : " ist geschlossen."));
+        return CommandSupport.sayAdmin(c, l.name + (open ? " ist geöffnet." : " ist geschlossen."));
     }
 
     private static int openFor(CommandContext<CommandSourceStack> c, Collection<ServerPlayer> to) {

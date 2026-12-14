@@ -218,6 +218,7 @@ final class AdminAktionen {
             return r;
         }
         case "event_start" -> {
+            if (d.event.running()) throw AdminService.err("Der Markt ist schon geöffnet.");
             int min = act.count > 0 ? act.count : c.event.defaultMinutes;
             return EventService.start(MarktRuntime.now() + min * MarketMath.MINUTE, null, p);
         }

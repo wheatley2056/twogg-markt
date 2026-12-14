@@ -159,13 +159,11 @@ public final class LadenService {
                 if (!Sessions.tooSoon(p)) send(p, l, "", false);
             }
             case "buy" -> {
-                if (Sessions.actionTooSoon(p)) return;
                 Result r = l.ware(act.id) != null ? buyWare(p, l, l.ware(act.id), Math.max(1, Math.min(64, act.count)), act.cash)
                         : buy(p, l, act.id, Math.max(1, Math.min(64, act.count)), act.cash);
                 send(p, l, r.msg(), r.error());
             }
             case "sell" -> {
-                if (Sessions.actionTooSoon(p)) return;
                 Result r = l.ware(act.id) != null ? sellWare(p, l, l.ware(act.id), act.flag) : sell(p, l, act.id, act.flag);
                 send(p, l, r.msg(), r.error());
             }

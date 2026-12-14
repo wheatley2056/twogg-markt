@@ -34,12 +34,12 @@ class TierheimTest {
     @Test
     void defaultPricesAndArten() {
         TierheimConfig c = new TierheimConfig();
-        assertEquals(200, Tierheim.tenths(c.art(Art.KATZE).price));
-        assertEquals(300, Tierheim.tenths(c.art(Art.HUND).price));
-        assertEquals(200, Tierheim.tenths(c.art(Art.PAPAGEI).price));
-        assertEquals(200, Tierheim.tenths(c.art(Art.AXOLOTL).price));
-        assertEquals(150, Tierheim.tenths(c.art(Art.FROSCH).price));
-        assertEquals(150, Tierheim.tenths(c.art(Art.HASE).price));
+        assertEquals(200, Tierheim.clampedPriceTenths(c.art(Art.KATZE).price));
+        assertEquals(300, Tierheim.clampedPriceTenths(c.art(Art.HUND).price));
+        assertEquals(200, Tierheim.clampedPriceTenths(c.art(Art.PAPAGEI).price));
+        assertEquals(200, Tierheim.clampedPriceTenths(c.art(Art.AXOLOTL).price));
+        assertEquals(150, Tierheim.clampedPriceTenths(c.art(Art.FROSCH).price));
+        assertEquals(150, Tierheim.clampedPriceTenths(c.art(Art.HASE).price));
         assertTrue(c.enabled && c.onlyAtNpc);
         assertEquals(1, c.perWeek);
         assertEquals(3, c.maxPets);
@@ -49,9 +49,15 @@ class TierheimTest {
             assertTrue(c.art(a).enabled, a.key);
             assertEquals(a.label, c.art(a).name);
         }
-        assertEquals(0, Tierheim.tenths(-5));
-        assertEquals(0, Tierheim.tenths(Double.NaN));
-        assertEquals(125, Tierheim.tenths(12.5));
+        assertEquals(0, Tierheim.clampedPriceTenths(-5));
+        assertEquals(0, Tierheim.clampedPriceTenths(Double.NaN));
+        assertEquals(125, Tierheim.clampedPriceTenths(12.5));
+        // Absichtlich anders als MarketMath.tenths: nie negativ, und knapp unter einer halben Stelle rundet der Zuschlag auf
+        assertEquals(1, Tierheim.clampedPriceTenths(0.04999999999995));
+        assertEquals(0, MarketMath.tenths(0.04999999999995));
+        assertEquals(-50, MarketMath.tenths(-5));
+        assertEquals(12, Tierheim.clampedPriceTenths(1.15));
+        assertEquals(12, MarketMath.tenths(1.15));
     }
 
     @Test
@@ -100,8 +106,8 @@ class TierheimTest {
         assertEquals(at("2026-12-07T04:00:00Z"), next);
         assertEquals("Montag, 7.12., 05:00 Uhr", Tierheim.when(next, BERLIN));
         assertEquals("Montag, 30.3., 05:00 Uhr", Tierheim.when(Tierheim.nextWeek(at("2026-03-28T12:00:00Z"), DayOfWeek.MONDAY, FIVE, BERLIN), BERLIN));
-        assertEquals(DayOfWeek.SUNDAY, Tierheim.parseDay("Sonntag"));
-        assertEquals(DayOfWeek.MONDAY, Tierheim.parseDay("quatsch"));
+        assertEquals(DayOfWeek.SUNDAY, Restock.day("Sonntag", DayOfWeek.MONDAY));
+        assertEquals(DayOfWeek.MONDAY, Restock.day("quatsch", DayOfWeek.MONDAY));
     }
 
     private static Tierheim.Tier tier(int n) {

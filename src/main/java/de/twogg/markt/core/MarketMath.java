@@ -31,7 +31,10 @@ public final class MarketMath {
         return (shownPrice > 0 && price > shownPrice) || (shownCount > 0 && count < shownCount);
     }
 
-    /** Coins (1,5) in Zehntel (15), kaufmännisch gerundet. */
+    /**
+     * Coins (1,5) in Zehntel (15), {@link Math#round} ohne Zuschlag, Vorzeichen bleibt. Für Tierpreise gilt
+     * {@link Tierheim#clampedPriceTenths} (nie negativ, rundet knapp unter x,x5 schon auf).
+     */
     public static long tenths(double coins) {
         return Math.round(coins * 10.0);
     }

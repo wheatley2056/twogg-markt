@@ -191,8 +191,6 @@ public final class StallService {
             send(p, "Diesen Stand gibt es nicht mehr.", true, "");
             return;
         }
-        // Mieten, Kaufen, Kasse leeren höchstens alle 120 ms je Spieler
-        if (switch (act.a) { case "rent", "buy", "collect", "buy_counter" -> true; default -> false; } && Sessions.actionTooSoon(p)) return;
         Result r = switch (act.a) {
             case "rent" -> rent(p, plot, Math.max(1, act.count), act.cash);
             case "buy" -> buy(p, plot, act.cash);

@@ -163,8 +163,8 @@ Statt fester Preise kann ein Laden **Waren mit Lagerbestand** führen. Jede Ware
   Stapel derselben Ware). Passt nichts: „Nicht genug Platz im Inventar.“ und es wird nichts abgebucht; passt nur ein
   Teil, wird nur dieser Teil gekauft und bezahlt („Mehr passt nicht ins Inventar.“). Nichts fällt mehr bezahlt vor die
   Füße. Das gilt auch an den Verkaufstheken der Stände.
-- **Nicht so schnell (seit 0.7.0.s1):** Zwischen zwei Käufen, Verkäufen, Lieferungen, Aushängen oder Kasse leeren
-  liegen je Spieler mindestens 120 ms. Ein zu schneller Klick wird verworfen, über der Hotbar steht kurz „Nicht so
+- **Nicht so schnell (seit 0.7.0.s1):** Zwischen zwei Käufen, Verkäufen, Lieferungen, Aushängen, Kasse leeren,
+  Loskäufen oder Reparaturaufträgen bei Brandt liegen je Spieler mindestens 120 ms. Ein zu schneller Klick wird verworfen, über der Hotbar steht kurz „Nicht so
   schnell – einen Moment.“
 
 #### Brandts Lager (seit 0.6.0)

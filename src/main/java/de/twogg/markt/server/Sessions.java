@@ -2,6 +2,7 @@ package de.twogg.markt.server;
 
 import de.twogg.markt.TestHooks;
 import de.twogg.markt.core.Throttle;
+import de.twogg.markt.net.Screens;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -11,6 +12,7 @@ import net.minecraft.world.level.block.Block;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -58,6 +60,20 @@ public final class Sessions {
      * Spieltests einen Spieler vergessen lassen können; abschalten über {@link TestHooks#noActionGap}.
      */
     public static final Throttle ACTIONS = new Throttle(120);
+
+    /** Aktionen ({@code Fenster:Aktion}), die Geld oder Ware bewegen und deshalb dem Mindestabstand unterliegen. */
+    private static final Set<String> PAID = Set.of(
+            Screens.MARKET + ":rent", Screens.MARKET + ":buy", Screens.MARKET + ":collect", Screens.MARKET + ":buy_counter",
+            Screens.SHOP + ":buy", Screens.SHOP + ":collect",
+            Screens.BUYER + ":sell",
+            Screens.LADEN + ":buy", Screens.LADEN + ":sell", Screens.LADEN + ":repair",
+            Screens.BOARD + ":deliver", Screens.BOARD + ":post", Screens.BOARD + ":pickup",
+            Screens.LOTTERY + ":buy");
+
+    /** Gilt für diese Aktion der Mindestabstand {@link #ACTIONS}? Geprüft einmal zentral beim Verteilen der Pakete. */
+    public static boolean throttled(String screen, String action) {
+        return PAID.contains(screen + ":" + action);
+    }
 
     /**
      * Kam die letzte Aktion dieses Spielers zu kurz vorher? Dann kurze Meldung in der Aktionsleiste (ersetzt sich selbst,

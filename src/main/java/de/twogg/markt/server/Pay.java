@@ -17,11 +17,17 @@ import net.minecraft.world.item.ItemStack;
 public final class Pay {
     private Pay() {}
 
+    /**
+     * Abbuchen (Konto oder bar). Klappt es, speichert der Markt im nächsten Tick ({@link MarktRuntime#saveSoon}): Was der
+     * Aufrufer für das Geld gutschreibt (Kasse, Lose, Auftrag, Ware), ginge sonst bei einem Absturz verloren.
+     */
     public static TxResult charge(ServerPlayer p, long tenths, boolean cash, String source, String reason) {
         if (!Economy.available()) return TxResult.fail("Die Bank ist gerade geschlossen.");
         if (tenths <= 0) return TxResult.ok(0, 0, Economy.balance(p));
         if (cash && !MarktRuntime.config().stalls.allowCash) cash = false;
-        return cash ? Economy.chargeCash(p, tenths, source, reason) : Economy.charge(p, tenths, source, reason);
+        TxResult r = cash ? Economy.chargeCash(p, tenths, source, reason) : Economy.charge(p, tenths, source, reason);
+        if (r.ok()) MarktRuntime.saveSoon();
+        return r;
     }
 
     /**

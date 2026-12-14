@@ -255,27 +255,17 @@ public final class Tierheim {
         return Math.max(0, Math.max(1, perWeek) - (h == null ? 0 : h.adoptedIn(currentWeek)));
     }
 
-    /** Preis in Zehnteln (auf 0,1 gerundet, nie negativ). */
-    public static long tenths(double coins) {
+    /**
+     * Tierpreis in Zehnteln: nie negativ (≤ 0, NaN, ∞ → 0) und mit {@code 1e-9} Zuschlag vor dem Runden. Bewusst nicht
+     * {@link MarketMath#tenths}: das lässt negative Werte durch und rundet ohne Zuschlag (anderes Ergebnis knapp unter
+     * x,x5) – dessen Aufrufer (Preise, Mieten, Gebühren) behalten genau dieses Ergebnis.
+     */
+    public static long clampedPriceTenths(double coins) {
         if (!Double.isFinite(coins) || coins <= 0) return 0;
         return Math.round(coins * 10 + 1e-9);
     }
 
     // ------------------------------------------------------------------ Woche
-
-    /** {@code "montag"}, {@code "Mo"}, {@code "monday"} … → Wochentag; Unbekanntes → Montag. */
-    public static DayOfWeek parseDay(String s) {
-        String v = s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
-        return switch (v) {
-            case "dienstag", "di", "tuesday", "tue" -> DayOfWeek.TUESDAY;
-            case "mittwoch", "mi", "wednesday", "wed" -> DayOfWeek.WEDNESDAY;
-            case "donnerstag", "do", "thursday", "thu" -> DayOfWeek.THURSDAY;
-            case "freitag", "fr", "friday", "fri" -> DayOfWeek.FRIDAY;
-            case "samstag", "sonnabend", "sa", "saturday", "sat" -> DayOfWeek.SATURDAY;
-            case "sonntag", "so", "sunday", "sun" -> DayOfWeek.SUNDAY;
-            default -> DayOfWeek.MONDAY;
-        };
-    }
 
     public static String germanDay(DayOfWeek d) {
         return switch (d) {

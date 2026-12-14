@@ -90,7 +90,15 @@ class RestockTest {
     @Test
     void parsingFallsBack() {
         assertEquals(DayOfWeek.SUNDAY, Restock.day("sunday", DayOfWeek.MONDAY));
-        assertEquals(DayOfWeek.MONDAY, Restock.day("Sonntag", DayOfWeek.MONDAY));
+        assertEquals(DayOfWeek.SUNDAY, Restock.day("Sonntag", DayOfWeek.MONDAY));
+        assertEquals(DayOfWeek.SUNDAY, Restock.day("SUNDAY", DayOfWeek.MONDAY));
+        assertEquals(DayOfWeek.SUNDAY, Restock.day(" so ", DayOfWeek.MONDAY));
+        assertEquals(DayOfWeek.SATURDAY, Restock.day("Sonnabend", DayOfWeek.MONDAY));
+        assertEquals(DayOfWeek.THURSDAY, Restock.day("Do", DayOfWeek.MONDAY));
+        assertEquals(DayOfWeek.MONDAY, Restock.day("Montag", DayOfWeek.SUNDAY));
+        assertEquals(DayOfWeek.SUNDAY, Restock.day("quatsch", DayOfWeek.SUNDAY));
+        assertEquals(DayOfWeek.SUNDAY, Restock.day("", DayOfWeek.SUNDAY));
+        assertEquals(DayOfWeek.MONDAY, Restock.day(null, DayOfWeek.MONDAY));
         assertEquals(LocalTime.of(6, 0), Restock.time("6:00", LocalTime.NOON));
         assertEquals(LocalTime.NOON, Restock.time("25:99", LocalTime.NOON));
         assertEquals(BERLIN, Restock.zone("Mond/Krater"));

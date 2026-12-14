@@ -28,13 +28,23 @@ public final class Restock {
         }
     }
 
-    /** Wochentag aus {@code MONDAY} … {@code SUNDAY} (auch klein geschrieben); sonst {@code fallback}. */
+    /**
+     * Wochentag aus der Konfiguration, Groß-/Kleinschreibung egal: englisch ({@code SUNDAY}, {@code sun}) oder deutsch
+     * ({@code Sonntag}, {@code So}; {@code Sonnabend} für Samstag). Leer oder unbekannt → {@code fallback}. Der eine
+     * Parser für Lieferung, Nachschub und Tierheim-Woche.
+     */
     public static DayOfWeek day(String day, DayOfWeek fallback) {
-        try {
-            return DayOfWeek.valueOf(day.trim().toUpperCase(Locale.ROOT));
-        } catch (RuntimeException e) {
-            return fallback;
-        }
+        String v = day == null ? "" : day.trim().toLowerCase(Locale.ROOT);
+        return switch (v) {
+            case "monday", "mon", "montag", "mo" -> DayOfWeek.MONDAY;
+            case "tuesday", "tue", "dienstag", "di" -> DayOfWeek.TUESDAY;
+            case "wednesday", "wed", "mittwoch", "mi" -> DayOfWeek.WEDNESDAY;
+            case "thursday", "thu", "donnerstag", "do" -> DayOfWeek.THURSDAY;
+            case "friday", "fri", "freitag", "fr" -> DayOfWeek.FRIDAY;
+            case "saturday", "sat", "samstag", "sonnabend", "sa" -> DayOfWeek.SATURDAY;
+            case "sunday", "sun", "sonntag", "so" -> DayOfWeek.SUNDAY;
+            default -> fallback;
+        };
     }
 
     /** Uhrzeit „hh:mm“; sonst {@code fallback}. */

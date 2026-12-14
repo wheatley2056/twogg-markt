@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.Money;
 import de.twogg.markt.TestHooks;
+import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.client.ActivityScreen;
 import de.twogg.markt.client.AdminScreen;
@@ -634,10 +635,13 @@ public final class MarktClientTest implements FabricClientGameTest {
                 Views.Action act = Views.Action.of("buy");
                 act.screen = "lottery";
                 act.count = 3;
+                MarktRuntime.save();
                 ActivityService.handle(f, act);
-                return e.tickets.getOrDefault(player(server).getUUID().toString(), 0) + "/" + e.tickets.getOrDefault(kunde.toString(), 0) + "/" + e.pot;
+                // Jede Abbuchung über Pay.charge merkt das Speichern vor
+                return e.tickets.getOrDefault(player(server).getUUID().toString(), 0) + "/" + e.tickets.getOrDefault(kunde.toString(), 0) + "/" + e.pot
+                        + "/" + MarktRuntime.saveQueued();
             });
-            check(lots.equals("2/3/25"), "Lose (Spieler/Kunde/Topf in Zehnteln, 5 € = 0,5 WLC): " + lots);
+            check(lots.equals("2/3/25/true"), "Lose (Spieler/Kunde/Topf in Zehnteln, 5 € = 0,5 WLC; Speichern vorgemerkt): " + lots);
             press(ctx, "Fertig", false);
             ctx.waitFor(mc -> mc.screen == null, 100);
             String found = sp.getServer().computeOnServer(server -> {
@@ -1073,11 +1077,11 @@ public final class MarktClientTest implements FabricClientGameTest {
             buy.screen = "laden";
             buy.id = w.id;
             buy.count = 1;
-            LadenService.handle(p, buy);
-            LadenService.handle(p, buy);   // im selben Tick: verworfen
+            TwoggMarkt.dispatch(p, buy);
+            TwoggMarkt.dispatch(p, buy);   // im selben Tick: verworfen
             int n = p.getInventory().countItem(Items.DIAMOND);
             TestHooks.noActionGap = true;
-            LadenService.handle(p, buy);
+            TwoggMarkt.dispatch(p, buy);
             return n + ":" + p.getInventory().countItem(Items.DIAMOND);
         });
         check(throttle.equals("1:2"), "Mindestabstand: zweiter Kauf im selben Tick verworfen: " + throttle);

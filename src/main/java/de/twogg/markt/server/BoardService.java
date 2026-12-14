@@ -182,8 +182,6 @@ public final class BoardService {
             if (!Sessions.tooSoon(p)) send(p, "", false);
             return;
         }
-        // Liefern, Aushängen, Abholen höchstens alle 120 ms je Spieler
-        if (("deliver".equals(act.a) || "post".equals(act.a) || "pickup".equals(act.a)) && Sessions.actionTooSoon(p)) return;
         Result r = switch (act.a) {
             case "deliver" -> deliver(p, act.id);
             case "post" -> post(p, Math.max(1, act.count), act.amount, act.text, act.cash);
