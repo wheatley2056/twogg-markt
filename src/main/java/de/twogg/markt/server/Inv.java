@@ -96,6 +96,16 @@ public final class Inv {
     public static final String NO_ROOM = "Nicht genug Platz im Inventar.";
 
     /** Ins Inventar, was nicht passt, fällt vor die Füße. */
+    /** {@code count} Stück von {@code proto} in vollen Stapeln geben. */
+    static void giveCopies(ServerPlayer p, ItemStack proto, int count) {
+        int max = Math.max(1, proto.getMaxStackSize());
+        for (int left = count; left > 0; ) {
+            int n = Math.min(max, left);
+            give(p, proto.copyWithCount(n));
+            left -= n;
+        }
+    }
+
     public static void give(ServerPlayer p, ItemStack stack) {
         ItemStack s = stack.copy();
         while (!s.isEmpty()) {

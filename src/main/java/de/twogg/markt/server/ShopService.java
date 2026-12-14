@@ -1,6 +1,5 @@
 package de.twogg.markt.server;
 
-import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.content.ModContent;
 import de.twogg.markt.core.Fit;
@@ -215,13 +214,9 @@ public final class ShopService {
         if (times <= 0) return Result.fail(Inv.NO_ROOM);
         int need = o.count * times;
         long total = o.price * times;
-        TxResult tx = Pay.charge(p, total, cash, "markt:stand", times + "× " + o.name + " bei " + plot.name);
-        if (!tx.ok()) return Result.fail(tx.message());
-        if (Inv.room(p, proto) < need) {
-            // bar bezahlt: Wechselgeld belegt Plätze – Betrag zurück aufs Konto, nichts gekauft
-            Pay.payout(p, total, false, "markt:stand", "Rückzahlung " + o.name + " bei " + plot.name + " (kein Platz im Inventar)");
-            return Result.fail(Inv.NO_ROOM);
-        }
+        String refused = Pay.chargeForGoods(p, proto, need, total, cash, "markt:stand", times + "× " + o.name + " bei " + plot.name,
+                "Rückzahlung " + o.name + " bei " + plot.name);
+        if (refused != null) return Result.fail(refused);
         for (ItemStack s : Inv.take(storage, Inv.same(proto), need)) Inv.give(p, s);
         long fee = MarketMath.fee(total, MarktRuntime.config().shop.feePercent);
         plot.till += total - fee;

@@ -7,6 +7,7 @@ import de.twogg.markt.core.MarktData;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Alles Geld läuft über die öffentliche API von TwoGG Economy. Bezahlen vernichtet Geld ({@code BURN} bzw.
@@ -21,6 +22,22 @@ public final class Pay {
         if (tenths <= 0) return TxResult.ok(0, 0, Economy.balance(p));
         if (cash && !MarktRuntime.config().stalls.allowCash) cash = false;
         return cash ? Economy.chargeCash(p, tenths, source, reason) : Economy.charge(p, tenths, source, reason);
+    }
+
+    /**
+     * Ware bezahlen, die danach ins Inventar soll: abbuchen, dann noch einmal prüfen, ob {@code need} Stück von
+     * {@code proto} passen (bar bezahlt kann Wechselgeld Plätze belegen). Passt es nicht mehr, geht der Betrag aufs
+     * Konto zurück ({@code refundReason} + „(kein Platz im Inventar)“).
+     *
+     * @return {@code null} = bezahlt, Ware ausgeben; sonst die Meldung für den Spieler
+     */
+    static String chargeForGoods(ServerPlayer p, ItemStack proto, int need, long total, boolean cash, String source,
+                                 String reason, String refundReason) {
+        TxResult tx = charge(p, total, cash, source, reason);
+        if (!tx.ok()) return tx.message();
+        if (Inv.room(p, proto) >= need) return null;
+        payout(p, total, false, source, refundReason + " (kein Platz im Inventar)");
+        return Inv.NO_ROOM;
     }
 
     /** Aufs Konto (oder bar). Klappt es nicht (kein aktiver Charakter), wird der Betrag beim nächsten Login gezahlt. */

@@ -1,6 +1,5 @@
 package de.twogg.markt.server;
 
-import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.Fit;
@@ -185,16 +184,10 @@ public final class LadenService {
         times = Fit.buys(Inv.room(p, proto), o.count, times);
         if (times <= 0) return Result.fail(Inv.NO_ROOM);
         long total = o.price * times;
-        TxResult tx = Pay.charge(p, total, cash, "markt:laden", times + "× " + o.name + " bei " + l.name);
-        if (!tx.ok()) return Result.fail(tx.message());
-        if (!stillFits(p, proto, o.count * times, total, "Rückzahlung " + o.name + " bei " + l.name)) return Result.fail(Inv.NO_ROOM);
-        int left = o.count * times;
-        int max = Math.max(1, proto.getMaxStackSize());
-        while (left > 0) {
-            int n = Math.min(max, left);
-            Inv.give(p, proto.copyWithCount(n));
-            left -= n;
-        }
+        String refused = Pay.chargeForGoods(p, proto, o.count * times, total, cash, "markt:laden", times + "× " + o.name + " bei " + l.name,
+                "Rückzahlung " + o.name + " bei " + l.name);
+        if (refused != null) return Result.fail(refused);
+        Inv.giveCopies(p, proto, o.count * times);
         o.sold += times;
         MarktRuntime.markDirty();
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.6f);
@@ -253,16 +246,10 @@ public final class LadenService {
         times = Fit.buys(Inv.room(p, proto), unit, times);
         if (times <= 0) return Result.fail(Inv.NO_ROOM);
         long total = StockMath.sellTotal(w.base, w.stock, w.target, w.capacity, unit, times);
-        TxResult tx = Pay.charge(p, total, cash, "markt:laden", (times * unit) + "× " + w.name + " bei " + l.name);
-        if (!tx.ok()) return Result.fail(tx.message());
-        if (!stillFits(p, proto, unit * times, total, "Rückzahlung " + w.name + " bei " + l.name)) return Result.fail(Inv.NO_ROOM);
-        int left = unit * times;
-        int max = Math.max(1, proto.getMaxStackSize());
-        while (left > 0) {
-            int n = Math.min(max, left);
-            Inv.give(p, proto.copyWithCount(n));
-            left -= n;
-        }
+        String refused = Pay.chargeForGoods(p, proto, unit * times, total, cash, "markt:laden", (times * unit) + "× " + w.name + " bei " + l.name,
+                "Rückzahlung " + w.name + " bei " + l.name);
+        if (refused != null) return Result.fail(refused);
+        Inv.giveCopies(p, proto, unit * times);
         w.stock -= (long) unit * times;
         w.sold += (long) unit * times;
         MarktRuntime.markDirty();
@@ -296,16 +283,6 @@ public final class LadenService {
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.2f);
         return Result.ok((paid * unit) + "× " + w.name + " verkauft: " + MarktRuntime.fmt(total)
                 + (MarktRuntime.config().buyer.payCash ? " bar." : " aufs Konto.") + (paid < (all ? have : 1) ? " Mehr nimmt das Lager nicht." : ""));
-    }
-
-    /**
-     * Nach dem Bezahlen noch einmal prüfen, ob die Ware passt (bar bezahlt kann Wechselgeld Plätze belegen). Passt sie
-     * nicht mehr, geht der Betrag aufs Konto zurück. @return {@code true} = passt, Ware ausgeben
-     */
-    static boolean stillFits(ServerPlayer p, ItemStack proto, int need, long paid, String reason) {
-        if (Inv.room(p, proto) >= need) return true;
-        Pay.payout(p, paid, false, "markt:laden", reason + " (kein Platz im Inventar)");
-        return false;
     }
 
     /** Letzter planmäßiger Liefertermin ≤ {@code now} (ms), in der Zeitzone des Ladens (Sommer-/Winterzeit, seit 0.6.0 in {@link Restock}). */
