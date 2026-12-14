@@ -37,7 +37,7 @@ public final class Views {
         public String page = "";
         public String periodName = "Tag";
         public String periodNamePlural = "Tage";
-        /** Markt-Handbuch (seit 0.3.0): Werte für die Platzhalter im Text. */
+        /** Markt-Handbuch: Werte für die Platzhalter im Text. */
         public Map<String, String> guide;
 
         // market + admin
@@ -86,14 +86,14 @@ public final class Views {
         public int adventToday;
 
         /**
-         * Brandts Fenster (seit 0.7.0): zusätzliche Reiter „Werkstatt“, „Farmwelt-Zeit“ und „Tierheim“ im Laden von Brandts
+         * Brandts Fenster: zusätzliche Reiter „Werkstatt“, „Farmwelt-Zeit“ und „Tierheim“ im Laden von Brandts
          * Lager. {@code null} bei anderen Läden und bei Clients vor 0.7.0 (die das Feld ohnehin nicht kennen).
          * {@link #page} wählt beim Öffnen den Reiter: {@code werkstatt}, {@code zeit}, {@code tierheim} (leer = Kaufen).
          */
         public Brandt brandt;
     }
 
-    /** Brandts Zusatzreiter (seit 0.7.0). Ein Feld {@code null} = Reiter aus. */
+    /** Brandts Zusatzreiter. Ein Feld {@code null} = Reiter aus. */
     public static final class Brandt {
         public WerkstattInfo werkstatt;
         public ZeitInfo zeit;
@@ -209,7 +209,7 @@ public final class Views {
         public String state = "LOCKED";
         public String text = "";
         public String item = "";
-        /** Nur Marktverwaltung (seit 0.6.0): Coins in Zehnteln, Stückzahl, eigener Text, Item-ID bzw. Name. */
+        /** Nur Marktverwaltung: Coins in Zehnteln, Stückzahl, eigener Text, Item-ID bzw. Name. */
         public long coins;
         public int count;
         public String note = "";
@@ -242,7 +242,7 @@ public final class Views {
         public long price;
         public int stock;
         public long sold;
-        /** Laden-Ware (seit 0.5.0): Zusatzzeile, z. B. „Lager 12 Stacks“; leer = Standard. */
+        /** Laden-Ware: Zusatzzeile, z. B. „Lager 12 Stacks“; leer = Standard. */
         public String note = "";
     }
 
@@ -254,9 +254,9 @@ public final class Views {
         public int left;
         public int demand;
         public double sold;
-        /** Laden-Ankauf (seit 0.4.0): ID der Zeile; leer = Ankaufstelle (Item-ID aus {@link #item}). */
+        /** Laden-Ankauf: ID der Zeile; leer = Ankaufstelle (Item-ID aus {@link #item}). */
         public String id = "";
-        /** Laden-Ware (seit 0.5.0): Zusatzzeile statt „heute noch …“, z. B. „Lager fast voll“. */
+        /** Laden-Ware: Zusatzzeile statt „heute noch …“, z. B. „Lager fast voll“. */
         public String note = "";
     }
 

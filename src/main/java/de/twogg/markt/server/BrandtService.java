@@ -16,7 +16,7 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.UUID;
 
 /**
- * Brandts Fenster (seit 0.7.0): Der Laden von Brandts Lager bekommt die Reiter „Werkstatt“, „Farmwelt-Zeit“ und
+ * Brandts Fenster: Der Laden von Brandts Lager bekommt die Reiter „Werkstatt“, „Farmwelt-Zeit“ und
  * „Tierheim“. Der Server hängt sie als {@link Views.Brandt} an die gewohnte Laden-Ansicht und nimmt die Aktionen
  * {@code repair}, {@code pickup}, {@code zeit_buy} und {@code pet_buy} an. Alles wird hier und in den Diensten neu
  * geprüft – der Client schickt nur Wünsche.

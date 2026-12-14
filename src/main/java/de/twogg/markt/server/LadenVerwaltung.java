@@ -44,7 +44,7 @@ public final class LadenVerwaltung {
         }
         String note = null;
         if (root.has("spread")) {
-            // NaN/unendlich ablehnen (sonst scheitert das Speichern), höchstens 0,95 (seit 0.5.2)
+            // NaN/unendlich ablehnen (sonst scheitert das Speichern), höchstens 0,95
             double sp;
             try {
                 sp = root.get("spread").getAsDouble();
@@ -92,7 +92,7 @@ public final class LadenVerwaltung {
                 einheit = 0;
                 lager = soll = 0;
             }
-            // NaN/unendlich und fehlende Zahlen ablehnen (seit 0.5.2)
+            // NaN/unendlich und fehlende Zahlen ablehnen
             if (!Double.isFinite(preis) || MarketMath.tenths(preis) <= 0 || preis > 1_000_000) {
                 out.add("übersprungen (Preis fehlt oder ungültig): " + label);
                 continue;

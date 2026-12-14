@@ -336,7 +336,7 @@ public class MarketScreen extends MarktScreen {
         for (int i = 0; i < rows && offset + i < view.plots.size(); i++) {
             Views.PlotLine p = view.plots.get(offset + i);
             KitDraw.dot(g, x + lw - 11, y + 14 + i * ROW + 8, statusColor(p.status));
-            // Seit 0.6.1: vergebene Stände zeigen in der Liste, ob sie offen haben
+            // Vergebene Stände zeigen in der Liste, ob sie offen haben
             if (active(p)) {
                 String t = p.shopOpen ? "offen" : "zu";
                 int col = p.id.equals(selected) ? KitColors.TEXT : p.shopOpen ? KitColors.GREEN_TEXT : KitColors.DANGER;

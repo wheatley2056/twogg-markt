@@ -5,7 +5,7 @@ import de.twogg.markt.server.WerkstattService;
 import java.util.UUID;
 
 /**
- * Öffentliche Schnittstelle von Brandts Werkstatt für andere Mods (seit 0.6.1.s1). TwoGG Icebreaker ruft sie per
+ * Öffentliche Schnittstelle von Brandts Werkstatt für andere Mods. TwoGG Icebreaker ruft sie per
  * Reflection auf, wenn ein Spieler die Mindestschicht des Tages geleistet hat – ohne harte Abhängigkeit. Nur im
  * Server-Thread aufrufen. Signaturen bleiben stabil.
  */

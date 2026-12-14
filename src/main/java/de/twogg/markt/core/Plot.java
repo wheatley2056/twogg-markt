@@ -111,7 +111,7 @@ public final class Plot {
     }
 
     /**
-     * Miete gebucht (seit 0.7.1.s1): {@code paid} für {@code periods} Zeiträume à {@code periodMs}. Eine Verlängerung der
+     * Miete gebucht: {@code paid} für {@code periods} Zeiträume à {@code periodMs}. Eine Verlängerung der
      * eigenen, laufenden Miete kommt hinzu (die Mietdauer schließt lückenlos an), sonst beginnt die Rechnung neu.
      */
     public void booked(long paid, int periods, long periodMs, boolean extension) {

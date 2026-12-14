@@ -1,7 +1,7 @@
 package de.twogg.markt.core;
 
 /**
- * Passt gekaufte Ware ins Inventar? (seit 0.7.0.s1) Vorher fiel, was nicht passte, vor die Füße – bezahlt war es
+ * Passt gekaufte Ware ins Inventar? Vorher fiel, was nicht passte, vor die Füße – bezahlt war es
  * trotzdem. Gerechnet wird vorsichtig: nur freie Plätze und angefangene Stapel derselben Ware im Hauptinventar.
  */
 public final class Fit {

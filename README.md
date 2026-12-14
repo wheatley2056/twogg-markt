@@ -5,7 +5,7 @@ Spieler **mieten** sie für einen Zeitraum oder **kaufen** sie und verkaufen an 
 Spieler. Dazu kommen Nebenverdienste neben der eigentlichen Arbeit auf Winterland: **Ankauf**, **Auftragsbrett** und
 **Räumdienst**. Bezahlt wird mit [TwoGG Economy](../twogg-economy) (Konto oder Bargeld, Preise folgen dem Wertkurs).
 
-Aktuelle Version: **0.2.2+26.1.2**
+Aktuelle Version: siehe `mod_version` in [gradle.properties](gradle.properties); Änderungen in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 ## Features
 
@@ -56,13 +56,13 @@ Aktuelle Version: **0.2.2+26.1.2**
 | Fabric Loader | ≥ 0.17.0 (gebaut mit 0.20.1) |
 | Fabric API | beliebig (gebaut mit 0.155.3+26.1.2) |
 | Java | ≥ 25 |
-| **TwoGG Kit** | Pflicht, ≥ 1.3.0 (gebaut gegen 1.3.1+26.1.2) |
-| **TwoGG Economy** | Pflicht, ≥ 0.2.3 (gebaut gegen 0.2.4+26.1.2) |
+| **TwoGG Kit** | Pflicht, ≥ 1.3.0 (gebaut gegen 1.4.2+26.1.2, `kit_version` in gradle.properties) |
+| **TwoGG Economy** | Pflicht, ≥ 0.2.3 (gebaut gegen 0.3.1+26.1.2, `economy_version` in gradle.properties) |
 | **TwoGG Server Companion** | Pflicht auf **dedizierten** Servern (`"companion": true`, wie die anderen TwoGG-Mods). Einzelspieler geht ohne. |
 | TwoGG Roleplay | optional; dann gelten die Konten pro Charakter der Economy |
 | Seite | **Server und alle Clients** |
 
-1. `twogg-markt-0.2.2+26.1.2.jar` zusammen mit Kit, Economy und Fabric API in `mods/` auf dem Server und bei allen
+1. `twogg-markt-<version>.jar` (aus `build/libs/`) zusammen mit Kit, Economy und Fabric API in `mods/` auf dem Server und bei allen
    Spielern ablegen.
 2. Beim ersten Start entsteht `config/twogg-markt/markt.json` mit der Weihnachtsmarkt-Vorlage.
 3. Die Marktdaten liegen in der Welt unter `<welt>/twogg-markt/`.

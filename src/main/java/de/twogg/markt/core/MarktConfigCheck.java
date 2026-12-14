@@ -47,7 +47,7 @@ public final class MarktConfigCheck {
             }
         }
         if (c.configVersion < 3 && c.lager != null && c.lager.items != null) {
-            // Seit 0.7.0.s1: Verzauberungsbücher kauft Brandt nicht mehr an – nur Bücher ohne eigenen Ankauffaktor
+            // Verzauberungsbücher kauft Brandt nicht mehr an – nur Bücher ohne eigenen Ankauffaktor
             int books = 0;
             for (LagerItem i : c.lager.items) {
                 if (i == null || !isEnchantedBook(i) || (Double.isFinite(i.spread) && i.spread >= 0)) continue;
@@ -95,7 +95,7 @@ public final class MarktConfigCheck {
         return false;
     }
 
-    /** Ankauffaktor einer Ware säubern: NaN/negativ = −1 (Laden gilt), sonst höchstens 0,95 (seit 0.7.0.s1). */
+    /** Ankauffaktor einer Ware säubern: NaN/negativ = −1 (Laden gilt), sonst höchstens 0,95. */
     public static double wareSpread(double v) {
         return Double.isFinite(v) && v >= 0 ? StockMath.spread(v) : -1;
     }

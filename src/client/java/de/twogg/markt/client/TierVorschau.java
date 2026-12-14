@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Vorschau im Tierheim (seit 0.7.0): das gewählte Tier mit seinem Aussehen als Modell, folgt der Maus wie die
+ * Vorschau im Tierheim: das gewählte Tier mit seinem Aussehen als Modell, folgt der Maus wie die
  * Spielerfigur im Inventar. Nur Anzeige – das Tier existiert nur im Client und steht in keiner Welt. Klappt etwas nicht
  * (fehlende Variante, Fehler beim Zeichnen), bleibt der Kasten einfach leer.
  */

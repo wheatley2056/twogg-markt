@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Brandts Tierheim (seit 0.6.1.s2): Spieler adoptieren bei Brandt gegen WLC ein Haustier – Katze, Hund, Papagei
+ * Brandts Tierheim: Spieler adoptieren bei Brandt gegen WLC ein Haustier – Katze, Hund, Papagei
  * (gezähmt), Frosch und Hase (benannt, an der Leine) oder einen Axolotl im Eimer. Höchstens {@code perWeek} Adoptionen
  * pro Woche und {@code maxPets} lebende Haustiere je Spieler. Hier nur Daten und Regeln ohne Minecraft (getestet in
  * {@code TierheimTest}); die Zeit kommt immer als Parameter {@code now} (ms) herein.

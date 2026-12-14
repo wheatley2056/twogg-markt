@@ -102,7 +102,7 @@ public final class BuyerService {
             return;
         }
         if (!"sell".equals(act.a)) return;
-        if (Sessions.actionTooSoon(p)) return;   // seit 0.7.0.s1
+        if (Sessions.actionTooSoon(p)) return;
         MarktConfig c = MarktRuntime.config();
         String itemId = act.id == null ? "" : act.id;
         MarktConfig.BuyerItem bi = c.buyerItem(itemId);

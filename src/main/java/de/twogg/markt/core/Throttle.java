@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Mindestabstand zwischen zwei Aktionen eines Spielers (seit 0.7.0.s1): Kaufen, Verkaufen, Liefern, Aushängen, Kasse
+ * Mindestabstand zwischen zwei Aktionen eines Spielers: Kaufen, Verkaufen, Liefern, Aushängen, Kasse
  * leeren. Gegen Klick-Makros und Paketfluten, die in einem Tick viele Käufe/Verkäufe abwickeln. Eine verworfene Aktion
  * verschiebt das Fenster nicht – nach {@link #gapMs} geht die nächste wieder durch.
  */

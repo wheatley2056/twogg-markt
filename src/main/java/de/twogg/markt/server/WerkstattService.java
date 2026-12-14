@@ -31,7 +31,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Brandts Werkstatt (seit 0.6.1.s1). Seit 0.7.0 im Reiter „Werkstatt“ von Brandts Fenster ({@link BrandtService},
+ * Brandts Werkstatt. Seit 0.7.0 im Reiter „Werkstatt“ von Brandts Fenster ({@link BrandtService},
  * {@link #info}, Abgeben aus beliebigem Inventarplatz); Clients vor 0.7.0 bekommen weiter das Chat-Menü mit klickbaren
  * Texten. Der Storyteller-NPC öffnet sie mit {@code markt werkstatt oeffnen {player}} (oder Brandts Laden); danach gelten
  * {@code /werkstatt abgeben} und {@code /werkstatt abholen}, solange der Spieler höchstens 8 Blöcke von der Stelle
@@ -137,7 +137,7 @@ public final class WerkstattService {
         return cfg().fee(Stacks.id(s), s.getDamageValue(), s.getMaxDamage(), enchanted(s));
     }
 
-    /** Verzaubert im Sinne der Werkstatt: mindestens eine Verzauberung, die kein Fluch ist (seit 0.7.0). */
+    /** Verzaubert im Sinne der Werkstatt: mindestens eine Verzauberung, die kein Fluch ist. */
     static boolean enchanted(ItemStack s) {
         var e = s.getEnchantments();
         int curses = 0;
@@ -371,7 +371,7 @@ public final class WerkstattService {
         }
     }
 
-    // ------------------------------------------------------------------ Fenster (seit 0.7.0)
+    // ------------------------------------------------------------------ Fenster
 
     /** Reiter „Werkstatt“ in Brandts Fenster: beschädigte Teile im Inventar mit Preis, Aufträge, Marken. */
     static Views.WerkstattInfo info(ServerPlayer p) {

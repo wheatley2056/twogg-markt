@@ -34,7 +34,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Brandts Tierheim (seit 0.6.1.s2). Seit 0.7.0 im Reiter „Tierheim“ von Brandts Fenster ({@link BrandtService},
+ * Brandts Tierheim. Seit 0.7.0 im Reiter „Tierheim“ von Brandts Fenster ({@link BrandtService},
  * {@link #info}, {@link #buyFromWindow}); Clients vor 0.7.0 bekommen weiter das Chat-Menü. Der Storyteller-NPC öffnet es
  * mit {@code markt tierheim oeffnen {player}}; im Chat wählt der
  * Spieler Art und Aussehen, tippt den Namen ({@code /tierheim name <schlüssel> <name>}, per Klick vorgefüllt) und
@@ -300,7 +300,7 @@ public final class TierheimService {
     }
 
     /**
-     * Kauf aus Brandts Fenster (seit 0.7.0): Art, Aussehen und Name kommen vom Client – alles wird hier neu geprüft
+     * Kauf aus Brandts Fenster: Art, Aussehen und Name kommen vom Client – alles wird hier neu geprüft
      * (Art angeboten, Aussehen bekannt, Name erlaubt, Wochen- und Tierlimit, bei Brandt, Preis aus der Config).
      */
     static boolean buyFromWindow(ServerPlayer p, String artKey, String varKey, String rawName, Mode mode, Reply out) {
@@ -406,7 +406,7 @@ public final class TierheimService {
         return true;
     }
 
-    // ------------------------------------------------------------------ Fenster (seit 0.7.0)
+    // ------------------------------------------------------------------ Fenster
 
     /** Reiter „Tierheim“ in Brandts Fenster. */
     static Views.TierheimInfo info(ServerPlayer p) {

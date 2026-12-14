@@ -25,7 +25,7 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.Level;
 
 /**
- * Das Markt-Handbuch (seit 0.3.0): eigenes Item; Rechtsklick öffnet im Client ein eigenes Buch mit Doppelseiten, Bildern
+ * Das Markt-Handbuch: eigenes Item; Rechtsklick öffnet im Client ein eigenes Buch mit Doppelseiten, Bildern
  * aus dem Spiel, Lesezeichen und anklickbarem Inhaltsverzeichnis ({@code client/HandbookScreen}). Text und Bilder liegen
  * im Mod-Jar ({@code assets/twogg_markt/handbuch/de_de.txt}, {@code textures/gui/handbuch/}); die Zahlen darin
  * (Gebühr, Preise, Grenzen) schickt der Server aus der aktuellen {@code markt.json} mit.

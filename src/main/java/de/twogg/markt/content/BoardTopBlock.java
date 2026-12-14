@@ -21,7 +21,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
- * Unsichtbare obere Hälfte des Auftragsbretts (seit 0.5.1): Umriss und Klicks für den Teil des Modells über dem Block.
+ * Unsichtbare obere Hälfte des Auftragsbretts: Umriss und Klicks für den Teil des Modells über dem Block.
  * Rechtsklick öffnet das Brett darunter; fehlt das Brett, verschwindet der Aufsatz. Abbauen bricht beide.
  */
 public class BoardTopBlock extends MarktBlock {

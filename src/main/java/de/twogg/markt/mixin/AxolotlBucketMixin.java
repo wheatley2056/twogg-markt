@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Brandts Tierheim (seit 0.6.1.s2): Ein adoptierter Axolotl trägt Besitzer und Kennung als Entity-Tags. Vanilla nimmt
+ * Brandts Tierheim: Ein adoptierter Axolotl trägt Besitzer und Kennung als Entity-Tags. Vanilla nimmt
  * Tags nicht mit in den Eimer – darum schreibt der Markt sie beim Einfangen in die Eimer-Daten und hängt sie beim
  * Auskippen wieder an (sonst gälte er nach dem ersten Eimer als fremdes Tier und sein Tod würde nicht gestrichen).
  */

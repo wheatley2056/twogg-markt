@@ -53,7 +53,7 @@ public final class Sessions {
     }
 
     /**
-     * Mindestabstand zwischen Kauf, Verkauf, Liefern, Aushängen und Kasse leeren je Spieler (seit 0.7.0.s1). Öffentlich,
+     * Mindestabstand zwischen Kauf, Verkauf, Liefern, Aushängen und Kasse leeren je Spieler. Öffentlich,
      * damit Spieltests ihn abschalten können ({@code gapMs = 0}).
      */
     public static final Throttle ACTIONS = new Throttle(120);

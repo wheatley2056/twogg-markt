@@ -62,7 +62,7 @@ public final class SnowService {
             return;
         }
         d.snowBlocks++;
-        // Bestenliste (seit 0.7.1.s1): nur Schneeschichten und nur, solange der Räumdienst heute noch zahlt – so ist sie
+        // Bestenliste: nur Schneeschichten und nur, solange der Räumdienst heute noch zahlt – so ist sie
         // je Spieler und Tag begrenzt; Schneeblöcke (mit Kolben verschiebbar) zählen dort nicht
         if (state.is(Blocks.SNOW)) EventService.recordSnow(p);
         MarktRuntime.markDirty();

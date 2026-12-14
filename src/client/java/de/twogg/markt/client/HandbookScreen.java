@@ -22,7 +22,7 @@ import net.minecraft.sounds.SoundEvents;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Markt-Handbuch (seit 0.3.0): ein eigenes Buch mit Doppelseiten – Ledereinband, Pergament, Titelseite, anklickbares
+ * Markt-Handbuch: ein eigenes Buch mit Doppelseiten – Ledereinband, Pergament, Titelseite, anklickbares
  * Inhaltsverzeichnis, Kapitel mit Bildern aus dem Spiel und Lesezeichen am Rand. Blättern mit den Pfeilen unten, den
  * Pfeiltasten oder dem Mausrad; ein Klick auf ein Bild vergrößert es.
  */

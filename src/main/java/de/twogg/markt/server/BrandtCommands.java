@@ -30,7 +30,7 @@ final class BrandtCommands {
             (ctx, b) -> SharedSuggestionProvider.suggest(WerkstattAdmin.names(), b);
 
     /**
-     * {@code /werkstatt} für alle (seit 0.6.1.s1): Brandts Werkstatt über Chat mit klickbaren Texten – {@code liste},
+     * {@code /werkstatt} für alle: Brandts Werkstatt über Chat mit klickbaren Texten – {@code liste},
      * {@code abgeben} (Preis nennen), {@code abgeben konto|bar|marke [kennung]}, {@code abholen}.
      */
     static LiteralArgumentBuilder<CommandSourceStack> werkstattPlayer() {
@@ -146,7 +146,7 @@ final class BrandtCommands {
     };
 
     /**
-     * {@code /tierheim} für alle (seit 0.6.1.s2): Brandts Tierheim über Chat mit klickbaren Texten – {@code liste},
+     * {@code /tierheim} für alle: Brandts Tierheim über Chat mit klickbaren Texten – {@code liste},
      * {@code art <art>}, {@code aussehen <art> <variante>}, {@code name <schlüssel> <name>},
      * {@code kaufen <schlüssel> konto|bar}, {@code abbrechen [schlüssel]}.
      */

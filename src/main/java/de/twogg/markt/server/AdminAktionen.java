@@ -77,7 +77,7 @@ final class AdminAktionen {
         case "plot_reset" -> {
             Plot plot = AdminService.plot(act);
             if (!Snapshots.exists(plot.id)) throw AdminService.err("Für diesen Stand gibt es keinen Leerzustand.");
-            StallAblauf.stashGoods(plot);   // vergeben: Ware vorher ins Abholfach des Besitzers (seit 0.7.1.s1)
+            StallAblauf.stashGoods(plot);   // vergeben: Ware vorher ins Abholfach des Besitzers
             if (!Snapshots.restore(plot)) throw AdminService.err("Zurücksetzen fehlgeschlagen (siehe Log).");
             return "Stand „" + plot.name + "“ zurückgesetzt.";
         }

@@ -389,7 +389,7 @@ public final class EventService {
     }
 
     /**
-     * Erledigter Auftrag für die Bestenliste (seit 0.7.0.s1): nur ab 1 WLC Belohnung, nie der eigene, Spieleraufträge
+     * Erledigter Auftrag für die Bestenliste: nur ab 1 WLC Belohnung, nie der eigene, Spieleraufträge
      * höchstens einer je Auftraggeber und Lieferant am Eventtag ({@link MarktEvent#countJob}).
      */
     public static void recordJob(ServerPlayer p, Job j) {

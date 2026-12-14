@@ -1,7 +1,7 @@
 package de.twogg.markt.core;
 
 /**
- * Preise nach Lagerbestand (seit 0.5.0). Der Preisfaktor ist 1 beim Sollbestand, verdoppelt sich bis zum leeren Lager
+ * Preise nach Lagerbestand. Der Preisfaktor ist 1 beim Sollbestand, verdoppelt sich bis zum leeren Lager
  * und halbiert sich bis zum vollen Lager: {@code faktor = 2^((soll − bestand) / lagerplatz · 2)} (bei Soll = halbes
  * Lager genau 2 … 0,5). Jede Einheit wird einzeln gerechnet, der Preis wandert also beim Handeln mit.
  * <p>
@@ -14,7 +14,7 @@ package de.twogg.markt.core;
 public final class StockMath {
     private StockMath() {}
 
-    /** Ankauf höchstens 95 % des Verkaufspreises beim gleichen Bestand (seit 0.5.2). */
+    /** Ankauf höchstens 95 % des Verkaufspreises beim gleichen Bestand. */
     public static final double MAX_SPREAD = 0.95;
     /** Gleitkomma-Rauschen beim Aufrunden ignorieren (6,0000000001 bleibt 6). */
     private static final double EPS = 1e-9;
@@ -25,7 +25,7 @@ public final class StockMath {
         return Math.pow(2, Math.max(-3, Math.min(3, d)));
     }
 
-    /** {@code spread} auf 0 … {@link #MAX_SPREAD} begrenzt; NaN/unendlich = 0 (seit 0.5.2). */
+    /** {@code spread} auf 0 … {@link #MAX_SPREAD} begrenzt; NaN/unendlich = 0. */
     public static double spread(double spread) {
         return Double.isFinite(spread) ? Math.max(0, Math.min(MAX_SPREAD, spread)) : 0;
     }
@@ -70,14 +70,14 @@ public final class StockMath {
         return sum;
     }
 
-    /** So viele Einheiten kann Brandt verkaufen: höchstens {@code wanted}, höchstens der Bestand (seit 0.5.2). */
+    /** So viele Einheiten kann Brandt verkaufen: höchstens {@code wanted}, höchstens der Bestand. */
     public static int sellable(long stock, int unit, int wanted) {
         return (int) Math.max(0, Math.min(wanted, Math.max(0, stock) / Math.max(1, unit)));
     }
 
     /**
      * So viele Einheiten kauft Brandt an: höchstens {@code wanted}, nur was ins Lager passt und nur, solange jede
-     * Einheit noch etwas einbringt (seit 0.5.2).
+     * Einheit noch etwas einbringt.
      */
     public static int buyable(long baseTenths, long stock, long target, long capacity, double spread, int unit, int wanted) {
         return buyable(baseTenths, stock, target, capacity, capacity, spread, unit, wanted);
@@ -97,7 +97,7 @@ public final class StockMath {
     }
 
     /**
-     * Bis zu welchem Bestand der Laden ankauft (seit 0.7.0.s1): mit {@code toTarget} nur bis zum Soll (Wochenbestand),
+     * Bis zu welchem Bestand der Laden ankauft: mit {@code toTarget} nur bis zum Soll (Wochenbestand),
      * sonst bis zum Lagerplatz. Verkäufe an Spieler senken den Bestand, Ankäufe füllen ihn höchstens wieder bis hierher.
      */
     public static long buyLimit(long target, long capacity, boolean toTarget) {
@@ -110,7 +110,7 @@ public final class StockMath {
     }
 
     /**
-     * Ankauffaktor einer Ware (seit 0.7.0.s1): eigener Wert der Ware ({@code ware ≥ 0}, begrenzt wie {@link #spread}) oder,
+     * Ankauffaktor einer Ware: eigener Wert der Ware ({@code ware ≥ 0}, begrenzt wie {@link #spread}) oder,
      * bei {@code ware < 0} (Standard −1), der des Ladens. 0 = die Ware wird nicht angekauft (nur Verkauf).
      */
     public static double wareSpread(double ware, double shop) {
@@ -119,7 +119,7 @@ public final class StockMath {
 
     /**
      * Billigster Preis einer Einheit, den Brandt je verlangt: bei vollem Lager (Bestand fällt, Preis steigt – je voller,
-     * desto billiger). Für den Abgleich mit der Ankaufstelle (seit 0.6.0).
+     * desto billiger). Für den Abgleich mit der Ankaufstelle.
      */
     public static long cheapestSell(long baseTenths, long target, long capacity, int unit) {
         return nextSellPrice(baseTenths, capacity, target, capacity, unit);

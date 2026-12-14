@@ -24,7 +24,7 @@ public final class MarketMath {
     }
 
     /**
-     * Theke (seit 0.5.2): Ist das Angebot seit der Anzeige teurer oder kleiner geworden? {@code shownPrice}/{@code shownCount}
+     * Theke: Ist das Angebot seit der Anzeige teurer oder kleiner geworden? {@code shownPrice}/{@code shownCount}
      * schickt der Client mit; 0 = unbekannt (ältere Clients), dann wird nicht verglichen.
      */
     public static boolean offerWorse(long shownPrice, double shownCount, long price, int count) {

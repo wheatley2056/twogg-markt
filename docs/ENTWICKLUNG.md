@@ -9,8 +9,8 @@
 | Fabric Loom | 1.19.4 (`net.fabricmc.fabric-loom`) |
 | Minecraft | 26.1.2 |
 | Fabric Loader / API | 0.20.1 / 0.155.3+26.1.2 |
-| TwoGG Kit | 1.3.1+26.1.2 (`mavenLocal()`) |
-| TwoGG Economy | 0.2.4+26.1.2 als Jar in `libs/` |
+| TwoGG Kit | `kit_version` in `gradle.properties` (`mavenLocal()`) |
+| TwoGG Economy | `economy_version` in `gradle.properties`, als Jar in `libs/` |
 | JUnit | 5.11.4 |
 
 `splitEnvironmentSourceSets()`: Server- und gemeinsamer Code in `src/main`, Client in `src/client`, Client-Test in
@@ -21,7 +21,7 @@
 ```
 cd ../twogg-kit && ./gradlew publishToMavenLocal
 cd ../twogg-markt
-./gradlew build          # build/libs/twogg-markt-0.7.0+26.1.2.jar (+ -sources.jar)
+./gradlew build          # build/libs/twogg-markt-<mod_version>.jar (+ -sources.jar)
 ```
 
 Neue Economy-Version: Jar aus `../twogg-economy/build/libs/` nach `libs/` kopieren und `economy_version` in
@@ -127,6 +127,14 @@ Nach Änderungen an Modellen: Spieltest laufen lassen (Abnahme-Bilder `abnahme-*
 - Texte für Spieler fest auf Deutsch im Code; Sprachdateien nur für Blöcke, Items und den Tab.
 - JSON über Gson; Netzwerkpakete sind JSON-Strings.
 - Geld nur über `de.twogg.economy.api.Economy`, nie direkt am Hauptbuch.
+- Klassennamen: Englisch für den ursprünglichen Markt (`StallService`, `ShopService`, `Holograms` …), Deutsch für
+  Brandts Bereiche und neue Hilfsklassen, die von einem Dienst abgespalten werden (`WerkstattTexte`, `AdminAktionen`,
+  `EventAnzeige`, `Verbindungen`). Bestehende Klassen werden dafür nicht umbenannt; neue folgen der Regel ihres Bereichs.
+- Ein Marktstand heißt im Code `Plot` (siehe Begriffe in `ARCHITEKTUR.md`); neuer Code nimmt diesen Namen.
+- Fensteraktionen geben `server/Result` zurück; `Reply` nur, wo dieselbe Logik in Chat oder Fenster antwortet.
+- Fenster-Kennungen nur über `net/Screens`, nie als Zeichenkette.
+- Keine Versionsangaben wie „seit 0.x“ in neue Kommentare – der Verlauf steht in `CHANGELOG.md`. Ausnahme: Hinweise,
+  die für alte Dateien oder alte Clients gelten (z. B. `rentPaid = -1`, Sitzungsnummer 0).
 
 ## Release
 

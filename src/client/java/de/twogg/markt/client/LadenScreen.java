@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Server-Laden (seit 0.4.0): Seite „Kaufen“ (feste Preise bzw. Waren mit Lager) und Seite „Verkaufen“ (Ankauf).
+ * Server-Laden: Seite „Kaufen“ (feste Preise bzw. Waren mit Lager) und Seite „Verkaufen“ (Ankauf).
  * Geöffnet von einem NPC per {@code /markt laden oeffnen}. Brandts Lager hat seit 0.7.0 drei Reiter mehr: „Werkstatt“
  * (beschädigte Teile abgeben, fertige abholen), „Farmwelt-Zeit“ (Zusatzzeit der TwoGG Farmwelt) und „Tierheim“
  * (Haustier aussuchen, benennen, bezahlen). Der Server prüft alles; das Fenster zeigt nur an und schickt Wünsche.

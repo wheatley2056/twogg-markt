@@ -156,7 +156,7 @@ public final class MarktDefaults {
         MarktConfig c = new MarktConfig();
         List<BuyerItem> b = c.buyer.items;
         // Fichtenholz, Kohle, Wolle verkauft auch das Materiallager (beispiele/materiallager.json): Ankauf je Stück
-        // höchstens dessen niedrigster Verkaufspreis, sonst lohnt „dort kaufen, hier abgeben“ (seit 0.5.2)
+        // höchstens dessen niedrigster Verkaufspreis, sonst lohnt „dort kaufen, hier abgeben“
         b.add(new BuyerItem("minecraft:spruce_log", "Fichtenholz", 8, 0.1, 64, 32));
         b.add(new BuyerItem("minecraft:coal", "Kohle", 8, 0.1, 32, 16));
         b.add(new BuyerItem("minecraft:cookie", "Lebkuchen", 4, 0.2, 48, 24));
@@ -191,7 +191,7 @@ public final class MarktDefaults {
         return c;
     }
 
-    /** Türchen auf die Vorlage zurücksetzen (seit 0.6.0); {@code day = 0}: alle 24. */
+    /** Türchen auf die Vorlage zurücksetzen; {@code day = 0}: alle 24. */
     public static void resetAdvent(MarktConfig c, int day) {
         List<AdventDay> tpl = defaults().event.adventDays;
         if (day == 0) {

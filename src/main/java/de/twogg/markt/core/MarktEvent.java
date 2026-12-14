@@ -93,7 +93,7 @@ public final class MarktEvent {
     }
 
     /**
-     * Zählt dieser erledigte Auftrag für „Fleißigste Helfer“? (seit 0.7.0.s1) Nur mit Belohnung ab 1 WLC
+     * Zählt dieser erledigte Auftrag für „Fleißigste Helfer“? Nur mit Belohnung ab 1 WLC
      * ({@link #MIN_JOB_REWARD}), nie der eigene Auftrag, und bei Spieleraufträgen höchstens einer je Auftraggeber,
      * Lieferant und Eventtag. Marktaufträge ({@code poster} leer) zählen ab 1 WLC immer.
      */

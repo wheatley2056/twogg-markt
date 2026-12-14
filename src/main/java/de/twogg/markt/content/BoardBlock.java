@@ -21,7 +21,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 /**
- * Auftragsbrett (seit 0.5.1): Das Modell ist zwei Blöcke hoch, Minecraft prüft Klicks aber nur im eigenen Blockfeld.
+ * Auftragsbrett: Das Modell ist zwei Blöcke hoch, Minecraft prüft Klicks aber nur im eigenen Blockfeld.
  * Darum steht darüber ein unsichtbarer {@link BoardTopBlock}, der Klicks und Umriss der oberen Hälfte übernimmt.
  * Bretter aus älteren Versionen bekommen den Aufsatz beim ersten Rechtsklick nachgerüstet.
  */

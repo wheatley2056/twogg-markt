@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Prüfungen für Brandts Lager ohne Minecraft (seit 0.6.0): Die Ankaufstelle darf je Stück nie mehr zahlen, als Brandt
+ * Prüfungen für Brandts Lager ohne Minecraft: Die Ankaufstelle darf je Stück nie mehr zahlen, als Brandt
  * für dasselbe Item (oder das Roherz, aus dem es geschmolzen wird) mindestens verlangt – sonst bringt „bei Brandt kaufen,
  * an der Ankaufstelle abgeben“ Geld aus dem Nichts.
  */

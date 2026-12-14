@@ -9,7 +9,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Wohin Brandt antwortet (seit 0.7.0): in den Chat (Chat-Menüs, {@code /werkstatt}, {@code /tierheim}) oder in die
+ * Wohin Brandt antwortet: in den Chat (Chat-Menüs, {@code /werkstatt}, {@code /tierheim}) oder in die
  * Fußzeile von Brandts Fenster. Im Fenster gehen nur Erfolgsmeldungen zusätzlich in den Chat.
  */
 interface Reply {

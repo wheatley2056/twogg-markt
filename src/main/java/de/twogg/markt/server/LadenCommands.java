@@ -40,7 +40,7 @@ final class LadenCommands {
     }
 
     /**
-     * {@code /markt laden …} (seit 0.4.0): Server-Läden mit festen Preisen für NPCs (z. B. Storyteller: Aktion
+     * {@code /markt laden …}: Server-Läden mit festen Preisen für NPCs (z. B. Storyteller: Aktion
      * „Befehl“ mit {@code markt laden oeffnen <id> {player}}).
      */
     static LiteralArgumentBuilder<CommandSourceStack> laden() {
@@ -186,7 +186,7 @@ final class LadenCommands {
                         .then(argument("spieler", EntityArgument.players()).executes(c -> openFor(c, EntityArgument.getPlayers(c, "spieler"))))));
     }
 
-    /** {@code /markt lager} (seit 0.6.0): Brandts Lager – Stand des Abgleichs, Abgleich, Nachschub sofort. */
+    /** {@code /markt lager}: Brandts Lager – Stand des Abgleichs, Abgleich, Nachschub sofort. */
     static LiteralArgumentBuilder<CommandSourceStack> lager() {
         return literal("lager")
                 .executes(LadenCommands::lagerInfo)

@@ -182,7 +182,7 @@ public final class BoardService {
             if (!Sessions.tooSoon(p)) send(p, "", false);
             return;
         }
-        // Seit 0.7.0.s1: Liefern, Aushängen, Abholen höchstens alle 120 ms je Spieler
+        // Liefern, Aushängen, Abholen höchstens alle 120 ms je Spieler
         if (("deliver".equals(act.a) || "post".equals(act.a) || "pickup".equals(act.a)) && Sessions.actionTooSoon(p)) return;
         Result r = switch (act.a) {
             case "deliver" -> deliver(p, act.id);
@@ -259,7 +259,7 @@ public final class BoardService {
         j.poster = me;
         j.posterName = p.getGameProfile().name();
         MarktRuntime.data().jobs.add(j);
-        // Belohnung ist schon abgebucht: Auftrag sofort speichern (seit 0.7.1.s1), sonst wäre sie nach einem Absturz weg
+        // Belohnung ist schon abgebucht: Auftrag sofort speichern, sonst wäre sie nach einem Absturz weg
         MarktRuntime.saveSoon();
         return Result.ok("Ausgehängt: " + count + "× " + itemName + " für " + MarktRuntime.fmt(reward) + ". Die Belohnung ist hinterlegt.");
     }

@@ -47,7 +47,7 @@ public final class Store {
             MarktConfig c = GSON.fromJson(raw, MarktConfig.class);
             if (c == null) throw new IOException("leer");
             // Seit 0.6.1.s1: Abschnitt „werkstatt“ fehlt in älteren Dateien – Standardwerte gelten, Datei wird ergänzt
-            // Seit 0.6.1.s2: ebenso Abschnitt „tierheim“ (Brandts Tierheim); seit 0.7.1.s1 „event.saleCapPerPair“
+            // Ebenso Abschnitt „tierheim“ (Brandts Tierheim); seit 0.7.1.s1 „event.saleCapPerPair“
             JsonObject top = JsonParser.parseString(raw).getAsJsonObject();
             List<String> added = MarktConfigCheck.missingKeys(top);
             // Seit 0.6.0: Datei von vor 0.6.0 einmal hochziehen (Brandts Lager, Auftrags-Pool), Original als Kopie behalten
@@ -111,7 +111,7 @@ public final class Store {
             Files.createDirectories(configFile().getParent());
             write(configFile(), GSON.toJson(c));
         } catch (IOException | RuntimeException e) {
-            // RuntimeException: z. B. NaN in einem Feld (Gson schreibt das nicht) – nicht den Server-Tick abbrechen (seit 0.5.2)
+            // RuntimeException: z. B. NaN in einem Feld (Gson schreibt das nicht) – nicht den Server-Tick abbrechen
             TwoggMarkt.LOGGER.error("Einstellungen nicht gespeichert: {}", e.toString());
         }
     }
@@ -153,7 +153,7 @@ public final class Store {
             Files.createDirectories(dir);
             write(dir.resolve("markt.json"), GSON.toJson(d));
         } catch (IOException | RuntimeException e) {
-            // RuntimeException: z. B. NaN in einem Feld (Gson schreibt das nicht) – nicht den Server-Tick abbrechen (seit 0.5.2)
+            // RuntimeException: z. B. NaN in einem Feld (Gson schreibt das nicht) – nicht den Server-Tick abbrechen
             TwoggMarkt.LOGGER.error("Marktdaten nicht gespeichert: {}", e.toString());
         }
     }

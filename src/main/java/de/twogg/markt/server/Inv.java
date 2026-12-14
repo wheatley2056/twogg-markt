@@ -29,7 +29,7 @@ public final class Inv {
     }
 
     /**
-     * Wie {@link #same}, aber ohne die Amboss-Reparaturkosten (seit 0.7.0.s1): Ein am Amboss kombiniertes Buch (z. B.
+     * Wie {@link #same}, aber ohne die Amboss-Reparaturkosten: Ein am Amboss kombiniertes Buch (z. B.
      * zwei Haltbarkeit II → III) trägt {@code minecraft:repair_cost} und ist sonst dieselbe Ware wie Brandts Buch.
      */
     public static Predicate<ItemStack> sameIgnoringRepairCost(ItemStack proto) {
@@ -92,7 +92,7 @@ public final class Inv {
         return Fit.room(free, max, same.stream().mapToInt(Integer::intValue).toArray());
     }
 
-    /** Meldung, wenn gekaufte Ware nicht ins Inventar passt (seit 0.7.0.s1). */
+    /** Meldung, wenn gekaufte Ware nicht ins Inventar passt. */
     public static final String NO_ROOM = "Nicht genug Platz im Inventar.";
 
     /** Ins Inventar, was nicht passt, fällt vor die Füße. */

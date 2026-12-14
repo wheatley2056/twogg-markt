@@ -17,7 +17,7 @@ public final class MarktData {
     public static final int VERSION = 2;
     public int version = 1;
     public Map<String, Plot> plots = new LinkedHashMap<>();
-    /** Server-Läden (seit 0.4.0): ID → Laden. */
+    /** Server-Läden: ID → Laden. */
     public Map<String, Laden> laeden = new LinkedHashMap<>();
     /** Räumdienst-Zonen: ID → Bereich. */
     public Map<String, Zone> zones = new LinkedHashMap<>();
@@ -48,12 +48,12 @@ public final class MarktData {
     /** Adventskalender: Jahr und geöffnete Türchen pro Spieler. */
     public int adventYear;
     public Map<String, List<Integer>> advent = new HashMap<>();
-    /** Spieler (UUID), die das Markt-Handbuch schon bekommen haben (seit 0.3.0). */
+    /** Spieler (UUID), die das Markt-Handbuch schon bekommen haben. */
     public Set<String> guideGiven = new HashSet<>();
-    /** Brandts Werkstatt (seit 0.6.1.s1): Konto je Spieler (UUID) mit Aufträgen und Werkstattmarken. */
+    /** Brandts Werkstatt: Konto je Spieler (UUID) mit Aufträgen und Werkstattmarken. */
     public Map<String, Werkstatt.Kunde> werkstatt = new LinkedHashMap<>();
     public int nextRepair = 1;
-    /** Brandts Tierheim (seit 0.6.1.s2): Konto je Spieler (UUID) mit Wochenlimit und lebenden Haustieren. */
+    /** Brandts Tierheim: Konto je Spieler (UUID) mit Wochenlimit und lebenden Haustieren. */
     public Map<String, Tierheim.Halter> tierheim = new LinkedHashMap<>();
     public int nextPet = 1;
 
@@ -104,7 +104,7 @@ public final class MarktData {
             if (l.sells == null) l.sells = new ArrayList<>();
             if (l.buys == null) l.buys = new ArrayList<>();
             if (l.waren == null) l.waren = new ArrayList<>();
-            // NaN/unendlich aus Hand-Edits ließe das Speichern scheitern; Ankauf höchstens 0,95 × Preis (seit 0.5.2)
+            // NaN/unendlich aus Hand-Edits ließe das Speichern scheitern; Ankauf höchstens 0,95 × Preis
             l.spread = Double.isFinite(l.spread) ? StockMath.spread(l.spread) : 0.6;
             l.waren.removeIf(Objects::isNull);
             for (Laden.Ware w : l.waren) w.spread = MarktConfigCheck.wareSpread(w.spread);

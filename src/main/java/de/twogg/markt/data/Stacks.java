@@ -36,11 +36,11 @@ public final class Stacks {
         return j == null ? "" : j.toString();
     }
 
-    /** Höchstlänge einer Vorschau in Zeichen; länger → nur Item und Anzahl (seit 0.7.1.s1). */
+    /** Höchstlänge einer Vorschau in Zeichen; länger → nur Item und Anzahl. */
     public static final int PREVIEW_MAX = 4096;
 
     /**
-     * Gekürzte Vorschau für Fenster (seit 0.7.1.s1): ohne Inhalt von Behältern (Shulkerkiste), Bündeln, Block-Daten und
+     * Gekürzte Vorschau für Fenster: ohne Inhalt von Behältern (Shulkerkiste), Bündeln, Block-Daten und
      * ohne Buchseiten (Titel und Autor bleiben). Eine Shulkerkiste voller beschriebener Bücher passt sonst nicht ins
      * Ansichtspaket. Nur zum Anzeigen – Kauf und Lager arbeiten immer mit dem vollständigen Stapel.
      */

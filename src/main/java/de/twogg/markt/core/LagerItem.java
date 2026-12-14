@@ -22,7 +22,7 @@ public final class LagerItem {
     /** Lagerplatz in Stück (Obergrenze für Verkäufe der Spieler); 0 = weekly × capacityFactor. */
     public long capacity;
     /**
-     * Eigener Ankauffaktor (seit 0.7.0.s1): −1 = {@code lager.spread} gilt, 0 = Brandt kauft die Ware nicht an (nur
+     * Eigener Ankauffaktor: −1 = {@code lager.spread} gilt, 0 = Brandt kauft die Ware nicht an (nur
      * Verkauf), sonst wie {@code lager.spread} (höchstens 0,95).
      */
     public double spread = -1;

@@ -30,7 +30,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Brandts Lager (seit 0.6.0): gleicht den Laden {@code lager.laden} mit der Warenliste {@code lager.items} der Config ab –
+ * Brandts Lager: gleicht den Laden {@code lager.laden} mit der Warenliste {@code lager.items} der Config ab –
  * beim Start und bei {@code /markt reload}. Bestände, Verkaufs- und Ankaufszähler bleiben erhalten; neue Waren starten
  * beim Wochenbestand. Fehlen Items (Mod nicht installiert), werden sie übersprungen und gemeldet.
  */

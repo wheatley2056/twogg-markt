@@ -38,7 +38,7 @@ public final class StallService {
             p.sendOverlayMessage(Component.literal("Dieses Schild gehört zu keinem Stand.").withStyle(ChatFormatting.RED));
             return;
         }
-        // Seit 0.6.1: Besitzer und Helfer öffnen/schließen ihren Stand mit Schleichen + Rechtsklick aufs Schild
+        // Besitzer und Helfer öffnen/schließen ihren Stand mit Schleichen + Rechtsklick aufs Schild
         if (p.isSecondaryUseActive() && plot.member(p.getUUID().toString(), MarktRuntime.now())) {
             String msg = setOpen(plot, !plot.shopOpen, p);
             p.sendOverlayMessage(Component.literal(msg).withStyle(plot.shopOpen ? ChatFormatting.GREEN : ChatFormatting.GOLD));
@@ -165,7 +165,7 @@ public final class StallService {
     /** Was man beim Kündigen bzw. Zurückgeben bekäme. */
     static long refund(Plot plot, long now, MarktConfig c) {
         if (plot.bought) return MarketMath.percent(plot.boughtFor, c.stalls.buybackPercent);
-        // Seit 0.7.1.s1: nach dem tatsächlich gezahlten Betrag und der gebuchten Dauer – ändert ein Admin danach Preis oder
+        // Nach dem tatsächlich gezahlten Betrag und der gebuchten Dauer – ändert ein Admin danach Preis oder
         // Zeitraum, entsteht kein Geld aus dem Nichts (vorher: aktueller Zeitraum × zuletzt gezahlter Preis)
         long unused = MarketMath.unusedRent(plot.rentPaid, plot.rentMs, plot.rentPeriodMs, plot.rentedUntil, now);
         return MarketMath.percent(unused, c.stalls.rentRefundPercent);
@@ -191,7 +191,7 @@ public final class StallService {
             send(p, "Diesen Stand gibt es nicht mehr.", true, "");
             return;
         }
-        // Seit 0.7.0.s1: Mieten, Kaufen, Kasse leeren höchstens alle 120 ms je Spieler
+        // Mieten, Kaufen, Kasse leeren höchstens alle 120 ms je Spieler
         if (switch (act.a) { case "rent", "buy", "collect", "buy_counter" -> true; default -> false; } && Sessions.actionTooSoon(p)) return;
         Result r = switch (act.a) {
             case "rent" -> rent(p, plot, Math.max(1, act.count), act.cash);

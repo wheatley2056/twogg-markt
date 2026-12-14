@@ -29,15 +29,15 @@ public final class MarktConfig {
     public Jobs jobs = new Jobs();
     public Snow snow = new Snow();
     public Event event = new Event();
-    /** Markt-Handbuch (seit 0.3.0): Buch zum Durchblättern. */
+    /** Markt-Handbuch: Buch zum Durchblättern. */
     public Guide guide = new Guide();
     /**
-     * Brandts Lager (seit 0.6.0): Waren mit begrenztem Bestand im Laden {@link LagerConfig#laden}, jede Woche aufgefüllt.
+     * Brandts Lager: Waren mit begrenztem Bestand im Laden {@link LagerConfig#laden}, jede Woche aufgefüllt.
      * {@code null} nur in Dateien von vor 0.6.0 – {@link MarktConfigCheck#migrate} setzt dann die Vorlage ein.
      */
     public LagerConfig lager;
     /**
-     * Brandts Werkstatt (seit 0.6.1.s1): beschädigte Werkzeuge, Waffen und Rüstung gegen Gebühr oder Werkstattmarke
+     * Brandts Werkstatt: beschädigte Werkzeuge, Waffen und Rüstung gegen Gebühr oder Werkstattmarke
      * reparieren lassen. Fehlt der Abschnitt in einer älteren Datei, gelten diese Standardwerte (und er wird ergänzt).
      */
     public WerkstattConfig werkstatt = new WerkstattConfig();
@@ -211,7 +211,7 @@ public final class MarktConfig {
         // Wettbewerb
         public boolean vote = true;
         /**
-         * „Bester Umsatz“ (seit 0.7.1.s1): Käufe eines Käufers beim selben Verkäufer zählen je Eventtag zusammen höchstens
+         * „Bester Umsatz“: Käufe eines Käufers beim selben Verkäufer zählen je Eventtag zusammen höchstens
          * bis zu diesem Betrag in Coins. 0 = Umsatz zählt nicht für die Bestenliste.
          */
         public double saleCapPerPair = 20.0;
@@ -259,7 +259,7 @@ public final class MarktConfig {
         return null;
     }
 
-    /** Türchen zum Bearbeiten (seit 0.6.0): vorhandenes oder ein neues, leeres (1–24), sortiert eingefügt. */
+    /** Türchen zum Bearbeiten: vorhandenes oder ein neues, leeres (1–24), sortiert eingefügt. */
     public AdventDay adventOrCreate(int day) {
         if (day < 1 || day > 24) throw new IllegalArgumentException("Türchen 1 bis 24.");
         AdventDay d = advent(day);

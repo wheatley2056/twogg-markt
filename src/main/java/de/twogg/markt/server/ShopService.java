@@ -110,7 +110,7 @@ public final class ShopService {
         String me = p.getUUID().toString();
         boolean member = plot.member(me, now);
         MarktConfig c = MarktRuntime.config();
-        // Seit 0.7.0.s1: Kauf und Kasse leeren höchstens alle 120 ms je Spieler
+        // Kauf und Kasse leeren höchstens alle 120 ms je Spieler
         if (("buy".equals(act.a) || "collect".equals(act.a)) && Sessions.actionTooSoon(p)) return;
         Result r = switch (act.a) {
             case "buy" -> buy(p, plot, act.id, Math.max(1, Math.min(64, act.count)), act.cash, act.amount, act.value);
@@ -200,7 +200,7 @@ public final class ShopService {
         if (plot.member(p.getUUID().toString(), now)) return Result.fail("Am eigenen Stand kaufst du nicht.");
         Offer o = plot.offer(offerId);
         if (o == null) return Result.fail("Das Angebot gibt es nicht mehr.");
-        // Lockvogel: Angebot zwischen Anzeige und Kauf verteuert oder verkleinert → nicht kaufen (seit 0.5.2)
+        // Lockvogel: Angebot zwischen Anzeige und Kauf verteuert oder verkleinert → nicht kaufen
         if (MarketMath.offerWorse(shownPrice, shownCount, o.price, o.count)) {
             return Result.fail("Das Angebot hat sich geändert: jetzt " + o.count + "× für " + MarktRuntime.fmt(o.price) + ". Nichts gekauft.");
         }
@@ -209,7 +209,7 @@ public final class ShopService {
         if (proto.isEmpty()) return Result.fail("Diese Ware gibt es auf dem Server nicht mehr.");
         List<Container> storage = Inv.storage((ServerLevel) p.level(), plot.box);
         if (Inv.count(storage, Inv.same(proto)) < o.count * times) return Result.fail("So viel ist nicht mehr da.");
-        // Seit 0.7.0.s1: nur so viel, wie ins Inventar passt – nichts fällt mehr bezahlt vor die Füße
+        // Nur so viel, wie ins Inventar passt – nichts fällt mehr bezahlt vor die Füße
         int wanted = times;
         times = Fit.buys(Inv.room(p, proto), o.count, times);
         if (times <= 0) return Result.fail(Inv.NO_ROOM);
@@ -228,7 +228,7 @@ public final class ShopService {
         EventService.recordSale(p.getUUID().toString(), plot.owner, plot.ownerName, total);
         plot.salesTotal += total;
         o.sold += times;
-        // Geld ist schon abgebucht und die Ware weg: Kasse sofort speichern (seit 0.7.1.s1), sonst fehlt sie nach einem Absturz
+        // Geld ist schon abgebucht und die Ware weg: Kasse sofort speichern, sonst fehlt sie nach einem Absturz
         MarktRuntime.saveSoon();
         p.level().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.4f, 1.6f);
         ServerPlayer op = p.level().getServer().getPlayerList().getPlayer(UUID.fromString(plot.owner));

@@ -18,74 +18,114 @@ Client (src/client)                       Server (src/main)
 
 Grundsatz wie bei der Economy: **Der Server entscheidet alles; der Client zeigt nur an und schickt Wünsche.**
 
+Begriffe im Code: Ein Marktstand heißt im Modell `Plot` (auch `plot_*`-Aktionen, `plotAt`), im Dienst und in der
+Config `stall`/`StallService`, in Texten für Spieler „Stand“ – gemeint ist dasselbe. Neuer Code nimmt `Plot`. Die
+Verkaufstheke eines Stands ist `ShopService`/`ShopScreen` (Fenster „shop“); „Laden“ (`LadenService`) ist immer ein
+NPC-Laden wie Brandts Lager.
+
 ## Pakete
 
 ```
 de.twogg.markt
-├── TwoggMarkt            ModInitializer: Inhalte, Pakete, Schutz, Events, Befehle; verteilt Aktionen nach Fenster
-├── MarktRuntime          laufender Zustand, Takt (10/100/600 Ticks), Speichern, Tageswechsel, Kurs/Format aus der Economy
-├── core/                 ohne Minecraft, getestet in MarketMathTest
+├── TwoggMarkt            ModInitializer: Inhalte, Pakete, Schutz, Events, Befehle; verteilt Aktionen nach Fenster (net/Screens)
+├── MarktRuntime          laufender Zustand, Takt (10/20/100/600 Ticks), Speichern, Tageswechsel, Kurs/Format aus der Economy
+├── core/                 ohne Minecraft, getestet in src/test
 │   ├── Box               Quader in einer Dimension (contains, intersects, Größe)
 │   ├── Plot, Offer       Stand mit Status, Besitzer, Helfern, Angeboten, Kasse
 │   ├── Job               Auftrag (Markt oder Spieler)
-│   ├── MarktConfig       Einstellungen + Weihnachtsmarkt-Vorlage + sanitize
-│   ├── MarktData         Weltdaten + sanitize, Hilfen (plotAt, zoneAt, addPending)
+│   ├── MarktConfig       Einstellungen (Gson-Felder) + Weihnachtsmarkt-Vorlage
+│   ├── MarktConfigCheck  alte Einstellungen hochziehen (migrate), Fehler reparieren (sanitize), fehlende Schlüssel
+│   ├── MarktDefaults     Vorlagen: Winterland-Werte, Brandts Lager, alte Beispielaufträge
+│   ├── LagerConfig, LagerItem        Brandts Lager: Laden und Warenliste aus der Config
+│   ├── WerkstattConfig, TierheimConfig  Einstellungen von Brandts Werkstatt und Tierheim
+│   ├── MarktData         Weltdaten + sanitize/migrate, Hilfen (plotAt, zoneAt, addPending)
 │   ├── MarktEvent        Event-Zustand (Phase, Statistik, Stimmen, Lose, Wichtelgeschenke, Ergebnisse)
 │   ├── Schedule          Öffnungszeiten parsen, aktives und nächstes Fenster
 │   ├── Laden, StockMath  Server-Laden, Preise nach Bestand (keine Geldpumpe), getestet in StockMathTest/LagerTest
 │   ├── Restock           Wöchentlicher Nachschub (Termin in der Zeitzone, Sommer-/Winterzeit, auffüllen bis Soll)
 │   ├── LagerCheck        Ankaufstelle zahlt nie mehr, als Brandt mindestens verlangt
-│   ├── Werkstatt         Brandts Werkstatt: Kunde (Marken, Aufträge), Auftrag, Material, Gebühr, Limit, Restzeit (seit 0.6.1.s1)
+│   ├── Werkstatt         Brandts Werkstatt: Kunde (Marken, Aufträge), Auftrag, Material, Gebühr, Limit, Restzeit
+│   ├── Tierheim          Brandts Tierheim: Arten, Aussehen, Namen, Wochen- und Tierlimit (Regeln ohne Minecraft)
+│   ├── Fit               passt gekaufte Ware ins Inventar (wie viele Käufe)
+│   ├── Throttle          Mindestabstand zwischen zwei Aktionen je Spieler
+│   ├── Uuids             UUID-Hilfen für gespeicherte Spieler-Schlüssel
 │   ├── Melodies          gemeinfreie Lieder als Notenblock-Notenfolgen
 │   └── MarketMath        €→Coins, Mietzeiträume, Erstattung, Gebühr, Ankaufpreis, Abklingen, Ziehen, Losziehung,
 │                         Wichtel-Zuordnung (niemand bekommt sein eigenes), Rangliste, Format
 ├── data/
-│   ├── Store             JSON lesen/schreiben (atomar), kaputte Weltdaten wegsichern
+│   ├── Store             JSON lesen/schreiben (atomar), kaputte Weltdaten wegsichern, Kopien vor Umstellungen
 │   └── Stacks            ItemStack ↔ JSON über ItemStack.CODEC (mit Registry-Kontext)
 ├── content/
-│   ├── ModContent        Blöcke market_counter, stall_sign, buyer_station, job_board; Item market_planner; Kreativ-Tab
+│   ├── ModContent        Blöcke (Theke, Standschild, Ankauf, Auftragsbrett, Losbude, Adventskalender, Geschenk),
+│   │                     Item market_planner, Kreativ-Tab
 │   ├── MarktBlock        drehbarer Block, Rechtsklick → Service
-│   └── PlannerItem       Rechtsklick = Ecke 2 (Ecke 1 über AttackBlockCallback)
-├── api/MarktWerkstatt     öffentliche Schnittstelle: Werkstattmarke gutschreiben (TwoGG Icebreaker per Reflection, seit 0.6.1.s1)
-├── mixin/                Invoker für private Setter von Display/TextDisplay (Hologramme), PlayerList.save (Werkstatt)
+│   ├── BoardBlock, BoardTopBlock  Auftragsbrett mit unsichtbarem Aufsatz für die obere Hälfte
+│   ├── PlannerItem       Rechtsklick = Ecke 2 (Ecke 1 über AttackBlockCallback)
+│   ├── TierAussehen      Tierheim-Art und -Variante → Minecraft-Tier (Server und Vorschau)
+│   └── guide/
+│       ├── GuideBook     Item Markt-Handbuch, Werte für die Platzhalter, Öffnen beim Client
+│       └── HandbookLayout  Seitenaufteilung des Handbuchs (ohne Minecraft, getestet)
+├── api/MarktWerkstatt     öffentliche Schnittstelle: Werkstattmarke gutschreiben (TwoGG Icebreaker per Reflection)
+├── mixin/                DisplayAccessor/TextDisplayAccessor (Hologramme), PlayerListAccessor (Werkstatt),
+│                         AxolotlBucketMixin (Tierheim-Tags im Eimer), HopperBlockEntityMixin (Trichter an der Standgrenze)
 ├── compat/AtmosCompat    TwoGG Atmos per Reflection (optional)
-├── compat/FarmweltCompat TwoGG Farmwelt per Reflection (optional, seit 0.7.0): TimeShop.statusJson/buyJson für den Reiter „Farmwelt-Zeit“
+├── compat/FarmweltCompat TwoGG Farmwelt per Reflection (optional): TimeShop.statusJson/buyJson für den Reiter „Farmwelt-Zeit“
 ├── net/
 │   ├── Payloads          twogg_markt:view (S2C), twogg_markt:action (C2S), JSON bis 262 144 Zeichen;
-│   │                     twogg_markt:caps (S2C, seit 0.7.0) nur als Erkennungszeichen für Brandts Reiter
+│   │                     twogg_markt:caps (S2C) nur als Erkennungszeichen für Brandts Reiter
+│   ├── Screens           Kennungen der Fenster (market, shop, buyer, laden, board, admin, lottery, advent, handbuch)
 │   └── Views             View (ein Typ für alle Fenster, Feld screen), Zeilen-Klassen, Action
 └── server/
-    ├── Sessions          offenes Fenster pro Spieler (+ Block, Dimension, ≤ 8 Blöcke), Drossel für Ansichten
+    ├── Verbindungen      Betreten/Verlassen: alles je Spieler an einer Stelle (jede Karte nach UUID steht in leave)
+    ├── Sessions          offenes Fenster pro Spieler (+ Block, Dimension, ≤ 8 Blöcke), Drosseln für Ansichten und Aktionen
     ├── Send              Kopf jeder Ansicht (Konto, Bargeld, Kurs, vorgemerkt), Versand
+    ├── Result            Ausgang einer Fensteraktion: Meldung, Fehler ja/nein, Seite
     ├── Pay               charge (Konto/bar), payout (sonst vormerken), later, settle
-    ├── StallService      Fenster „market“, mieten/kaufen/kündigen/Kasse/Helfer, Ablauf und Warnungen
-    ├── ShopService       Fenster „shop“, Angebote, Kauf aus den Lagerkisten des Stands
+    ├── Inv               Items zählen, nehmen, geben; Lagerkisten eines Stands; Platz im Inventar
+    ├── StallService      Fenster „market“: mieten/kaufen/kündigen/Kasse/Helfer/Theke kaufen, Stand öffnen/schließen
+    ├── StallAblauf       Ablauf der Stände: Übernahme durch den Markt, Rückgabe, Warnungen vor Ablauf und beim Login
+    ├── ShopService       Fenster „shop“ (Theke), Angebote, Kauf aus den Lagerkisten des Stands
     ├── BuyerService      Fenster „buyer“, Ankauf mit fallendem Preis, Abklingen
-    ├── BoardService      Fenster „board“, Marktaufträge ziehen, liefern, aushängen, Abholfach, Ablauf
+    ├── BoardService      Fenster „board“, Marktaufträge ziehen, liefern, aushängen, Ablauf; Abholfach (auch für die Losbude)
     ├── SnowService       Räumdienst (Abbau-Event), gesetzter Schnee zählt nicht
-    ├── Protection        Bauschutz in Ständen über Fabric-Events; abgelehnt → Inventar neu an den Client (seit 0.6.1)
+    ├── Protection        Bauschutz in Ständen über Fabric-Events; abgelehnt → Inventar neu an den Client
     ├── Outlines          Umriss-Partikel, Hinweis beim Betreten
-    ├── Selections        Planer-Auswahl pro Admin (im Speicher)
+    ├── Selections        Planer-Auswahl pro Admin (im Speicher, vergessen beim Verlassen)
     ├── Snapshots         Leerzustand sichern/herstellen
     ├── Holograms         TextDisplays über Ständen und Bestenliste-Tafel, Aufräumen verwaister beim Laden
-    ├── EventService      Phasen, Öffnungszeiten, Bossbar, Musik, Atmos, Statistik, Abstimmung, Siegerehrung, Feuerwerk
+    ├── EventService      Phasen, Öffnungszeiten, Bossbar, Musik, Atmos, Statistik, Abstimmung
+    ├── EventAnzeige      Event-Daten fürs Fenster, Bestenlisten, Text der Tafel
+    ├── EventFinale       Siegerehrung: Losbude, Wichteln, Wettbewerbe, Feuerwerk
     ├── ActivityService   Fenster „lottery“ (Lose und Wichteln) und „advent“; versteckte Geschenke
+    ├── GuideService      Markt-Handbuch beim ersten Betreten verteilen
     ├── Levels            Dimension aus ID
-    ├── LadenService      Fenster „laden“, feste Zeilen und Waren mit Lager, Lieferungen
+    ├── LadenService      Fenster „laden“: Kauf/Verkauf an festen Zeilen und Waren mit Lager, Lieferungen
+    ├── LadenVerwaltung   Läden verwalten: anlegen, Zeilen aus der Hand, Waren mit Lager, Import aus Datei
     ├── LagerService      Brandts Lager: Abgleich mit lager.items der Config (Start, /markt reload)
-    ├── BrandtService     Brandts Fenster (seit 0.7.0): Reiter Werkstatt/Farmwelt-Zeit/Tierheim an der Laden-Ansicht,
+    ├── BrandtService     Brandts Fenster: Reiter Werkstatt/Farmwelt-Zeit/Tierheim an der Laden-Ansicht,
     │                     Aktionen repair/pickup/zeit_buy/pet_buy, Client-Erkennung (caps), Chat-Weg für alte Clients
-    ├── Reply             Antwortziel der Dienste: Chat oder Fußzeile des Fensters (Erfolge auch im Chat)
-    ├── WerkstattService  Brandts Werkstatt: Fenster-Daten, Abgeben aus beliebigem Inventarplatz (mit Kennung), Abholen;
-    │                     Chat-Menü für alte Clients, /werkstatt, Takt (Fertigmeldungen), Marken
-    ├── TierheimService   Brandts Tierheim: Fenster-Daten und Kauf (alles neu geprüft), Chat-Menü mit Einmal-Schlüsseln,
-    │                     Tiere erzeugen, Schutz, Tod
-    ├── AdminService      Fenster „admin“ und alle Admin-Aktionen (auch für /markt-Befehle), Adventskalender bearbeiten
-    └── MarktCommands     /markt …
+    ├── Reply             Antwortziel der Werkstatt/Tierheim-Dienste: Chat oder Fußzeile des Fensters (Erfolge auch im Chat)
+    ├── WerkstattService  Brandts Werkstatt: Fenster-Daten, Abgeben aus beliebigem Inventarplatz (mit Kennung), Abholen,
+    │                     Takt (Fertigmeldungen), Marken
+    ├── WerkstattTexte    Chat-Texte der Werkstatt (Menü für alte Clients, /werkstatt, Fertigmeldung)
+    ├── WerkstattAdmin    /markt werkstatt admin …
+    ├── TierheimService   Brandts Tierheim: Fenster-Daten und Kauf (alles neu geprüft), Chat-Menü mit Einmal-Schlüsseln
+    ├── TierheimTiere     Haustiere in der Welt: erzeugen, Platz suchen, Eimer, Schutz vor Fremden, Tod
+    ├── TierheimTexte     Chat-Texte des Tierheims
+    ├── TierheimAdmin     /markt tierheim admin …
+    ├── AdminService      Fenster „admin“: Ansicht, Rechteprüfung, Verteilung der Admin-Aktionen (auch für /markt-Befehle)
+    ├── AdminAktionen     die Admin-Aktionen nach Bereichen (Stände, Zonen, Ankauf, Aufträge, Event, Advent)
+    ├── CommandSupport    gemeinsame Befehlshilfen: Spieler aus dem Befehl, Admin-Aktion ausführen, Antwort
+    ├── MarktCommands     /markt …
+    ├── LadenCommands     /markt laden … und /markt lager …
+    └── BrandtCommands    /werkstatt, /tierheim, /markt werkstatt|tierheim|zeit …
 de.twogg.markt.client     (src/client)
 ├── TwoggMarktClient      Empfänger, Toolbox-Kachel „Markt“ (adminOnly)
-├── MarktScreen           Basis: receive (öffnen oder aktualisieren), Felder mit Einheit, Blättern, Bestätigungs-Knopf
-└── MarketScreen, ShopScreen, BuyerScreen, BoardScreen, ActivityScreen, AdminScreen
+├── MarktScreens          verteilt eine Ansicht auf das passende Fenster (aktualisieren oder öffnen)
+├── MarktScreen           Basis: Felder mit Einheit, Blättern, Bestätigungs-Knopf
+├── MarketScreen, ShopScreen, BuyerScreen, BoardScreen, ActivityScreen, AdminScreen, LadenScreen
+├── TierVorschau          Tiermodell im Tierheim-Reiter
+└── HandbookScreen        Markt-Handbuch als Buch mit Doppelseiten
 ```
 
 ## Geldfluss
@@ -109,7 +149,7 @@ stützen den Kurs, Nebenverdienste drücken ihn leicht.
 
 | ID | Richtung | Inhalt |
 |---|---|---|
-| `twogg_markt:view` | S→C | `Views.View`, `screen` = `market` / `shop` / `buyer` / `board` / `admin`. Ist dasselbe Fenster (gleicher Stand) offen, wird es aktualisiert, sonst geöffnet. |
+| `twogg_markt:view` | S→C | `Views.View`, `screen` = eine Kennung aus `net/Screens` (`market` / `shop` / `buyer` / `laden` / `board` / `admin` / `lottery` / `advent` / `handbuch`). Ist dasselbe Fenster (gleicher Stand) offen, wird es aktualisiert, sonst geöffnet. |
 | `twogg_markt:action` | C→S | `Views.Action`: `a`, `screen`, `plot`, `id`, `text`, `name`, `count`, `amount` (Zehntel), `value`, `cash`, `flag` |
 | `twogg_markt:caps` | S→C | Seit 0.7.0, nie verschickt: Nur Clients ab 0.7.0 melden einen Empfänger an. `ServerPlayNetworking.canSend(p, Caps.TYPE)` = „kann Brandts Reiter“ (`BrandtService.hasWindow`), sonst Chat-Menüs. |
 
@@ -149,10 +189,10 @@ Ausnahmen; Ausnahmen in Aktionen werden geloggt und nicht weitergereicht.
 | Alle | Was |
 |---|---|
 | 1 Tick | Musik |
-| 10 Ticks | Umrisse (Planer, `/markt zeigen`), Hinweis beim Betreten |
-| 20 Ticks | Event-Phasen, Öffnungszeiten, Ankündigungen, Bossbar, Atmos |
-| 100 Ticks | Hologramme, Tageswechsel, Ablauf und Warnungen, neue Marktaufträge, Ablauf von Spieleraufträgen, Ankauf-Abklingen |
-| 600 Ticks | Speichern, wenn sich etwas geändert hat |
+| 10 Ticks | Umrisse (Planer, `/markt zeigen`), Hinweis beim Betreten (`Outlines`) |
+| 20 Ticks | Event-Phasen, Öffnungszeiten, Ankündigungen, Bossbar, Atmos (`EventService`) |
+| 100 Ticks | Tageswechsel, Ablauf und Warnungen (`StallAblauf`), neue Marktaufträge und Ablauf von Spieleraufträgen (`BoardService`), Ankauf-Abklingen, Lieferungen der Läden (`LadenService`), Fertigmeldungen der Werkstatt, Hologramme |
+| 600 Ticks | Speichern, wenn sich etwas geändert hat (sofort, wenn ein Dienst `saveSoon` verlangt) |
 
 Alles läuft im Server-Thread.
 

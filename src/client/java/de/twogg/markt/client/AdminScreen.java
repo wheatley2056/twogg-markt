@@ -47,7 +47,7 @@ public class AdminScreen extends MarktScreen {
     private String minutesText = "", atmosText = null;
     private String priceText = "", bundleText = "", demandText = "";
     private String selBuyer = "", selJob = "", selZone = "";
-    /** Seite „Advent“ (seit 0.6.0): gewähltes Türchen, Eingaben. */
+    /** Seite „Advent“: gewähltes Türchen, Eingaben. */
     private int selDoor = 1;
     private String doorCoins = null, doorText = null;
     private final String[] settingText = new String[16];
@@ -341,7 +341,7 @@ public class AdminScreen extends MarktScreen {
         addRenderableWidget(KitButton.second(x + 148, by, 86, "Auswahl weg", b -> send("sel_clear"))).active = s != null;
     }
 
-    // ------------------------------------------------------------------ Adventskalender (seit 0.6.0)
+    // ------------------------------------------------------------------ Adventskalender
 
     private Views.AdventDoor door(int day) {
         for (Views.AdventDoor d : view.advent) if (d.day == day) return d;

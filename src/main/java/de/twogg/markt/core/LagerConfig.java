@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Brandts Lager (seit 0.6.0): Der Laden {@link #laden} (Storyteller-NPC Brandt öffnet ihn mit
+ * Brandts Lager: Der Laden {@link #laden} (Storyteller-NPC Brandt öffnet ihn mit
  * {@code markt laden oeffnen materiallager {player}}) führt genau diese Waren – kein unbegrenzter Vorrat. Beim Start und
  * bei {@code /markt reload} wird der Laden mit dieser Liste abgeglichen (Bestände bleiben erhalten).
  */

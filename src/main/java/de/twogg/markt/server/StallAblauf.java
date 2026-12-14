@@ -23,7 +23,7 @@ public final class StallAblauf {
     private StallAblauf() {}
 
     /**
-     * Freien Stand für einen neuen Mieter/Käufer vorbereiten (seit 0.7.0.s1). Hat ihn noch ein alter Besitzer (Miete
+     * Freien Stand für einen neuen Mieter/Käufer vorbereiten. Hat ihn noch ein alter Besitzer (Miete
      * abgelaufen, der Ablauf-Takt kam noch nicht), läuft er über {@link #release}: Kasse an den alten Besitzer (online
      * sofort, sonst beim Login). Eine Kasse ohne Besitzer erbt der Neue nie – sie wird geleert und geloggt.
      */
@@ -38,7 +38,7 @@ public final class StallAblauf {
 
     /**
      * Stand wird frei: Kasse an den Besitzer (online sofort, sonst beim nächsten Login), Ware aus den Kisten in sein
-     * Abholfach (seit 0.7.1.s1), auf Wunsch zurücksetzen.
+     * Abholfach, auf Wunsch zurücksetzen.
      */
     public static void release(Plot plot, String why) {
         MinecraftServer server = MarktRuntime.server();
@@ -112,7 +112,7 @@ public final class StallAblauf {
                 + " ab. Mit /markt verlängern.").withStyle(ChatFormatting.GOLD));
     }
 
-    /** Login (seit 0.7.1.s1): Warnungen, die offline nicht ankamen, gleich nachholen. */
+    /** Login: Warnungen, die offline nicht ankamen, gleich nachholen. */
     public static void join(ServerPlayer p) {
         long now = MarktRuntime.now();
         String me = p.getUUID().toString();

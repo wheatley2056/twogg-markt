@@ -227,7 +227,7 @@ public final class MarktCommands {
     }
 
     /**
-     * {@code /markt advent …} (seit 0.6.0): Inhalte der Türchen bearbeiten. Gespeichert in
+     * {@code /markt advent …}: Inhalte der Türchen bearbeiten. Gespeichert in
      * {@code config/twogg-markt/markt.json} unter {@code event.adventDays}.
      */
     private static LiteralArgumentBuilder<CommandSourceStack> advent() {
@@ -356,7 +356,7 @@ public final class MarktCommands {
         }
         ServerPlayer target = EntityArgument.getPlayer(c, "spieler");
         long now = MarktRuntime.now();
-        StallAblauf.takeOver(plot, "an jemand anderen vergeben");   // alte Kasse an den alten Besitzer (seit 0.7.0.s1)
+        StallAblauf.takeOver(plot, "an jemand anderen vergeben");   // alte Kasse an den alten Besitzer
         plot.owner = target.getUUID().toString();
         plot.ownerName = target.getGameProfile().name();
         plot.since = now;

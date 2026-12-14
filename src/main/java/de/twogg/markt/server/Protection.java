@@ -41,7 +41,7 @@ import java.util.UUID;
 /**
  * Bauschutz in Ständen: Bauen, Abbauen, Kisten öffnen und Deko anfassen dürfen nur Besitzer, Helfer und Admins.
  * Freie Stände sind (einstellbar) ebenfalls geschützt. Die Markt-Blöcke (Theke, Schild …) darf jeder benutzen.
- * Außerhalb der Stände greift der Markt nur an der Grenze ein (seit 0.7.1.s1): keine Truhe neben eine Kiste eines fremden
+ * Außerhalb der Stände greift der Markt nur an der Grenze ein: keine Truhe neben eine Kiste eines fremden
  * Stands (Doppeltruhe), keine Doppeltruhe über die Grenze öffnen, kein Trichter saugt von unten aus einem Stand.
  */
 public final class Protection {
@@ -83,7 +83,7 @@ public final class Protection {
                 deny(sp, pos);
                 return refuse(sp);
             }
-            // Seit 0.7.1.s1: Doppeltruhe über die Standgrenze – die Hälfte draußen öffnet auch die Kiste im Stand
+            // Doppeltruhe über die Standgrenze – die Hälfte draußen öffnet auch die Kiste im Stand
             BlockPos partner = chestPartner(level, pos);
             if (partner != null && !canBuild(sp, level, partner)) {
                 deny(sp, partner);
@@ -165,7 +165,7 @@ public final class Protection {
     }
 
     /**
-     * Eine Truhe neben {@code target}, die in einem Stand steht, in dem der Spieler nicht bauen darf (seit 0.7.1.s1). Eine
+     * Eine Truhe neben {@code target}, die in einem Stand steht, in dem der Spieler nicht bauen darf. Eine
      * neue Truhe daneben würde sich mit ihr zur Doppeltruhe verbinden – darum wird das Setzen abgelehnt.
      */
     static BlockPos foreignChestNextTo(ServerPlayer p, Level level, BlockPos target) {

@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.function.Predicate;
 
 /**
- * Server-Laden (seit 0.4.0): feste Preise (ohne Bestand) und Waren mit Lager (seit 0.5.0), Verkauf und Ankauf. Brandts
+ * Server-Laden: feste Preise (ohne Bestand) und Waren mit Lager, Verkauf und Ankauf. Brandts
  * Lager pflegt {@link LagerService} aus der Config (seit 0.6.0, nur Waren mit Bestand). Kein Block: Geöffnet wird per
  * {@code /markt laden oeffnen <id> <spieler>} (Storyteller-NPC, Befehlsblock …); das Fenster gilt, solange der Spieler
  * höchstens 8 Blöcke von der Stelle entfernt bleibt, an der es aufging.
@@ -51,7 +51,7 @@ public final class LadenService {
         Pay.settle(p);
         Sessions.open(p, Screens.LADEN, p.blockPosition(), null, l.id);
         if (LagerService.isLager(l)) {
-            // Brandts Werkstatt (seit 0.6.1.s1) und Tierheim: wer bei Brandt im Laden steht, ist „bei Brandt“
+            // Brandts Werkstatt und Tierheim: wer bei Brandt im Laden steht, ist „bei Brandt“
             WerkstattService.atNpc(p);
         }
         send(p, l, "", false, page);
@@ -180,7 +180,7 @@ public final class LadenService {
         var reg = p.level().registryAccess();
         ItemStack proto = Stacks.fromJson(reg, o.item);
         if (proto.isEmpty()) return Result.fail("Diese Ware gibt es auf dem Server nicht mehr.");
-        // Seit 0.7.0.s1: nur so viel, wie ins Inventar passt – nichts fällt mehr bezahlt vor die Füße
+        // Nur so viel, wie ins Inventar passt – nichts fällt mehr bezahlt vor die Füße
         int wanted = times;
         times = Fit.buys(Inv.room(p, proto), o.count, times);
         if (times <= 0) return Result.fail(Inv.NO_ROOM);
@@ -225,7 +225,7 @@ public final class LadenService {
                 + (MarktRuntime.config().buyer.payCash ? " bar." : " aufs Konto."));
     }
 
-    // ------------------------------------------------------------------ Waren mit Lager (seit 0.5.0)
+    // ------------------------------------------------------------------ Waren mit Lager
 
     /**
      * Items mit Daten (Verzauberung …) müssen genau passen, einfache Items nur nach Art. Amboss-Reparaturkosten zählen
@@ -248,7 +248,7 @@ public final class LadenService {
         int unit = Math.max(1, w.unit);
         times = StockMath.sellable(w.stock, unit, times);
         if (times <= 0) return Result.fail(w.name + " ist ausverkauft – nächste Lieferung abwarten.");
-        // Seit 0.7.0.s1: nur so viel, wie ins Inventar passt
+        // Nur so viel, wie ins Inventar passt
         int wanted = times;
         times = Fit.buys(Inv.room(p, proto), unit, times);
         if (times <= 0) return Result.fail(Inv.NO_ROOM);
@@ -274,7 +274,7 @@ public final class LadenService {
     static Result sellWare(ServerPlayer p, Laden l, Laden.Ware w, boolean all) {
         ItemStack proto = Stacks.fromJson(p.level().registryAccess(), w.item);
         if (proto.isEmpty()) return Result.fail("Diese Ware gibt es auf dem Server nicht mehr.");
-        // Seit 0.7.0.s1: Waren mit eigenem spread 0 kauft der Laden nicht an
+        // Waren mit eigenem spread 0 kauft der Laden nicht an
         if (!l.buysBack(w)) return Result.fail(w.name + " kauft " + l.name + " nicht an.");
         double spread = l.spreadOf(w);
         long limit = l.buyLimit(w);

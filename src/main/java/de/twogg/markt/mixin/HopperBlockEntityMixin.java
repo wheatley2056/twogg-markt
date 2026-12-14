@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Bauschutz an der Standgrenze (seit 0.7.1.s1): Trichter und Trichterloren außerhalb eines Stands saugen nicht aus
+ * Bauschutz an der Standgrenze: Trichter und Trichterloren außerhalb eines Stands saugen nicht aus
  * dessen Kisten (siehe {@link Protection#hopperBlocked}). Beide gehen über {@code HopperBlockEntity.suckInItems}.
  */
 @Mixin(HopperBlockEntity.class)

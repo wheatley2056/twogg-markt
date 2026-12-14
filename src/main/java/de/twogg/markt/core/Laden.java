@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Server-Laden (seit 0.4.0), kein Stand. Geöffnet wird er per Befehl ({@code /markt laden oeffnen <id> <spieler>}),
+ * Server-Laden, kein Stand. Geöffnet wird er per Befehl ({@code /markt laden oeffnen <id> <spieler>}),
  * z. B. von einem Storyteller-NPC aus. Er verkauft zu festen Preisen ohne Bestand ({@link #sells}), kauft an
  * ({@link #buys}) und führt Waren mit Lagerbestand ({@link #waren}, seit 0.5.0). Brandts Lager (seit 0.6.0, siehe
  * {@link LagerConfig}) hat nur Waren mit Bestand.
@@ -23,7 +23,7 @@ public final class Laden {
     public List<Buy> buys = new ArrayList<>();
     public int nextOffer = 1;
 
-    /** Waren mit Lagerbestand und Preis nach Bestand (seit 0.5.0). */
+    /** Waren mit Lagerbestand und Preis nach Bestand. */
     public List<Ware> waren = new ArrayList<>();
     /** Ankauf = Verkaufspreis × spread. */
     public double spread = 0.6;
@@ -39,7 +39,7 @@ public final class Laden {
      */
     public boolean trimSurplus = true;
     /**
-     * Ankauf nur bis zum Soll statt bis zum Lagerplatz (seit 0.7.0.s1). Brandts Lager setzt es aus der Config
+     * Ankauf nur bis zum Soll statt bis zum Lagerplatz. Brandts Lager setzt es aus der Config
      * ({@code lager.buybackToTarget}, Standard an); andere Läden: aus (wie bisher).
      */
     public boolean buybackToTarget;
@@ -58,7 +58,7 @@ public final class Laden {
         public long bought;
         /** Seit 0.6.0: Ware kommt aus {@code lager.items} der Config (wird beim Abgleich geändert oder entfernt). */
         public boolean managed;
-        /** Eigener Ankauffaktor (seit 0.7.0.s1): −1 = der des Ladens, 0 = kein Ankauf (nur Verkauf). */
+        /** Eigener Ankauffaktor: −1 = der des Ladens, 0 = kein Ankauf (nur Verkauf). */
         public double spread = -1;
     }
 

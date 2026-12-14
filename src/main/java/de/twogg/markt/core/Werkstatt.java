@@ -8,7 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Brandts Werkstatt (seit 0.6.1.s1): Spieler geben ein beschädigtes Werkzeug, eine Waffe oder ein Rüstungsteil ab, zahlen
+ * Brandts Werkstatt: Spieler geben ein beschädigtes Werkzeug, eine Waffe oder ein Rüstungsteil ab, zahlen
  * eine Gebühr (oder lösen eine Werkstattmarke ein) und holen es nach {@link WerkstattConfig#minutes} Minuten echter
  * Zeit mit voller Haltbarkeit wieder ab. Hier nur Daten und Regeln, ohne Minecraft (getestet in {@code WerkstattTest});
  * die Zeit kommt immer als Parameter {@code now} (ms) herein.
@@ -148,7 +148,7 @@ public final class Werkstatt {
     }
 
     /**
-     * Zählt ein Teil als „verzaubert“? Nur echte Verzauberungen (seit 0.7.0): Ein Teil, das nur Flüche trägt (Fluch des
+     * Zählt ein Teil als „verzaubert“? Nur echte Verzauberungen: Ein Teil, das nur Flüche trägt (Fluch des
      * Verschwindens, Fluch der Bindung), ist es nicht. {@code enchantments} = alle Verzauberungen, {@code curses} = davon Flüche.
      */
     public static boolean enchanted(int enchantments, int curses) {
