@@ -51,7 +51,7 @@ public class TwoggMarkt implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(Payloads.Action.TYPE, Payloads.Action.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Payloads.Action.TYPE, (p, ctx) -> handle(ctx.player(), p.json()));
         Protection.register();
-        de.twogg.markt.server.TierheimService.register();
+        de.twogg.markt.server.TierheimTiere.register();
         Holograms.register();
 
         ServerLifecycleEvents.SERVER_STARTED.register(MarktRuntime::start);

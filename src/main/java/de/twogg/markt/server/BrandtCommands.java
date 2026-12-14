@@ -129,7 +129,7 @@ final class BrandtCommands {
     }
 
     private static final SuggestionProvider<CommandSourceStack> HALTER =
-            (ctx, b) -> SharedSuggestionProvider.suggest(TierheimService.names(), b);
+            (ctx, b) -> SharedSuggestionProvider.suggest(TierheimAdmin.names(), b);
 
     private static final SuggestionProvider<CommandSourceStack> ARTEN =
             (ctx, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(de.twogg.markt.core.Tierheim.Art.values()).map(a -> a.key).toList(), b);
@@ -146,8 +146,8 @@ final class BrandtCommands {
      */
     static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> tierheimPlayer() {
         return literal("tierheim")
-                .executes(c -> werkstattAs(c, p -> TierheimService.menu(p, false)))
-                .then(literal("liste").executes(c -> werkstattAs(c, p -> TierheimService.menu(p, false))))
+                .executes(c -> werkstattAs(c, p -> TierheimTexte.menu(p, false)))
+                .then(literal("liste").executes(c -> werkstattAs(c, p -> TierheimTexte.menu(p, false))))
                 .then(literal("art").then(argument("art", StringArgumentType.word()).suggests(ARTEN).executes(c ->
                         werkstattAs(c, p -> TierheimService.choose(p, StringArgumentType.getString(c, "art"))))))
                 .then(literal("aussehen").then(argument("art", StringArgumentType.word()).suggests(ARTEN)
@@ -182,15 +182,15 @@ final class BrandtCommands {
                                 .executes(c -> tierheimList(c, null))
                                 .then(argument("name", StringArgumentType.word()).suggests(HALTER).executes(c -> tierheimList(c, StringArgumentType.getString(c, "name")))))
                         .then(literal("zuruecksetzen").then(argument("name", StringArgumentType.word()).suggests(HALTER).executes(c ->
-                                CommandSupport.say(c, TierheimService.adminReset(StringArgumentType.getString(c, "name"))))))
+                                CommandSupport.say(c, TierheimAdmin.adminReset(StringArgumentType.getString(c, "name"))))))
                         .then(literal("entfernen").then(argument("name", StringArgumentType.word()).suggests(HALTER)
                                 .then(argument("tier", StringArgumentType.greedyString()).executes(c ->
-                                        CommandSupport.say(c, TierheimService.adminRemove(StringArgumentType.getString(c, "name"), StringArgumentType.getString(c, "tier"))))))));
+                                        CommandSupport.say(c, TierheimAdmin.adminRemove(StringArgumentType.getString(c, "name"), StringArgumentType.getString(c, "tier"))))))));
     }
 
     private static int tierheimList(CommandContext<CommandSourceStack> c, String name) {
         if (!MarktRuntime.running()) return 0;
-        for (Component line : TierheimService.adminList(name)) c.getSource().sendSuccess(() -> line, false);
+        for (Component line : TierheimAdmin.adminList(name)) c.getSource().sendSuccess(() -> line, false);
         return 1;
     }
 

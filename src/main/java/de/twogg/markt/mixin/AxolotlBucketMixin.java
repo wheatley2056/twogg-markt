@@ -1,6 +1,6 @@
 package de.twogg.markt.mixin;
 
-import de.twogg.markt.server.TierheimService;
+import de.twogg.markt.server.TierheimTiere;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
 import net.minecraft.world.item.ItemStack;
@@ -18,11 +18,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class AxolotlBucketMixin {
     @Inject(method = "saveToBucketTag", at = @At("TAIL"))
     private void markt$saveHaustier(ItemStack bucket, CallbackInfo ci) {
-        TierheimService.bucketSave((Axolotl) (Object) this, bucket);
+        TierheimTiere.bucketSave((Axolotl) (Object) this, bucket);
     }
 
     @Inject(method = "loadFromBucketTag", at = @At("TAIL"))
     private void markt$loadHaustier(CompoundTag tag, CallbackInfo ci) {
-        TierheimService.bucketLoad((Axolotl) (Object) this, tag);
+        TierheimTiere.bucketLoad((Axolotl) (Object) this, tag);
     }
 }

@@ -4,55 +4,31 @@ import de.twogg.economy.api.Economy;
 import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
-import de.twogg.markt.content.TierAussehen;
 import de.twogg.markt.core.TierheimConfig;
 import de.twogg.markt.core.Restock;
 import de.twogg.markt.core.Tierheim;
 import de.twogg.markt.core.Tierheim.Art;
 import de.twogg.markt.core.Tierheim.Variante;
-import de.twogg.markt.core.Uuids;
-import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.AgeableMob;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Leashable;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.item.component.ItemLore;
-import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
 
 import java.security.SecureRandom;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -75,7 +51,7 @@ public final class TierheimService {
     private static final int RANGE = 8;
     /** Offener Schritt je Spieler (höchstens einer). */
     private static final Tierheim.OfferBook OFFERS = new Tierheim.OfferBook();
-    private static final Map<UUID, Long> LAST_HINT = new HashMap<>();
+    static final Map<UUID, Long> LAST_HINT = new HashMap<>();
 
     public enum Mode { KONTO, BAR }
 
@@ -114,7 +90,7 @@ public final class TierheimService {
         return Tierheim.weekKey(MarktRuntime.now(), startDay(), startTime(), zone());
     }
 
-    private static String nextWeekText() {
+    static String nextWeekText() {
         return Tierheim.when(Tierheim.nextWeek(MarktRuntime.now(), startDay(), startTime(), zone()), zone());
     }
 
@@ -129,7 +105,7 @@ public final class TierheimService {
 
     // ------------------------------------------------------------------ Texte
 
-    private static final Reply.Npc NPC = new Reply.Npc(() -> cfg().npc);
+    static final Reply.Npc NPC = new Reply.Npc(() -> cfg().npc);
 
     private static Reply chat(ServerPlayer p) {
         return NPC.chat(p);
@@ -140,25 +116,13 @@ public final class TierheimService {
         return NPC.window(p);
     }
 
-    private static String fmt(long tenths) {
+    static String fmt(long tenths) {
         return MarktRuntime.fmt(tenths);
-    }
-
-    /** „[Namen eingeben]“: füllt die Chatzeile vor, der Spieler tippt nur noch den Namen. */
-    private static MutableComponent suggest(String label, String command, String hint) {
-        return Component.literal("[" + label + "]").withStyle(s -> s.withColor(ChatFormatting.AQUA)
-                .withClickEvent(new ClickEvent.SuggestCommand(command))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hint))));
-    }
-
-    /** „Eine Katze, schwarz“. */
-    private static String what(Art a, Variante v) {
-        return a.genus.article + " " + label(a) + (v == null ? "" : ", " + v.label());
     }
 
     // ------------------------------------------------------------------ bei Brandt
 
-    private static boolean nearNpc(ServerPlayer p) {
+    static boolean nearNpc(ServerPlayer p) {
         if (!cfg().onlyAtNpc) return true;
         GlobalPos at = WerkstattService.npcAt(p.getUUID());
         if (at == null || !p.level().dimension().equals(at.dimension())) return false;
@@ -182,7 +146,7 @@ public final class TierheimService {
     }
 
     /** Warum der Spieler gerade nicht adoptieren darf, sonst {@code null}. */
-    private static String blocker(ServerPlayer p) {
+    static String blocker(ServerPlayer p) {
         TierheimConfig c = cfg();
         Tierheim.Halter h = find(p.getUUID());
         Tierheim.Block b = Tierheim.blocker(h, week(), c.perWeek, c.maxPets);
@@ -196,65 +160,14 @@ public final class TierheimService {
         return null;
     }
 
-    // ------------------------------------------------------------------ Übersicht
-
     /** {@code markt tierheim oeffnen <spieler>}: Brandt begrüßt und zeigt die Tiere. */
     public static String open(ServerPlayer p) {
         if (!enabled()) return "Brandts Tierheim ist abgeschaltet (tierheim.enabled).";
         WerkstattService.atNpc(p);
         Pay.settle(p);
         OFFERS.remove(p.getUUID().toString());
-        menu(p, true);
+        TierheimTexte.menu(p, true);
         return null;
-    }
-
-    /** Übersicht im Chat. {@code intro}: mit Begrüßung (vom NPC geöffnet). */
-    public static void menu(ServerPlayer p, boolean intro) {
-        if (!enabled()) {
-            p.sendSystemMessage(Component.literal("Das Tierheim ist gerade geschlossen.").withStyle(ChatFormatting.GRAY));
-            return;
-        }
-        TierheimConfig c = cfg();
-        Tierheim.Halter h = find(p.getUUID());
-        p.sendSystemMessage(Component.literal("— " + c.npc + "s Tierheim —").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        if (intro) {
-            NPC.say(p, "Hier warten ein paar Tiere auf ein Zuhause. Such dir eins aus – " + (c.perWeek == 1 ? "eins pro Woche" : c.perWeek + " pro Woche")
-                    + ", und du gibst ihm einen Namen.");
-        }
-        int n = h == null ? 0 : h.tiere.size();
-        MutableComponent pets = Component.literal(" Deine Haustiere: " + n + "/" + c.maxPets).withStyle(ChatFormatting.GRAY);
-        if (n > 0) {
-            List<String> names = new ArrayList<>();
-            for (Tierheim.Tier t : h.tiere) names.add(t.name + " (" + t.describe() + ")");
-            pets.append(Component.literal(" · " + String.join(", ", names)).withStyle(ChatFormatting.WHITE));
-        }
-        p.sendSystemMessage(pets);
-        int left = Tierheim.left(h, week(), c.perWeek);
-        if (Tierheim.blocker(h, week(), c.perWeek, c.maxPets) != Tierheim.Block.FULL) p.sendSystemMessage(Component.literal(left > 0 ? " Diese Woche: noch " + left + (left == 1 ? " Adoption" : " Adoptionen") + " frei."
-                : " Diese Woche schon adoptiert – nächste Adoption ab " + nextWeekText() + ".").withStyle(left > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-        String block = blocker(p);
-        MutableComponent row = Component.literal(" ");
-        boolean any = false;
-        for (Art a : Art.values()) {
-            if (!c.art(a).enabled) continue;
-            if (any) row.append(" ");
-            any = true;
-            String hint = label(a) + " – " + fmt(price(a)) + "\n" + hoverText(a);
-            ChatFormatting color = block == null ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY;
-            row.append(WerkstattTexte.button(label(a) + " – " + fmt(price(a)), "/tierheim art " + a.key, hint, color));
-        }
-        if (!any) row.append(Component.literal("Gerade kein Tier da.").withStyle(ChatFormatting.GRAY));
-        p.sendSystemMessage(row);
-        if (block != null) p.sendSystemMessage(Component.literal(" " + block).withStyle(ChatFormatting.GRAY));
-        else if (c.onlyAtNpc && !nearNpc(p)) {
-            p.sendSystemMessage(Component.literal(" Adoptieren nur bei " + c.npc + " – sprich ihn an.").withStyle(ChatFormatting.GRAY));
-        }
-    }
-
-    private static String hoverText(Art a) {
-        if (a.tamable) return "Gezähmt – folgt dir, setzt sich auf Befehl (Rechtsklick).";
-        if (a.leashed()) return "Kommt an der Leine (die schenkt Brandt dir dazu).";
-        return "Kommt im Eimer – kipp ihn ins Wasser, an Land trocknet er aus.";
     }
 
     // ------------------------------------------------------------------ Schritte
@@ -277,14 +190,14 @@ public final class TierheimService {
             NPC.fail(p, err);
             return;
         }
-        NPC.say(p, what(a, null) + " – " + (a.genus == Tierheim.Genus.F ? "welches " + a.look + " soll sie haben?" : "welches " + a.look + " soll er haben?")
+        NPC.say(p, TierheimTexte.what(a, null) + " – " + (a.genus == Tierheim.Genus.F ? "welches " + a.look + " soll sie haben?" : "welches " + a.look + " soll er haben?")
                 .replace("welches Farbe", "welche Farbe"));
         MutableComponent row = Component.literal(" ");
         boolean first = true;
         for (Variante v : a.varianten) {
             if (!first) row.append(" ");
             first = false;
-            row.append(WerkstattTexte.button(v.label(), "/tierheim aussehen " + a.key + " " + v.key(), what(a, v) + " – " + fmt(price(a)), ChatFormatting.AQUA));
+            row.append(WerkstattTexte.button(v.label(), "/tierheim aussehen " + a.key + " " + v.key(), TierheimTexte.what(a, v) + " – " + fmt(price(a)), ChatFormatting.AQUA));
         }
         row.append(" ").append(WerkstattTexte.button("Zurück", "/tierheim", "Andere Tierart", ChatFormatting.GRAY));
         p.sendSystemMessage(row);
@@ -315,13 +228,13 @@ public final class TierheimService {
         Vec3 pos = at == null ? p.position() : Vec3.atCenterOf(at.pos());
         String tok = token();
         OFFERS.put(p.getUUID().toString(), new Tierheim.Offer(tok, MarktRuntime.now() + c.offerSeconds * 1000L, dim, pos.x, pos.y, pos.z, a, v, null));
-        NPC.say(p, what(a, v) + ". Wie soll " + (a.genus == Tierheim.Genus.F ? "sie" : "er") + " heißen?");
+        NPC.say(p, TierheimTexte.what(a, v) + ". Wie soll " + (a.genus == Tierheim.Genus.F ? "sie" : "er") + " heißen?");
         p.sendSystemMessage(Component.literal(" ").append(namePrompt(tok))
                 .append(" ").append(WerkstattTexte.button("Zurück", "/tierheim art " + a.key, "Anderes Aussehen", ChatFormatting.GRAY)));
     }
 
     private static MutableComponent namePrompt(String tok) {
-        return suggest("Namen eingeben", "/tierheim name " + tok + " ",
+        return TierheimTexte.suggest("Namen eingeben", "/tierheim name " + tok + " ",
                 "Klick, dann den Namen in die Chatzeile tippen und Enter.\nHöchstens " + Tierheim.MAX_NAME + " Zeichen: Buchstaben, Ziffern, Leerzeichen, - und '");
     }
 
@@ -363,13 +276,13 @@ public final class TierheimService {
         Tierheim.Offer named = o.withName(next, MarktRuntime.now() + cfg().offerSeconds * 1000L, name);
         OFFERS.put(p.getUUID().toString(), named);
         long price = price(o.art());
-        NPC.say(p, what(o.art(), o.variante()) + ", namens „" + name + "“ – " + fmt(price) + ".");
+        NPC.say(p, TierheimTexte.what(o.art(), o.variante()) + ", namens „" + name + "“ – " + fmt(price) + ".");
         MutableComponent row = Component.literal(" ");
         row.append(WerkstattTexte.button("Konto", "/tierheim kaufen " + next + " konto", fmt(price) + " vom Konto", ChatFormatting.GREEN));
         if (MarktRuntime.config().stalls.allowCash) {
             row.append(" ").append(WerkstattTexte.button("bar", "/tierheim kaufen " + next + " bar", fmt(price) + " in bar", ChatFormatting.DARK_GREEN));
         }
-        row.append(" ").append(suggest("Anderer Name", "/tierheim name " + next + " ", "Anderen Namen eintippen"));
+        row.append(" ").append(TierheimTexte.suggest("Anderer Name", "/tierheim name " + next + " ", "Anderen Namen eintippen"));
         row.append(" ").append(WerkstattTexte.button("Abbrechen", "/tierheim abbrechen " + next, "Doch kein Tier", ChatFormatting.GRAY));
         p.sendSystemMessage(row);
     }
@@ -443,9 +356,9 @@ public final class TierheimService {
         Mob mob = null;
         ItemStack bucket = ItemStack.EMPTY;
         try {
-            if (a.bucket()) bucket = bucket(p, v, petName, id);
+            if (a.bucket()) bucket = TierheimTiere.bucket(p, v, petName, id);
             else {
-                mob = create(level, p, a, v, petName, id);
+                mob = TierheimTiere.create(level, p, a, v, petName, id);
                 if (mob == null) {
                     out.fail("Hier ist kein Platz für " + (a.genus == Tierheim.Genus.F ? "sie" : "ihn") + " – stell dich auf freien Boden, ohne Wasser und Mauern ringsum, und versuch es noch einmal.");
                     return false;
@@ -504,174 +417,6 @@ public final class TierheimService {
         return true;
     }
 
-    // ------------------------------------------------------------------ Tiere erzeugen
-
-    /** Tier fertig machen (noch nicht in der Welt) und auf einen freien Platz neben dem Spieler stellen; kein Platz: {@code null}. */
-    static Mob create(ServerLevel level, ServerPlayer p, Art a, Variante v, String name, String id) {
-        Mob mob = TierAussehen.type(a).create(level, EntitySpawnReason.COMMAND);
-        if (mob == null) return null;
-        BlockPos spot = spot(level, p, mob);
-        if (spot == null) return null;
-        mob.snapTo(spot.getBottomCenter(), p.getYRot() + 180f, 0f);
-        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(spot), EntitySpawnReason.COMMAND, null);
-        if (mob instanceof AgeableMob am) am.setAge(0);   // kein Jungtier
-        TierAussehen.apply(mob, level, a, v);
-        mob.setCustomName(Component.literal(name));
-        mob.setPersistenceRequired();
-        mob.addTag(Tierheim.OWNER_TAG + p.getUUID());
-        mob.addTag(Tierheim.PET_TAG + id);
-        if (mob instanceof TamableAnimal t) {
-            t.tame(p);
-            t.setOrderedToSit(false);
-            t.setInSittingPose(false);
-        }
-        mob.setHealth(mob.getMaxHealth());
-        return mob;
-    }
-
-    /**
-     * Freier Boden neben dem Spieler: fester Block darunter, Platz für das Tier, kein Wasser/keine Lava, kein Feuer o. Ä.
-     * Bevorzugt vor dem Spieler (er sieht das Tier gleich), höchstens 3 Blöcke weit und 2 hoch/tief.
-     */
-    static BlockPos spot(ServerLevel level, ServerPlayer p, Mob mob) {
-        BlockPos base = p.blockPosition();
-        Vec3 look = Vec3.directionFromRotation(0, p.getYRot());
-        Vec3 front = p.position().add(look.x * 1.6, 0, look.z * 1.6);
-        List<BlockPos> cands = new ArrayList<>();
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                if (dx == 0 && dz == 0) continue;
-                for (int dy = -2; dy <= 2; dy++) cands.add(base.offset(dx, dy, dz));
-            }
-        }
-        cands.sort(Comparator.comparingDouble((BlockPos b) -> Math.abs(b.getY() - base.getY()) * 2.0 + b.getBottomCenter().distanceTo(front)));
-        for (BlockPos pos : cands) {
-            if (!level.getWorldBorder().isWithinBounds(pos)) continue;
-            BlockPos below = pos.below();
-            if (!level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) continue;
-            mob.snapTo(pos.getBottomCenter(), 0f, 0f);
-            if (!level.noCollision(mob, mob.getBoundingBox()) || level.containsAnyLiquid(mob.getBoundingBox())) continue;
-            if (mob.getPathfindingMalus(WalkNodeEvaluator.getPathTypeStatic(mob, pos)) < 0) continue;
-            return pos;
-        }
-        return null;
-    }
-
-    /** Axolotl-Eimer mit Name, Aussehen und Besitzer (in den Eimer-Daten, übersteht das Auskippen). */
-    static ItemStack bucket(ServerPlayer p, Variante v, String name, String id) {
-        ItemStack s = new ItemStack(Items.AXOLOTL_BUCKET);
-        s.set(DataComponents.CUSTOM_NAME, Component.literal(name));
-        s.set(DataComponents.AXOLOTL_VARIANT, TierAussehen.byName(Axolotl.Variant.values(), v.mc()));
-        s.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Axolotl, " + v.label() + " – aus " + cfg().npc + "s Tierheim")
-                .withStyle(s2 -> s2.withItalic(false).withColor(ChatFormatting.GRAY)))));
-        CustomData.update(DataComponents.BUCKET_ENTITY_DATA, s, tag -> {
-            tag.putInt("Age", 0);
-            CompoundTag own = new CompoundTag();
-            own.putString("owner", p.getUUID().toString());
-            own.putString("id", id);
-            tag.put(Tierheim.BUCKET_KEY, own);
-        });
-        return s;
-    }
-
-    /** Mixin {@code AxolotlBucketMixin}: beim Einfangen Besitzer und Kennung in den Eimer schreiben. */
-    public static void bucketSave(Mob mob, ItemStack bucket) {
-        String owner = Tierheim.ownerFromTags(mob.entityTags());
-        String id = Tierheim.petFromTags(mob.entityTags());
-        if (owner == null || id == null) return;
-        CustomData.update(DataComponents.BUCKET_ENTITY_DATA, bucket, tag -> {
-            CompoundTag own = new CompoundTag();
-            own.putString("owner", owner);
-            own.putString("id", id);
-            tag.put(Tierheim.BUCKET_KEY, own);
-        });
-    }
-
-    /** Mixin {@code AxolotlBucketMixin}: beim Auskippen Besitzer und Kennung wieder ans Tier hängen. */
-    public static void bucketLoad(Mob mob, CompoundTag tag) {
-        CompoundTag own = tag.getCompound(Tierheim.BUCKET_KEY).orElse(null);
-        if (own == null) return;
-        String owner = own.getStringOr("owner", "");
-        String id = own.getStringOr("id", "");
-        if (owner.isEmpty() || id.isEmpty()) return;
-        mob.addTag(Tierheim.OWNER_TAG + owner);
-        mob.addTag(Tierheim.PET_TAG + id);
-        mob.setPersistenceRequired();
-        if (!MarktRuntime.running()) return;
-        Tierheim.Halter h = MarktRuntime.data().tierheim.get(owner);
-        Tierheim.Tier t = h == null ? null : h.tier(id);
-        if (t != null) {
-            t.entity = mob.getUUID().toString();
-            MarktRuntime.markDirty();
-        }
-    }
-
-    // ------------------------------------------------------------------ Schutz, Tod
-
-    /** Besitzer eines Haustiers aus dem Tierheim, sonst {@code null}. Zähmbare: eingetragener Besitzer, sonst der Tag. */
-    public static UUID owner(Entity e) {
-        String tag = Tierheim.ownerFromTags(e.entityTags());
-        if (tag == null) return null;
-        if (e instanceof TamableAnimal t && t.getOwnerReference() != null) return t.getOwnerReference().getUUID();
-        return Uuids.parse(tag);
-    }
-
-    /** Darf der Spieler das Tier anfassen (schlagen, anleinen, reiten, benutzen)? Besitzer und Admins ja, Fremde nein. */
-    public static boolean mayTouch(Player player, Entity e) {
-        UUID owner = owner(e);
-        if (owner == null || owner.equals(player.getUUID())) return true;
-        return player instanceof ServerPlayer sp && AdminService.isAdmin(sp);
-    }
-
-    public static void register() {
-        UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> guard(player, entity));
-        AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> guard(player, entity));
-        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-                !(source.getEntity() instanceof Player pl) || mayTouch(pl, entity));
-        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> died(entity));
-    }
-
-    private static InteractionResult guard(Player player, Entity entity) {
-        if (!(player instanceof ServerPlayer sp) || mayTouch(sp, entity)) return InteractionResult.PASS;
-        long now = System.currentTimeMillis();
-        Long last = LAST_HINT.get(sp.getUUID());
-        if (last == null || now - last > 1500) {
-            LAST_HINT.put(sp.getUUID(), now);
-            String owner = ownerName(owner(entity));
-            sp.sendOverlayMessage(Component.literal((entity.hasCustomName() ? entity.getCustomName().getString() : "Das Tier") + " gehört "
-                    + (owner == null ? "jemand anderem" : owner) + ".").withStyle(ChatFormatting.RED));
-        }
-        sp.containerMenu.sendAllDataToRemote();
-        return InteractionResult.FAIL;
-    }
-
-    private static String ownerName(UUID id) {
-        if (id == null || !MarktRuntime.running()) return null;
-        Tierheim.Halter h = find(id);
-        return h == null || h.name.isBlank() ? null : h.name;
-    }
-
-    /** Tod: aus der Liste streichen (zählt nicht mehr zum Limit). */
-    static void died(LivingEntity e) {
-        if (!MarktRuntime.running()) return;
-        String owner = Tierheim.ownerFromTags(e.entityTags());
-        String id = Tierheim.petFromTags(e.entityTags());
-        if (owner == null || id == null) return;
-        Tierheim.Halter h = MarktRuntime.data().tierheim.get(owner);
-        Tierheim.Tier t = h == null ? null : h.tier(id);
-        if (t == null) return;
-        h.tiere.remove(t);
-        MarktRuntime.saveSoon();
-        TwoggMarkt.LOGGER.info("Tierheim: {} von {} ist gestorben ({}), noch {} Haustiere", t.name, h.name, id, h.tiere.size());
-        var server = MarktRuntime.server();
-        UUID ownerId = Uuids.parse(owner);
-        ServerPlayer p = ownerId == null ? null : server.getPlayerList().getPlayer(ownerId);
-        if (p != null) {
-            p.sendSystemMessage(Component.literal("Dein Haustier " + t.name + " ist gestorben. Du hast jetzt " + h.tiere.size() + "/" + cfg().maxPets
-                    + " Haustiere.").withStyle(ChatFormatting.GRAY));
-        }
-    }
-
     // ------------------------------------------------------------------ Fenster (seit 0.7.0)
 
     /** Reiter „Tierheim“ in Brandts Fenster. */
@@ -693,7 +438,7 @@ public final class TierheimService {
             l.key = a.key;
             l.label = label(a);
             l.price = price(a);
-            l.hint = hoverText(a);
+            l.hint = TierheimTexte.hoverText(a);
             l.look = a.look;
             l.female = a.genus == Tierheim.Genus.F;
             for (Variante v : a.varianten) {
@@ -707,67 +452,4 @@ public final class TierheimService {
         return out;
     }
 
-    // ------------------------------------------------------------------ Verwaltung
-
-    static UUID resolve(String name) {
-        ServerPlayer online = MarktRuntime.online(name);
-        return online != null ? online.getUUID() : Uuids.byName(MarktRuntime.data().tierheim, h -> h.name, name);
-    }
-
-    public static List<String> names() {
-        List<String> out = new ArrayList<>();
-        for (Tierheim.Halter h : MarktRuntime.data().tierheim.values()) if (!h.name.isBlank()) out.add(h.name);
-        return out;
-    }
-
-    /** {@code /markt tierheim admin liste [name]}. */
-    public static List<Component> adminList(String name) {
-        List<Component> out = new ArrayList<>();
-        String wk = week();
-        int pets = 0;
-        for (Map.Entry<String, Tierheim.Halter> e : MarktRuntime.data().tierheim.entrySet()) {
-            Tierheim.Halter h = e.getValue();
-            if (name != null && !h.name.equalsIgnoreCase(name)) continue;
-            if (name == null && h.tiere.isEmpty() && h.adoptedIn(wk) == 0) continue;
-            MutableComponent head = Component.literal(h.name + ": " + h.tiere.size() + "/" + cfg().maxPets + " Haustiere · diese Woche "
-                    + h.adoptedIn(wk) + "/" + cfg().perWeek + " · insgesamt " + h.total + " ").withStyle(ChatFormatting.GOLD);
-            if (h.adoptedIn(wk) > 0) {
-                head.append(WerkstattTexte.button("Woche zurücksetzen", "/markt tierheim admin zuruecksetzen " + h.name, "Wochenlimit freigeben", ChatFormatting.GREEN));
-            }
-            out.add(head);
-            for (Tierheim.Tier t : h.tiere) {
-                pets++;
-                out.add(Component.literal("  " + t.id + " ").withStyle(ChatFormatting.DARK_GRAY)
-                        .append(Component.literal(t.name + " – " + t.describe() + (t.entity.isEmpty() ? " (im Eimer)" : "") + " · " + fmt(t.price) + " ")
-                                .withStyle(ChatFormatting.WHITE))
-                        .append(WerkstattTexte.button("streichen", "/markt tierheim admin entfernen " + h.name + " " + t.id,
-                                "Aus der Liste streichen (z. B. verloren gegangen)", ChatFormatting.RED)));
-            }
-        }
-        out.addFirst(Component.literal("Brandts Tierheim: " + pets + " Haustiere" + (cfg().enabled ? "" : " (abgeschaltet)") + " · Woche ab " + wk));
-        return out;
-    }
-
-    /** Wochenlimit eines Spielers zurücksetzen. @return Meldung */
-    public static String adminReset(String name) {
-        UUID id = resolve(name);
-        Tierheim.Halter h = id == null ? null : find(id);
-        if (h == null) return name + " hat noch nichts im Tierheim adoptiert.";
-        boolean had = h.adoptedIn(week()) > 0;
-        h.resetWeek();
-        MarktRuntime.saveSoon();
-        return had ? h.name + " darf diese Woche wieder adoptieren." : h.name + " hatte diese Woche noch nicht adoptiert.";
-    }
-
-    /** Haustier aus der Liste streichen (Tier selbst bleibt, wo es ist). @return Meldung */
-    public static String adminRemove(String name, String pet) {
-        UUID id = resolve(name);
-        Tierheim.Halter h = id == null ? null : find(id);
-        if (h == null) return name + " hat keine Haustiere aus dem Tierheim.";
-        Tierheim.Tier t = h.find(pet);
-        if (t == null) return h.name + " hat kein Haustier „" + pet + "“ (/markt tierheim admin liste " + h.name + ").";
-        h.tiere.remove(t);
-        MarktRuntime.saveSoon();
-        return t.name + " (" + t.describe() + ", " + t.id + ") aus der Liste von " + h.name + " gestrichen – noch " + h.tiere.size() + " Haustiere.";
-    }
 }

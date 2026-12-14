@@ -9,6 +9,7 @@ import de.twogg.markt.net.Views;
 import de.twogg.markt.server.AdminService;
 import de.twogg.markt.server.BrandtService;
 import de.twogg.markt.server.TierheimService;
+import de.twogg.markt.server.TierheimTiere;
 import de.twogg.markt.client.LadenScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -432,8 +433,8 @@ public final class TierheimClientTest implements FabricClientGameTest {
                 if (use != InteractionResult.FAIL || att != InteractionResult.FAIL) return "Fremder darf anfassen: " + use + "/" + att;
                 if (f.getLeashHolder() != owner) return "Leine gewechselt";
                 if (UseEntityCallback.EVENT.invoker().interact(owner, lvl, InteractionHand.MAIN_HAND, f, null) != InteractionResult.PASS) return "Besitzer darf nicht";
-                if (!TierheimService.mayTouch(owner, c) || TierheimService.mayTouch(stranger, c)) return "mayTouch";
-                if (!owner.getUUID().equals(TierheimService.owner(c)) || !owner.getUUID().equals(TierheimService.owner(f))) return "Besitzer erkannt falsch";
+                if (!TierheimTiere.mayTouch(owner, c) || TierheimTiere.mayTouch(stranger, c)) return "mayTouch";
+                if (!owner.getUUID().equals(TierheimTiere.owner(c)) || !owner.getUUID().equals(TierheimTiere.owner(f))) return "Besitzer erkannt falsch";
                 boolean own = f.hurtServer(lvl, lvl.damageSources().playerAttack(owner), 1);
                 if (!own || f.getHealth() >= hf) return "Besitzer kann nicht verletzen";
                 f.setHealth(f.getMaxHealth());
