@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Random;
+import java.util.function.ToIntFunction;
 
 /** Reine Rechnungen des Markts (ohne Minecraft), getestet in {@code MarketMathTest}. */
 public final class MarketMath {
@@ -96,16 +97,16 @@ public final class MarketMath {
         return Math.max(0, sold - per * elapsedMs);
     }
 
-    /** {@code n} verschiedene Vorlagen nach Gewicht ziehen. */
-    public static List<MarktConfig.JobTemplate> pick(Collection<MarktConfig.JobTemplate> pool, int n, Random rnd) {
-        List<MarktConfig.JobTemplate> left = new ArrayList<>(pool);
-        List<MarktConfig.JobTemplate> out = new ArrayList<>();
+    /** {@code n} verschiedene Vorlagen nach Gewicht ziehen (Gewicht mindestens 1). */
+    public static <T> List<T> pick(Collection<T> pool, int n, Random rnd, ToIntFunction<T> weight) {
+        List<T> left = new ArrayList<>(pool);
+        List<T> out = new ArrayList<>();
         while (out.size() < n && !left.isEmpty()) {
             int total = 0;
-            for (MarktConfig.JobTemplate t : left) total += Math.max(1, t.weight);
+            for (T t : left) total += Math.max(1, weight.applyAsInt(t));
             int r = rnd.nextInt(total);
             for (int i = 0; i < left.size(); i++) {
-                r -= Math.max(1, left.get(i).weight);
+                r -= Math.max(1, weight.applyAsInt(left.get(i)));
                 if (r < 0) {
                     out.add(left.remove(i));
                     break;

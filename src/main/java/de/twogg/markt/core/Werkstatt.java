@@ -168,11 +168,6 @@ public final class Werkstatt {
         return Math.max(1, Math.round(coins * 10 + 1e-9));
     }
 
-    /** Gebühr nach den Einstellungen. */
-    public static long fee(MarktConfig.Werkstatt c, String itemId, int damage, int maxDamage, boolean enchanted) {
-        return fee(base(material(itemId, c.items), c.base), damage, maxDamage, enchanted, c.wearFactor, c.enchantedPercent);
-    }
-
     /** Ist noch Platz für einen Auftrag? Fertige, nicht abgeholte zählen mit. */
     public static boolean hasRoom(Kunde k, int max) {
         return k == null || k.auftraege.size() < Math.max(1, max);

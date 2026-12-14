@@ -147,6 +147,12 @@ public final class MarktConfig {
         /** Wo abgeholt wird („hol sie im Materiallager ab“). */
         public String place = "im Materiallager";
 
+        /** Gebühr in Zehnteln nach diesen Einstellungen (siehe {@link de.twogg.markt.core.Werkstatt#fee}). */
+        public long fee(String itemId, int damage, int maxDamage, boolean enchanted) {
+            double b = de.twogg.markt.core.Werkstatt.base(de.twogg.markt.core.Werkstatt.material(itemId, items), base);
+            return de.twogg.markt.core.Werkstatt.fee(b, damage, maxDamage, enchanted, wearFactor, enchantedPercent);
+        }
+
         public static java.util.Map<String, Double> defaultBase() {
             java.util.Map<String, Double> m = new java.util.LinkedHashMap<>();
             // seit 0.7.0 halb so teuer wie in 0.6.1.s1 (Holz/Stein/Leder/Gold 1, Kupfer 1,5, Eisen/Kette 2, Diamant 4, Netherit 6)

@@ -61,16 +61,16 @@ class WerkstattTest {
         // Standardwerte seit 0.7.0: Diamantspitzhacke zu 65 % abgenutzt → 2 × 1,65 = 3,3; verzaubert × 1,25 = 4,125 → 4,1
         int d65 = (int) Math.round(1561 * 0.65);
         assertEquals(65, Werkstatt.wearPercent(d65, 1561));
-        assertEquals(33, Werkstatt.fee(C, "minecraft:diamond_pickaxe", d65, 1561, false));
-        assertEquals(41, Werkstatt.fee(C, "minecraft:diamond_pickaxe", d65, 1561, true));
+        assertEquals(33, C.fee("minecraft:diamond_pickaxe", d65, 1561, false));
+        assertEquals(41, C.fee("minecraft:diamond_pickaxe", d65, 1561, true));
         // Netherit-Schwert ganz abgenutzt, verzaubert: 3 × 2 × 1,25 = 7,5
-        assertEquals(75, Werkstatt.fee(C, "minecraft:netherite_sword", 2031, 2031, true));
+        assertEquals(75, C.fee("minecraft:netherite_sword", 2031, 2031, true));
         // Prüfstück im Client-Test: Diamantspitzhacke 700/1561, verzaubert → 2 × 1,4484 × 1,25 = 3,62 → 3,6
-        assertEquals(36, Werkstatt.fee(C, "minecraft:diamond_pickaxe", 700, 1561, true));
+        assertEquals(36, C.fee("minecraft:diamond_pickaxe", 700, 1561, true));
         // halb abgenutzte Eisenspitzhacke: 1 × 1,5 = 1,5
-        assertEquals(15, Werkstatt.fee(C, "minecraft:iron_pickaxe", 125, 250, false));
+        assertEquals(15, C.fee("minecraft:iron_pickaxe", 125, 250, false));
         // Holz kaum: 0,5 × (1 + 1/59) = 0,51 → 0,5
-        assertEquals(5, Werkstatt.fee(C, "minecraft:wooden_hoe", 1, 59, false));
+        assertEquals(5, C.fee("minecraft:wooden_hoe", 1, 59, false));
         assertEquals(1, Werkstatt.fee(0.0, 5, 10, false, 2, 50), "Gebühr 0 im Material → mindestens 0,1");
     }
 
@@ -88,7 +88,7 @@ class WerkstattTest {
         assertFalse(Werkstatt.repairable(0, 250));
         assertFalse(Werkstatt.repairable(5, 0));
         assertTrue(Werkstatt.repairable(1, 250));
-        assertEquals(0, Werkstatt.fee(C, "minecraft:iron_pickaxe", 0, 250, true));
+        assertEquals(0, C.fee("minecraft:iron_pickaxe", 0, 250, true));
         assertEquals(0, Werkstatt.wearPercent(0, 0));
         assertEquals(40, Werkstatt.wearPercent(100, 250));
     }

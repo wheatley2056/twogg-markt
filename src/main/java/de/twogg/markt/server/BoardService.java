@@ -70,7 +70,7 @@ public final class BoardService {
         d.jobs.removeIf(j -> j.system);
         List<MarktConfig.JobTemplate> pool = new ArrayList<>();
         for (MarktConfig.JobTemplate t : cfg.pool) if (Stacks.item(t.item) != null) pool.add(t);
-        for (MarktConfig.JobTemplate t : MarketMath.pick(pool, cfg.active, RND)) {
+        for (MarktConfig.JobTemplate t : MarketMath.pick(pool, cfg.active, RND, t -> t.weight)) {
             Job j = new Job();
             j.id = "m" + (d.nextJob++);
             j.system = true;

@@ -159,7 +159,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
             // neuer Preis steht jetzt im Fenster – jetzt klappt es
             press(ctx, "Konto ·", true);
             ctx.waitTicks(10);
-            long fee3 = sp.getServer().computeOnServer(s -> Werkstatt.fee(MarktRuntime.config().werkstatt, "minecraft:leather_boots", 30, 65, false));
+            long fee3 = sp.getServer().computeOnServer(s -> MarktRuntime.config().werkstatt.fee("minecraft:leather_boots", 30, 65, false));
             check(orders(sp) == 3 && balance(sp) == bal0 - 41 - fee3, "Stiefel: " + orders(sp) + " · " + balance(sp));
 
             // 5) Limit: auch eine selbst gebaute Aktion wird abgelehnt
@@ -291,7 +291,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
                 player(s).setItemInHand(InteractionHand.MAIN_HAND, pick);
                 return Stacks.toJson(s.registryAccess(), pick);
             });
-            fee1 = sp.getServer().computeOnServer(s -> Werkstatt.fee(MarktRuntime.config().werkstatt, "minecraft:diamond_pickaxe", 700, 1561, true));
+            fee1 = sp.getServer().computeOnServer(s -> MarktRuntime.config().werkstatt.fee("minecraft:diamond_pickaxe", 700, 1561, true));
             check(fee1 == 36, "Gebühr der Spitzhacke: " + fee1 + " (erwartet 3,6)");
 
             // 1) Nicht bei Brandt: abgelehnt, die Spitzhacke bleibt in der Hand
@@ -357,7 +357,7 @@ public final class WerkstattClientTest implements FabricClientGameTest {
                 boots.setDamageValue(20);
                 player(s).setItemInHand(InteractionHand.MAIN_HAND, boots);
             });
-            fee3 = sp.getServer().computeOnServer(s -> Werkstatt.fee(MarktRuntime.config().werkstatt, "minecraft:leather_boots", 20, 65, false));
+            fee3 = sp.getServer().computeOnServer(s -> MarktRuntime.config().werkstatt.fee("minecraft:leather_boots", 20, 65, false));
             command(ctx, "werkstatt abgeben konto");
             ctx.waitTicks(5);
             check(orders(sp) == 3 && balance(sp) == bal1 - fee3, "Auftrag 3: " + orders(sp) + " Aufträge, Konto " + balance(sp));

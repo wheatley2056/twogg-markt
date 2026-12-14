@@ -266,7 +266,7 @@ public final class WerkstattService {
     }
 
     static long fee(ItemStack s) {
-        return Werkstatt.fee(cfg(), Stacks.id(s), s.getDamageValue(), s.getMaxDamage(), enchanted(s));
+        return cfg().fee(Stacks.id(s), s.getDamageValue(), s.getMaxDamage(), enchanted(s));
     }
 
     /** Verzaubert im Sinne der Werkstatt: mindestens eine Verzauberung, die kein Fluch ist (seit 0.7.0). */

@@ -79,12 +79,12 @@ class MarketMathTest {
     @Test
     void pickDrawsDistinctTemplates() {
         List<MarktConfig.JobTemplate> pool = MarktConfig.winterlandJobPool();
-        List<MarktConfig.JobTemplate> got = MarketMath.pick(pool, 4, new Random(42));
+        List<MarktConfig.JobTemplate> got = MarketMath.pick(pool, 4, new Random(42), t -> t.weight);
         assertEquals(4, got.size());
         Set<String> titles = new HashSet<>();
         for (MarktConfig.JobTemplate t : got) titles.add(t.title);
         assertEquals(4, titles.size());
-        assertEquals(pool.size(), MarketMath.pick(pool, 999, new Random(1)).size());
+        assertEquals(pool.size(), MarketMath.pick(pool, 999, new Random(1), t -> t.weight).size());
     }
 
     @Test
