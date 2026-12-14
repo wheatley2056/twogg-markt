@@ -119,10 +119,10 @@ public final class WerkstattAdmin {
             }
             WerkstattService.NPC.say(p, Component.literal("Die Marktleitung hat deine Werkstatt-Aufträge zurückgezogen" + (direct > 0 ? " – " + direct + " Teil(e) liegen wieder in deinem Inventar" : "")
                     + (k.auftraege.isEmpty() ? "." : ", der Rest liegt " + WerkstattTexte.place() + " zum Abholen bereit.")
-                    + (refund > 0 ? " Gebühr " + WerkstattService.fmt(refund) + " erstattet." : "") + (tokens > 0 ? " " + tokens + " Werkstattmarke(n) zurück." : ""))
+                    + (refund > 0 ? " Gebühr " + MarktRuntime.fmt(refund) + " erstattet." : "") + (tokens > 0 ? " " + tokens + " Werkstattmarke(n) zurück." : ""))
                     .withStyle(ChatFormatting.YELLOW));
         }
-        return n + " Auftrag/Aufträge von " + k.name + " zurückgegeben (" + direct + " direkt ins Inventar), erstattet " + WerkstattService.fmt(refund)
+        return n + " Auftrag/Aufträge von " + k.name + " zurückgegeben (" + direct + " direkt ins Inventar), erstattet " + MarktRuntime.fmt(refund)
                 + (tokens > 0 ? " und " + tokens + " Marke(n)" : "") + ".";
     }
 

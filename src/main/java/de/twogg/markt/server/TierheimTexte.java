@@ -1,5 +1,6 @@
 package de.twogg.markt.server;
 
+import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.core.TierheimConfig;
 import de.twogg.markt.core.Tierheim;
 import de.twogg.markt.core.Tierheim.Art;
@@ -62,9 +63,9 @@ public final class TierheimTexte {
             if (!c.art(a).enabled) continue;
             if (any) row.append(" ");
             any = true;
-            String hint = TierheimService.label(a) + " – " + TierheimService.fmt(TierheimService.price(a)) + "\n" + hoverText(a);
+            String hint = TierheimService.label(a) + " – " + MarktRuntime.fmt(TierheimService.price(a)) + "\n" + hoverText(a);
             ChatFormatting color = block == null ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY;
-            row.append(WerkstattTexte.button(TierheimService.label(a) + " – " + TierheimService.fmt(TierheimService.price(a)), "/tierheim art " + a.key, hint, color));
+            row.append(WerkstattTexte.button(TierheimService.label(a) + " – " + MarktRuntime.fmt(TierheimService.price(a)), "/tierheim art " + a.key, hint, color));
         }
         if (!any) row.append(Component.literal("Gerade kein Tier da.").withStyle(ChatFormatting.GRAY));
         p.sendSystemMessage(row);

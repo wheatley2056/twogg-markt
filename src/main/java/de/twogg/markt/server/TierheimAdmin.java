@@ -47,7 +47,7 @@ public final class TierheimAdmin {
             for (Tierheim.Tier t : h.tiere) {
                 pets++;
                 out.add(Component.literal("  " + t.id + " ").withStyle(ChatFormatting.DARK_GRAY)
-                        .append(Component.literal(t.name + " – " + t.describe() + (t.entity.isEmpty() ? " (im Eimer)" : "") + " · " + TierheimService.fmt(t.price) + " ")
+                        .append(Component.literal(t.name + " – " + t.describe() + (t.entity.isEmpty() ? " (im Eimer)" : "") + " · " + MarktRuntime.fmt(t.price) + " ")
                                 .withStyle(ChatFormatting.WHITE))
                         .append(WerkstattTexte.button("streichen", "/markt tierheim admin entfernen " + h.name + " " + t.id,
                                 "Aus der Liste streichen (z. B. verloren gegangen)", ChatFormatting.RED)));

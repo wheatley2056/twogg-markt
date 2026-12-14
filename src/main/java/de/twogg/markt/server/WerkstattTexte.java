@@ -112,7 +112,7 @@ public final class WerkstattTexte {
         out.append(itemName(stack(a), a.itemId));
         String state = a.returned ? "zurückgegeben, abholbereit" : a.ready(now) ? "fertig ✔" : "fertig in " + Werkstatt.remainingText(a.remaining(now));
         out.append(Component.literal(" – " + state).withStyle(a.ready(now) ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-        out.append(Component.literal(a.marke ? " · Werkstattmarke" : a.fee > 0 ? " · " + WerkstattService.fmt(a.fee) : "").withStyle(ChatFormatting.DARK_GRAY));
+        out.append(Component.literal(a.marke ? " · Werkstattmarke" : a.fee > 0 ? " · " + MarktRuntime.fmt(a.fee) : "").withStyle(ChatFormatting.DARK_GRAY));
         return out;
     }
 }

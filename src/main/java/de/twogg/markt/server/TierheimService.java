@@ -105,20 +105,8 @@ public final class TierheimService {
 
     // ------------------------------------------------------------------ Texte
 
+    /** Brandts Stimme: {@code NPC.chat(p)} antwortet im Chat, {@code NPC.window(p)} in der Fußzeile seines Fensters. */
     static final Reply.Npc NPC = new Reply.Npc(() -> cfg().npc);
-
-    private static Reply chat(ServerPlayer p) {
-        return NPC.chat(p);
-    }
-
-    /** Antworten in Brandts Fenster (Fußzeile); Erfolge zusätzlich im Chat. */
-    static Reply.Window window(ServerPlayer p) {
-        return NPC.window(p);
-    }
-
-    static String fmt(long tenths) {
-        return MarktRuntime.fmt(tenths);
-    }
 
     // ------------------------------------------------------------------ bei Brandt
 
@@ -197,7 +185,7 @@ public final class TierheimService {
         for (Variante v : a.varianten) {
             if (!first) row.append(" ");
             first = false;
-            row.append(WerkstattTexte.button(v.label(), "/tierheim aussehen " + a.key + " " + v.key(), TierheimTexte.what(a, v) + " – " + fmt(price(a)), ChatFormatting.AQUA));
+            row.append(WerkstattTexte.button(v.label(), "/tierheim aussehen " + a.key + " " + v.key(), TierheimTexte.what(a, v) + " – " + MarktRuntime.fmt(price(a)), ChatFormatting.AQUA));
         }
         row.append(" ").append(WerkstattTexte.button("Zurück", "/tierheim", "Andere Tierart", ChatFormatting.GRAY));
         p.sendSystemMessage(row);
@@ -276,11 +264,11 @@ public final class TierheimService {
         Tierheim.Offer named = o.withName(next, MarktRuntime.now() + cfg().offerSeconds * 1000L, name);
         OFFERS.put(p.getUUID().toString(), named);
         long price = price(o.art());
-        NPC.say(p, TierheimTexte.what(o.art(), o.variante()) + ", namens „" + name + "“ – " + fmt(price) + ".");
+        NPC.say(p, TierheimTexte.what(o.art(), o.variante()) + ", namens „" + name + "“ – " + MarktRuntime.fmt(price) + ".");
         MutableComponent row = Component.literal(" ");
-        row.append(WerkstattTexte.button("Konto", "/tierheim kaufen " + next + " konto", fmt(price) + " vom Konto", ChatFormatting.GREEN));
+        row.append(WerkstattTexte.button("Konto", "/tierheim kaufen " + next + " konto", MarktRuntime.fmt(price) + " vom Konto", ChatFormatting.GREEN));
         if (MarktRuntime.config().stalls.allowCash) {
-            row.append(" ").append(WerkstattTexte.button("bar", "/tierheim kaufen " + next + " bar", fmt(price) + " in bar", ChatFormatting.DARK_GREEN));
+            row.append(" ").append(WerkstattTexte.button("bar", "/tierheim kaufen " + next + " bar", MarktRuntime.fmt(price) + " in bar", ChatFormatting.DARK_GREEN));
         }
         row.append(" ").append(TierheimTexte.suggest("Anderer Name", "/tierheim name " + next + " ", "Anderen Namen eintippen"));
         row.append(" ").append(WerkstattTexte.button("Abbrechen", "/tierheim abbrechen " + next, "Doch kein Tier", ChatFormatting.GRAY));
@@ -307,7 +295,7 @@ public final class TierheimService {
             NPC.fail(p, "Erst einen Namen, dann bezahlen.");
             return false;
         }
-        return buy(p, o.art(), o.variante(), o.name(), mode, chat(p));
+        return buy(p, o.art(), o.variante(), o.name(), mode, NPC.chat(p));
     }
 
     /**
@@ -395,7 +383,7 @@ public final class TierheimService {
         }
         if (!placed) {
             if (price > 0) Pay.payout(p, price, cash, "markt:tierheim", "Tierheim: Erstattung");
-            out.fail("Das Tier ist mir entwischt – du bekommst " + fmt(price) + " zurück. Versuch es gleich noch einmal.");
+            out.fail("Das Tier ist mir entwischt – du bekommst " + MarktRuntime.fmt(price) + " zurück. Versuch es gleich noch einmal.");
             return false;
         }
         Tierheim.Halter h = halter(p);
@@ -404,7 +392,7 @@ public final class TierheimService {
         p.getInventory().setChanged();
         p.containerMenu.broadcastChanges();
         WerkstattService.persist(p);
-        TwoggMarkt.LOGGER.info("Tierheim: {} adoptiert {} ({}) „{}“ für {} – {}", p.getGameProfile().name(), a.key, v.key(), petName, fmt(price), id);
+        TwoggMarkt.LOGGER.info("Tierheim: {} adoptiert {} ({}) „{}“ für {} – {}", p.getGameProfile().name(), a.key, v.key(), petName, MarktRuntime.fmt(price), id);
         level.playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.4f, 1.6f);
         String pron = a.genus.accusative;
         String text = switch (a) {

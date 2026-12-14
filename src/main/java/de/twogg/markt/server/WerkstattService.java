@@ -98,20 +98,8 @@ public final class WerkstattService {
 
     // ------------------------------------------------------------------ Texte
 
+    /** Brandts Stimme: {@code NPC.chat(p)} antwortet im Chat, {@code NPC.window(p)} in der Fußzeile seines Fensters. */
     static final Reply.Npc NPC = new Reply.Npc(() -> cfg().npc);
-
-    private static Reply chat(ServerPlayer p) {
-        return NPC.chat(p);
-    }
-
-    /** Antworten in Brandts Fenster (Fußzeile); Erfolge zusätzlich im Chat. */
-    static Reply.Window window(ServerPlayer p) {
-        return NPC.window(p);
-    }
-
-    static String fmt(long tenths) {
-        return MarktRuntime.fmt(tenths);
-    }
 
     // ------------------------------------------------------------------ Übersicht
 
@@ -174,7 +162,7 @@ public final class WerkstattService {
         String code = code(p, s);
         MutableComponent t = Component.empty().withStyle(ChatFormatting.YELLOW);
         t.append(WerkstattTexte.itemName(s, Stacks.id(s))).append(", zu " + Werkstatt.wearPercent(s.getDamageValue(), s.getMaxDamage()) + " % abgenutzt"
-                + (enchanted(s) ? ", verzaubert" : "") + ". Reparatur " + fmt(fee) + ", fertig in " + Werkstatt.remainingText(c.minutes * 60_000L) + ".");
+                + (enchanted(s) ? ", verzaubert" : "") + ". Reparatur " + MarktRuntime.fmt(fee) + ", fertig in " + Werkstatt.remainingText(c.minutes * 60_000L) + ".");
         NPC.say(p, t);
         if (c.onlyAtNpc && !nearNpc(p)) {
             NPC.fail(p, "Bring es zu mir " + WerkstattTexte.place() + " – dort kannst du es abgeben.");
@@ -186,17 +174,17 @@ public final class WerkstattService {
             if (c.tokenAuto) {
                 row.append(WerkstattTexte.button("Abgeben – mit Werkstattmarke (gratis)", "/werkstatt abgeben marke " + code,
                         "Eine von " + marken + " Marken einlösen", ChatFormatting.AQUA));
-                row.append(" ").append(WerkstattTexte.button("Lieber zahlen", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
+                row.append(" ").append(WerkstattTexte.button("Lieber zahlen", "/werkstatt abgeben konto " + code, MarktRuntime.fmt(fee) + " vom Konto", ChatFormatting.GREEN));
             } else {
                 p.sendSystemMessage(Component.literal(" Werkstattmarke einlösen? Du hast " + marken + ".").withStyle(ChatFormatting.AQUA));
                 row.append(WerkstattTexte.button("Ja", "/werkstatt abgeben marke " + code, "Marke einlösen – die Reparatur ist gratis", ChatFormatting.AQUA));
-                row.append(" ").append(WerkstattTexte.button("Nein, zahlen (" + fmt(fee) + ")", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
+                row.append(" ").append(WerkstattTexte.button("Nein, zahlen (" + MarktRuntime.fmt(fee) + ")", "/werkstatt abgeben konto " + code, MarktRuntime.fmt(fee) + " vom Konto", ChatFormatting.GREEN));
             }
         } else {
-            row.append(WerkstattTexte.button("Abgeben – " + fmt(fee) + " zahlen", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
+            row.append(WerkstattTexte.button("Abgeben – " + MarktRuntime.fmt(fee) + " zahlen", "/werkstatt abgeben konto " + code, MarktRuntime.fmt(fee) + " vom Konto", ChatFormatting.GREEN));
         }
         if (MarktRuntime.config().stalls.allowCash) {
-            row.append(" ").append(WerkstattTexte.button("bar", "/werkstatt abgeben bar " + code, fmt(fee) + " in bar", ChatFormatting.DARK_GREEN));
+            row.append(" ").append(WerkstattTexte.button("bar", "/werkstatt abgeben bar " + code, MarktRuntime.fmt(fee) + " in bar", ChatFormatting.DARK_GREEN));
         }
         row.append(" ").append(WerkstattTexte.button("Abbrechen", "/werkstatt liste", "Nichts abgeben", ChatFormatting.GRAY));
         p.sendSystemMessage(row);
@@ -208,7 +196,7 @@ public final class WerkstattService {
      * @return {@code true}, wenn der Auftrag angelegt ist
      */
     public static boolean submit(ServerPlayer p, Mode mode, String code) {
-        return submit(p, p.getInventory().getSelectedSlot(), mode, code, chat(p), true);
+        return submit(p, p.getInventory().getSelectedSlot(), mode, code, NPC.chat(p), true);
     }
 
     /**
@@ -295,11 +283,11 @@ public final class WerkstattService {
         k.auftraege.add(a);
         persist(p);
         TwoggMarkt.LOGGER.info("Werkstatt: {} gibt {} ab ({} % abgenutzt, {}), Auftrag {}", p.getGameProfile().name(), a.itemId, a.wearPercent(),
-                marke ? "Werkstattmarke" : fmt(fee), a.id);
+                marke ? "Werkstattmarke" : MarktRuntime.fmt(fee), a.id);
         p.level().playSound(null, p.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.4f, 1.3f);
         MutableComponent t = Component.literal("Abgemacht. ").withStyle(ChatFormatting.YELLOW);
         t.append(WerkstattTexte.itemName(taken, a.itemId)).append((marke ? " gegen eine Werkstattmarke" + (k.marken > 0 ? " (noch " + k.marken + ")" : "")
-                : " für " + fmt(fee)) + " – in " + Werkstatt.remainingText(a.remaining(now)) + " ist es fertig. Ich sag dir Bescheid.");
+                : " für " + MarktRuntime.fmt(fee)) + " – in " + Werkstatt.remainingText(a.remaining(now)) + " ist es fertig. Ich sag dir Bescheid.");
         out.ok(t);
         return true;
     }
@@ -319,7 +307,7 @@ public final class WerkstattService {
 
     /** {@code /werkstatt abholen}: fertige Teile ins Inventar; ist es voll, bleibt der Rest in der Werkstatt. */
     public static void pickup(ServerPlayer p) {
-        pickup(p, chat(p));
+        pickup(p, NPC.chat(p));
     }
 
     static void pickup(ServerPlayer p, Reply out) {

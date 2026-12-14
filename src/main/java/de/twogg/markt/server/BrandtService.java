@@ -106,7 +106,7 @@ public final class BrandtService {
     static boolean handle(ServerPlayer p, Laden l, Views.Action act) {
         switch (act.a) {
             case "repair" -> {
-                Reply.Window out = WerkstattService.window(p);
+                Reply.Window out = WerkstattService.NPC.window(p);
                 WerkstattService.Mode mode = switch (act.name == null ? "" : act.name) {
                     case "marke" -> WerkstattService.Mode.MARKE;
                     case "bar" -> WerkstattService.Mode.BAR;
@@ -117,12 +117,12 @@ public final class BrandtService {
                 LadenService.send(p, l, out.message, out.error, "");
             }
             case "pickup" -> {
-                Reply.Window out = WerkstattService.window(p);
+                Reply.Window out = WerkstattService.NPC.window(p);
                 WerkstattService.pickup(p, out);
                 LadenService.send(p, l, out.message, out.error, "");
             }
             case "pet_buy" -> {
-                Reply.Window out = TierheimService.window(p);
+                Reply.Window out = TierheimService.NPC.window(p);
                 if (tooFast(p)) out.fail("Einen Moment – Brandt holt das Tier schon.");
                 else if (!TierheimService.enabled()) out.fail("Das Tierheim ist gerade geschlossen.");
                 else TierheimService.buyFromWindow(p, act.id, act.text, act.name, act.cash ? TierheimService.Mode.BAR : TierheimService.Mode.KONTO, out);
