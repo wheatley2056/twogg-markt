@@ -6,7 +6,6 @@ import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.content.TierAussehen;
 import de.twogg.markt.core.TierheimConfig;
-import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.Restock;
 import de.twogg.markt.core.Tierheim;
 import de.twogg.markt.core.Tierheim.Art;
@@ -242,7 +241,7 @@ public final class TierheimService {
             any = true;
             String hint = label(a) + " – " + fmt(price(a)) + "\n" + hoverText(a);
             ChatFormatting color = block == null ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY;
-            row.append(WerkstattService.button(label(a) + " – " + fmt(price(a)), "/tierheim art " + a.key, hint, color));
+            row.append(WerkstattTexte.button(label(a) + " – " + fmt(price(a)), "/tierheim art " + a.key, hint, color));
         }
         if (!any) row.append(Component.literal("Gerade kein Tier da.").withStyle(ChatFormatting.GRAY));
         p.sendSystemMessage(row);
@@ -285,9 +284,9 @@ public final class TierheimService {
         for (Variante v : a.varianten) {
             if (!first) row.append(" ");
             first = false;
-            row.append(WerkstattService.button(v.label(), "/tierheim aussehen " + a.key + " " + v.key(), what(a, v) + " – " + fmt(price(a)), ChatFormatting.AQUA));
+            row.append(WerkstattTexte.button(v.label(), "/tierheim aussehen " + a.key + " " + v.key(), what(a, v) + " – " + fmt(price(a)), ChatFormatting.AQUA));
         }
-        row.append(" ").append(WerkstattService.button("Zurück", "/tierheim", "Andere Tierart", ChatFormatting.GRAY));
+        row.append(" ").append(WerkstattTexte.button("Zurück", "/tierheim", "Andere Tierart", ChatFormatting.GRAY));
         p.sendSystemMessage(row);
         if (cfg().onlyAtNpc && !nearNpc(p)) NPC.fail(p, "Aussuchen kannst du nur bei mir – sprich mich an.");
     }
@@ -318,7 +317,7 @@ public final class TierheimService {
         OFFERS.put(p.getUUID().toString(), new Tierheim.Offer(tok, MarktRuntime.now() + c.offerSeconds * 1000L, dim, pos.x, pos.y, pos.z, a, v, null));
         NPC.say(p, what(a, v) + ". Wie soll " + (a.genus == Tierheim.Genus.F ? "sie" : "er") + " heißen?");
         p.sendSystemMessage(Component.literal(" ").append(namePrompt(tok))
-                .append(" ").append(WerkstattService.button("Zurück", "/tierheim art " + a.key, "Anderes Aussehen", ChatFormatting.GRAY)));
+                .append(" ").append(WerkstattTexte.button("Zurück", "/tierheim art " + a.key, "Anderes Aussehen", ChatFormatting.GRAY)));
     }
 
     private static MutableComponent namePrompt(String tok) {
@@ -366,12 +365,12 @@ public final class TierheimService {
         long price = price(o.art());
         NPC.say(p, what(o.art(), o.variante()) + ", namens „" + name + "“ – " + fmt(price) + ".");
         MutableComponent row = Component.literal(" ");
-        row.append(WerkstattService.button("Konto", "/tierheim kaufen " + next + " konto", fmt(price) + " vom Konto", ChatFormatting.GREEN));
+        row.append(WerkstattTexte.button("Konto", "/tierheim kaufen " + next + " konto", fmt(price) + " vom Konto", ChatFormatting.GREEN));
         if (MarktRuntime.config().stalls.allowCash) {
-            row.append(" ").append(WerkstattService.button("bar", "/tierheim kaufen " + next + " bar", fmt(price) + " in bar", ChatFormatting.DARK_GREEN));
+            row.append(" ").append(WerkstattTexte.button("bar", "/tierheim kaufen " + next + " bar", fmt(price) + " in bar", ChatFormatting.DARK_GREEN));
         }
         row.append(" ").append(suggest("Anderer Name", "/tierheim name " + next + " ", "Anderen Namen eintippen"));
-        row.append(" ").append(WerkstattService.button("Abbrechen", "/tierheim abbrechen " + next, "Doch kein Tier", ChatFormatting.GRAY));
+        row.append(" ").append(WerkstattTexte.button("Abbrechen", "/tierheim abbrechen " + next, "Doch kein Tier", ChatFormatting.GRAY));
         p.sendSystemMessage(row);
     }
 
@@ -733,7 +732,7 @@ public final class TierheimService {
             MutableComponent head = Component.literal(h.name + ": " + h.tiere.size() + "/" + cfg().maxPets + " Haustiere · diese Woche "
                     + h.adoptedIn(wk) + "/" + cfg().perWeek + " · insgesamt " + h.total + " ").withStyle(ChatFormatting.GOLD);
             if (h.adoptedIn(wk) > 0) {
-                head.append(WerkstattService.button("Woche zurücksetzen", "/markt tierheim admin zuruecksetzen " + h.name, "Wochenlimit freigeben", ChatFormatting.GREEN));
+                head.append(WerkstattTexte.button("Woche zurücksetzen", "/markt tierheim admin zuruecksetzen " + h.name, "Wochenlimit freigeben", ChatFormatting.GREEN));
             }
             out.add(head);
             for (Tierheim.Tier t : h.tiere) {
@@ -741,7 +740,7 @@ public final class TierheimService {
                 out.add(Component.literal("  " + t.id + " ").withStyle(ChatFormatting.DARK_GRAY)
                         .append(Component.literal(t.name + " – " + t.describe() + (t.entity.isEmpty() ? " (im Eimer)" : "") + " · " + fmt(t.price) + " ")
                                 .withStyle(ChatFormatting.WHITE))
-                        .append(WerkstattService.button("streichen", "/markt tierheim admin entfernen " + h.name + " " + t.id,
+                        .append(WerkstattTexte.button("streichen", "/markt tierheim admin entfernen " + h.name + " " + t.id,
                                 "Aus der Liste streichen (z. B. verloren gegangen)", ChatFormatting.RED)));
             }
         }

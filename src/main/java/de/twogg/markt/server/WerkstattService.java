@@ -4,22 +4,18 @@ import de.twogg.economy.core.TxResult;
 import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.WerkstattConfig;
-import de.twogg.markt.core.MarktConfig;
 import de.twogg.markt.core.Uuids;
 import de.twogg.markt.core.Werkstatt;
 import de.twogg.markt.data.Stacks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.ItemStackTemplate;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -102,7 +98,7 @@ public final class WerkstattService {
 
     // ------------------------------------------------------------------ Texte
 
-    private static final Reply.Npc NPC = new Reply.Npc(() -> cfg().npc);
+    static final Reply.Npc NPC = new Reply.Npc(() -> cfg().npc);
 
     private static Reply chat(ServerPlayer p) {
         return NPC.chat(p);
@@ -113,58 +109,7 @@ public final class WerkstattService {
         return NPC.window(p);
     }
 
-    /** Klickbarer Text „[…]“, der einen Befehl ausführt. */
-    static MutableComponent button(String label, String command, String hint, ChatFormatting color) {
-        return Component.literal("[" + label + "]").withStyle(s -> s.withColor(color)
-                .withClickEvent(new ClickEvent.RunCommand(command))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal(hint))));
-    }
-
-    /** Name des Teils (übersetzt beim Spieler) mit Item-Vorschau beim Darüberfahren. */
-    static MutableComponent itemName(ItemStack s, String fallback) {
-        if (s == null || s.isEmpty()) return Component.literal(fallback).withStyle(ChatFormatting.WHITE);
-        ItemStackTemplate t = ItemStackTemplate.fromNonEmptyStack(s);
-        return s.getHoverName().copy().withStyle(st -> st.withColor(ChatFormatting.WHITE).withHoverEvent(new HoverEvent.ShowItem(t)));
-    }
-
-    private static ItemStack stack(Werkstatt.Auftrag a) {
-        var server = MarktRuntime.server();
-        return server == null ? ItemStack.EMPTY : Stacks.fromJson(server.registryAccess(), a.item);
-    }
-
-    /** „im Materiallager“ bzw. „bei Brandt“. */
-    private static String place() {
-        String pl = cfg().place;
-        return pl == null || pl.isBlank() ? "bei " + cfg().npc : pl;
-    }
-
-    /** „Deine Spitzhacke ist fertig – hol sie im Materiallager ab.“ */
-    static Component readyText(Werkstatt.Auftrag a) {
-        Werkstatt.Noun n = Werkstatt.noun(a.itemId);
-        ItemStack s = stack(a);
-        MutableComponent out = Component.empty().withStyle(ChatFormatting.YELLOW);
-        if (n.known()) {
-            out.append(n.possessive() + " ").append(itemNameAs(s, n.word())).append(" " + n.verb());
-        } else {
-            out.append("Dein Auftrag ").append(itemName(s, a.itemId)).append(" " + n.verb());
-        }
-        String pron = n.known() ? n.pronoun() : "ihn";
-        if (a.returned) out.append(" zurück (nicht repariert, Gebühr erstattet) – hol " + pron + " " + place() + " ab.");
-        else out.append(" fertig – hol " + pron + " " + place() + " ab.");
-        return out;
-    }
-
-    /** Kurzname („Spitzhacke“) mit Vorschau des echten Teils beim Darüberfahren. */
-    private static MutableComponent itemNameAs(ItemStack s, String word) {
-        MutableComponent c = Component.literal(word).withStyle(ChatFormatting.WHITE);
-        if (s != null && !s.isEmpty()) {
-            ItemStackTemplate t = ItemStackTemplate.fromNonEmptyStack(s);
-            c = c.withStyle(st -> st.withHoverEvent(new HoverEvent.ShowItem(t)));
-        }
-        return c;
-    }
-
-    private static String fmt(long tenths) {
+    static String fmt(long tenths) {
         return MarktRuntime.fmt(tenths);
     }
 
@@ -175,54 +120,8 @@ public final class WerkstattService {
         if (!enabled()) return "Brandts Werkstatt ist abgeschaltet (werkstatt.enabled).";
         atNpc(p);
         Pay.settle(p);
-        menu(p, true);
+        WerkstattTexte.menu(p, true);
         return null;
-    }
-
-    /** Übersicht im Chat. {@code intro}: mit Begrüßung (vom NPC geöffnet). */
-    public static void menu(ServerPlayer p, boolean intro) {
-        if (!enabled()) {
-            p.sendSystemMessage(Component.literal("Die Werkstatt ist gerade geschlossen.").withStyle(ChatFormatting.GRAY));
-            return;
-        }
-        WerkstattConfig c = cfg();
-        long now = MarktRuntime.now();
-        Werkstatt.Kunde k = find(p.getUUID());
-        p.sendSystemMessage(Component.literal("— " + c.npc + "s Werkstatt —").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        if (intro) {
-            NPC.say(p, "Gib mir dein beschädigtes Werkzeug, deine Waffe oder ein Rüstungsteil – in " + Werkstatt.remainingText(c.minutes * 60_000L)
-                    + " ist es wie neu. Verzauberungen bleiben, wie sie sind.");
-        }
-        int marken = k == null ? 0 : k.marken;
-        if (c.tokens && marken > 0) {
-            p.sendSystemMessage(Component.literal(" Werkstattmarken: " + marken + " (je eine Reparatur gratis)").withStyle(ChatFormatting.AQUA));
-        }
-        int n = k == null ? 0 : k.auftraege.size();
-        if (n == 0) {
-            p.sendSystemMessage(Component.literal(" Keine Aufträge.").withStyle(ChatFormatting.GRAY));
-        } else {
-            p.sendSystemMessage(Component.literal(" Aufträge (" + n + "/" + c.maxOrders + "):").withStyle(ChatFormatting.GRAY));
-            for (Werkstatt.Auftrag a : k.auftraege) p.sendSystemMessage(line(a, now));
-        }
-        MutableComponent row = Component.literal(" ");
-        row.append(button("Abgeben", "/werkstatt abgeben", "Teil in der Haupthand abgeben – Brandt nennt dir erst den Preis", ChatFormatting.GREEN));
-        if (k != null && !Werkstatt.ready(k, now).isEmpty()) {
-            row.append(" ").append(button("Abholen", "/werkstatt abholen", "Fertige Teile mitnehmen", ChatFormatting.AQUA));
-        }
-        row.append(" ").append(button("Aktualisieren", "/werkstatt liste", "Liste neu anzeigen", ChatFormatting.GRAY));
-        p.sendSystemMessage(row);
-        if (c.onlyAtNpc && !nearNpc(p)) {
-            p.sendSystemMessage(Component.literal(" Abgeben und Abholen nur bei " + c.npc + " (" + place() + ").").withStyle(ChatFormatting.GRAY));
-        }
-    }
-
-    private static Component line(Werkstatt.Auftrag a, long now) {
-        MutableComponent out = Component.literal("  • ").withStyle(ChatFormatting.GRAY);
-        out.append(itemName(stack(a), a.itemId));
-        String state = a.returned ? "zurückgegeben, abholbereit" : a.ready(now) ? "fertig ✔" : "fertig in " + Werkstatt.remainingText(a.remaining(now));
-        out.append(Component.literal(" – " + state).withStyle(a.ready(now) ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-        out.append(Component.literal(a.marke ? " · Werkstattmarke" : a.fee > 0 ? " · " + fmt(a.fee) : "").withStyle(ChatFormatting.DARK_GRAY));
-        return out;
     }
 
     // ------------------------------------------------------------------ Abgeben
@@ -274,32 +173,32 @@ public final class WerkstattService {
         long fee = fee(s);
         String code = code(p, s);
         MutableComponent t = Component.empty().withStyle(ChatFormatting.YELLOW);
-        t.append(itemName(s, Stacks.id(s))).append(", zu " + Werkstatt.wearPercent(s.getDamageValue(), s.getMaxDamage()) + " % abgenutzt"
+        t.append(WerkstattTexte.itemName(s, Stacks.id(s))).append(", zu " + Werkstatt.wearPercent(s.getDamageValue(), s.getMaxDamage()) + " % abgenutzt"
                 + (enchanted(s) ? ", verzaubert" : "") + ". Reparatur " + fmt(fee) + ", fertig in " + Werkstatt.remainingText(c.minutes * 60_000L) + ".");
         NPC.say(p, t);
         if (c.onlyAtNpc && !nearNpc(p)) {
-            NPC.fail(p, "Bring es zu mir " + place() + " – dort kannst du es abgeben.");
+            NPC.fail(p, "Bring es zu mir " + WerkstattTexte.place() + " – dort kannst du es abgeben.");
             return;
         }
         int marken = k == null ? 0 : k.marken;
         MutableComponent row = Component.literal(" ");
         if (c.tokens && marken > 0) {
             if (c.tokenAuto) {
-                row.append(button("Abgeben – mit Werkstattmarke (gratis)", "/werkstatt abgeben marke " + code,
+                row.append(WerkstattTexte.button("Abgeben – mit Werkstattmarke (gratis)", "/werkstatt abgeben marke " + code,
                         "Eine von " + marken + " Marken einlösen", ChatFormatting.AQUA));
-                row.append(" ").append(button("Lieber zahlen", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
+                row.append(" ").append(WerkstattTexte.button("Lieber zahlen", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
             } else {
                 p.sendSystemMessage(Component.literal(" Werkstattmarke einlösen? Du hast " + marken + ".").withStyle(ChatFormatting.AQUA));
-                row.append(button("Ja", "/werkstatt abgeben marke " + code, "Marke einlösen – die Reparatur ist gratis", ChatFormatting.AQUA));
-                row.append(" ").append(button("Nein, zahlen (" + fmt(fee) + ")", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
+                row.append(WerkstattTexte.button("Ja", "/werkstatt abgeben marke " + code, "Marke einlösen – die Reparatur ist gratis", ChatFormatting.AQUA));
+                row.append(" ").append(WerkstattTexte.button("Nein, zahlen (" + fmt(fee) + ")", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
             }
         } else {
-            row.append(button("Abgeben – " + fmt(fee) + " zahlen", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
+            row.append(WerkstattTexte.button("Abgeben – " + fmt(fee) + " zahlen", "/werkstatt abgeben konto " + code, fmt(fee) + " vom Konto", ChatFormatting.GREEN));
         }
         if (MarktRuntime.config().stalls.allowCash) {
-            row.append(" ").append(button("bar", "/werkstatt abgeben bar " + code, fmt(fee) + " in bar", ChatFormatting.DARK_GREEN));
+            row.append(" ").append(WerkstattTexte.button("bar", "/werkstatt abgeben bar " + code, fmt(fee) + " in bar", ChatFormatting.DARK_GREEN));
         }
-        row.append(" ").append(button("Abbrechen", "/werkstatt liste", "Nichts abgeben", ChatFormatting.GRAY));
+        row.append(" ").append(WerkstattTexte.button("Abbrechen", "/werkstatt liste", "Nichts abgeben", ChatFormatting.GRAY));
         p.sendSystemMessage(row);
     }
 
@@ -323,7 +222,7 @@ public final class WerkstattService {
         }
         WerkstattConfig c = cfg();
         if (c.onlyAtNpc && !nearNpc(p)) {
-            out.fail("Abgeben geht nur bei mir " + place() + ".");
+            out.fail("Abgeben geht nur bei mir " + WerkstattTexte.place() + ".");
             return false;
         }
         var inv = p.getInventory();
@@ -399,7 +298,7 @@ public final class WerkstattService {
                 marke ? "Werkstattmarke" : fmt(fee), a.id);
         p.level().playSound(null, p.blockPosition(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.4f, 1.3f);
         MutableComponent t = Component.literal("Abgemacht. ").withStyle(ChatFormatting.YELLOW);
-        t.append(itemName(taken, a.itemId)).append((marke ? " gegen eine Werkstattmarke" + (k.marken > 0 ? " (noch " + k.marken + ")" : "")
+        t.append(WerkstattTexte.itemName(taken, a.itemId)).append((marke ? " gegen eine Werkstattmarke" + (k.marken > 0 ? " (noch " + k.marken + ")" : "")
                 : " für " + fmt(fee)) + " – in " + Werkstatt.remainingText(a.remaining(now)) + " ist es fertig. Ich sag dir Bescheid.");
         out.ok(t);
         return true;
@@ -429,7 +328,7 @@ public final class WerkstattService {
             return;
         }
         if (cfg().onlyAtNpc && !nearNpc(p)) {
-            out.fail("Abholen geht nur bei mir " + place() + ".");
+            out.fail("Abholen geht nur bei mir " + WerkstattTexte.place() + ".");
             return;
         }
         long now = MarktRuntime.now();
@@ -447,7 +346,7 @@ public final class WerkstattService {
         boolean full = false;
         List<Werkstatt.Auftrag> done = new ArrayList<>();
         for (Werkstatt.Auftrag a : ready) {
-            ItemStack s = stack(a);
+            ItemStack s = WerkstattTexte.stack(a);
             if (s.isEmpty()) {
                 out.fail("Ein Teil (" + a.itemId + ", Auftrag " + a.id + ") kann ich gerade nicht herausgeben – das Item gibt es auf dem Server nicht. "
                         + "Es bleibt sicher hier; sag der Serverleitung Bescheid.");
@@ -463,7 +362,7 @@ public final class WerkstattService {
             done.add(a);
             given++;
             MutableComponent t = Component.literal("Bitte schön: ").withStyle(ChatFormatting.YELLOW);
-            t.append(itemName(s, a.itemId)).append(a.returned ? " (unverändert zurück)." : " – wie neu.");
+            t.append(WerkstattTexte.itemName(s, a.itemId)).append(a.returned ? " (unverändert zurück)." : " – wie neu.");
             out.ok(t);
         }
         if (given > 0) {
@@ -542,8 +441,8 @@ public final class WerkstattService {
                 MarktRuntime.markDirty();
             }
             for (Werkstatt.Auftrag a : joined ? Werkstatt.ready(k, now) : Werkstatt.due(k, now)) {
-                p.sendSystemMessage(NPC.prefix().append(readyText(a)).append(" ")
-                        .append(button("Abholen", "/werkstatt abholen", "Bei " + cfg().npc + " abholen", ChatFormatting.AQUA)));
+                p.sendSystemMessage(NPC.prefix().append(WerkstattTexte.readyText(a)).append(" ")
+                        .append(WerkstattTexte.button("Abholen", "/werkstatt abholen", "Bei " + cfg().npc + " abholen", ChatFormatting.AQUA)));
                 if (!a.notified) {
                     a.notified = true;
                     MarktRuntime.markDirty();
@@ -561,7 +460,7 @@ public final class WerkstattService {
         if (ready.isEmpty()) return;
         p.sendSystemMessage(NPC.prefix().append(Component.literal(ready.size() == 1 ? "Ein Teil aus der Werkstatt ist fertig. "
                 : ready.size() + " Teile aus der Werkstatt sind fertig. ").withStyle(ChatFormatting.YELLOW))
-                .append(button("Abholen", "/werkstatt abholen", "Fertige Teile mitnehmen", ChatFormatting.AQUA)));
+                .append(WerkstattTexte.button("Abholen", "/werkstatt abholen", "Fertige Teile mitnehmen", ChatFormatting.AQUA)));
     }
 
     // ------------------------------------------------------------------ Marken (für TwoGG Icebreaker)
@@ -590,123 +489,4 @@ public final class WerkstattService {
         return k == null ? 0 : k.marken;
     }
 
-    // ------------------------------------------------------------------ Verwaltung
-
-    /** UUID zu einem Namen: online zuerst, sonst aus den Werkstatt-Konten. */
-    static UUID resolve(String name) {
-        ServerPlayer online = MarktRuntime.online(name);
-        return online != null ? online.getUUID() : Uuids.byName(MarktRuntime.data().werkstatt, k -> k.name, name);
-    }
-
-    public static List<String> names() {
-        List<String> out = new ArrayList<>();
-        for (Werkstatt.Kunde k : MarktRuntime.data().werkstatt.values()) if (!k.name.isBlank()) out.add(k.name);
-        return out;
-    }
-
-    /** {@code /markt werkstatt admin liste}: alle offenen Aufträge und Marken. */
-    public static List<Component> adminList() {
-        List<Component> out = new ArrayList<>();
-        long now = MarktRuntime.now();
-        int orders = 0;
-        for (Werkstatt.Kunde k : MarktRuntime.data().werkstatt.values()) {
-            if (k.auftraege.isEmpty() && k.marken <= 0) continue;
-            MutableComponent head = Component.literal(k.name + ": " + k.auftraege.size() + " Aufträge · " + k.marken + " Marken ").withStyle(ChatFormatting.GOLD);
-            if (!k.auftraege.isEmpty()) {
-                head.append(button("fertig", "/markt werkstatt admin fertig " + k.name, "Alle Aufträge sofort fertig", ChatFormatting.GREEN)).append(" ")
-                        .append(button("zurückgeben", "/markt werkstatt admin zurueckgeben " + k.name,
-                                "Unrepariert zurück, Gebühr/Marke erstatten", ChatFormatting.RED));
-            }
-            out.add(head);
-            for (Werkstatt.Auftrag a : k.auftraege) {
-                orders++;
-                out.add(Component.literal("  " + a.id + " ").withStyle(ChatFormatting.DARK_GRAY).append(line(a, now)));
-            }
-        }
-        out.addFirst(Component.literal("Brandts Werkstatt: " + orders + " offene Aufträge" + (cfg().enabled ? "" : " (abgeschaltet)")));
-        return out;
-    }
-
-    /** Alle Aufträge eines Spielers sofort fertig. @return Meldung */
-    public static String adminFinish(String name) {
-        UUID id = resolve(name);
-        Werkstatt.Kunde k = id == null ? null : find(id);
-        if (k == null || k.auftraege.isEmpty()) return name + " hat keine Aufträge in der Werkstatt.";
-        long now = MarktRuntime.now();
-        int n = 0;
-        for (Werkstatt.Auftrag a : k.auftraege) {
-            if (!a.ready(now)) {
-                a.readyAt = now;
-                a.notified = false;
-                n++;
-            }
-        }
-        MarktRuntime.saveSoon();
-        return n + " Auftrag/Aufträge von " + k.name + " sofort fertig (Meldung im nächsten Takt).";
-    }
-
-    /**
-     * Alle Aufträge eines Spielers abbrechen: Teile unrepariert zurück (online und mit Platz sofort ins Inventar, sonst zum
-     * Abholen), Gebühr aufs Konto (offline: beim nächsten Login), Marken zurück. @return Meldung
-     */
-    public static String adminReturn(String name) {
-        UUID id = resolve(name);
-        Werkstatt.Kunde k = id == null ? null : find(id);
-        if (k == null || k.auftraege.isEmpty()) return name + " hat keine Aufträge in der Werkstatt.";
-        var server = MarktRuntime.server();
-        ServerPlayer p = server == null ? null : server.getPlayerList().getPlayer(id);
-        long now = MarktRuntime.now();
-        long refund = 0;
-        int tokens = 0, n = 0;
-        for (Werkstatt.Auftrag a : k.auftraege) {
-            if (a.returned) continue;
-            refund += a.fee;
-            if (a.marke) tokens++;
-            a.fee = 0;
-            a.marke = false;
-            a.returned = true;
-            a.readyAt = Math.min(a.readyAt, now);
-            a.notified = false;
-            n++;
-        }
-        k.marken += tokens;
-        if (refund > 0) {
-            if (p != null) Pay.payout(p, refund, false, "markt:werkstatt", "Werkstatt: Gebühr erstattet");
-            else Pay.later(id.toString(), k.name, refund, "Werkstatt: Gebühr erstattet");
-        }
-        MarktRuntime.save();
-        int direct = 0;
-        if (p != null) {
-            List<Werkstatt.Auftrag> done = new ArrayList<>();
-            for (Werkstatt.Auftrag a : k.auftraege) {
-                ItemStack s = stack(a);
-                if (s.isEmpty() || p.getInventory().getFreeSlot() < 0) continue;
-                ItemStack give = s.copy();
-                if (!p.getInventory().add(give) && !give.isEmpty()) p.drop(give, false);
-                done.add(a);
-            }
-            direct = done.size();
-            if (direct > 0) {
-                k.auftraege.removeAll(done);
-                persist(p);
-            }
-            NPC.say(p, Component.literal("Die Marktleitung hat deine Werkstatt-Aufträge zurückgezogen" + (direct > 0 ? " – " + direct + " Teil(e) liegen wieder in deinem Inventar" : "")
-                    + (k.auftraege.isEmpty() ? "." : ", der Rest liegt " + place() + " zum Abholen bereit.")
-                    + (refund > 0 ? " Gebühr " + fmt(refund) + " erstattet." : "") + (tokens > 0 ? " " + tokens + " Werkstattmarke(n) zurück." : ""))
-                    .withStyle(ChatFormatting.YELLOW));
-        }
-        return n + " Auftrag/Aufträge von " + k.name + " zurückgegeben (" + direct + " direkt ins Inventar), erstattet " + fmt(refund)
-                + (tokens > 0 ? " und " + tokens + " Marke(n)" : "") + ".";
-    }
-
-    /** Marken eines Spielers setzen. @return Meldung */
-    public static String adminTokens(String name, int count) {
-        UUID id = resolve(name);
-        if (id == null) return "Unbekannter Spieler: " + name + " (muss online sein oder schon in der Werkstatt gewesen).";
-        Werkstatt.Kunde k = kunde(id, null);
-        if (k.name.isBlank()) k.name = name;
-        k.marken = Math.max(0, count);
-        MarktRuntime.saveSoon();
-        return k.name + " hat jetzt " + k.marken + " Werkstattmarke(n).";
-    }
 }

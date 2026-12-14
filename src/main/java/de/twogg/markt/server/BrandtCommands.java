@@ -21,7 +21,7 @@ final class BrandtCommands {
     private BrandtCommands() {}
 
     private static final SuggestionProvider<CommandSourceStack> KUNDEN =
-            (ctx, b) -> SharedSuggestionProvider.suggest(WerkstattService.names(), b);
+            (ctx, b) -> SharedSuggestionProvider.suggest(WerkstattAdmin.names(), b);
 
     /**
      * {@code /werkstatt} für alle (seit 0.6.1.s1): Brandts Werkstatt über Chat mit klickbaren Texten – {@code liste},
@@ -29,8 +29,8 @@ final class BrandtCommands {
      */
     static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> werkstattPlayer() {
         return literal("werkstatt")
-                .executes(c -> werkstattAs(c, p -> WerkstattService.menu(p, false)))
-                .then(literal("liste").executes(c -> werkstattAs(c, p -> WerkstattService.menu(p, false))))
+                .executes(c -> werkstattAs(c, p -> WerkstattTexte.menu(p, false)))
+                .then(literal("liste").executes(c -> werkstattAs(c, p -> WerkstattTexte.menu(p, false))))
                 .then(literal("abholen").executes(c -> werkstattAs(c, WerkstattService::pickup)))
                 .then(literal("abgeben").executes(c -> werkstattAs(c, WerkstattService::quote))
                         .then(submit("konto", WerkstattService.Mode.KONTO))
@@ -66,16 +66,16 @@ final class BrandtCommands {
                         .then(argument("spieler", EntityArgument.players()).executes(c -> werkstattOpen(c, EntityArgument.getPlayers(c, "spieler")))))
                 .then(literal("admin")
                         .then(literal("liste").executes(c -> {
-                            for (Component line : WerkstattService.adminList()) c.getSource().sendSuccess(() -> line, false);
+                            for (Component line : WerkstattAdmin.adminList()) c.getSource().sendSuccess(() -> line, false);
                             return 1;
                         }))
                         .then(literal("fertig").then(argument("name", StringArgumentType.word()).suggests(KUNDEN).executes(c ->
-                                CommandSupport.say(c, WerkstattService.adminFinish(StringArgumentType.getString(c, "name"))))))
+                                CommandSupport.say(c, WerkstattAdmin.adminFinish(StringArgumentType.getString(c, "name"))))))
                         .then(literal("zurueckgeben").then(argument("name", StringArgumentType.word()).suggests(KUNDEN).executes(c ->
-                                CommandSupport.say(c, WerkstattService.adminReturn(StringArgumentType.getString(c, "name"))))))
+                                CommandSupport.say(c, WerkstattAdmin.adminReturn(StringArgumentType.getString(c, "name"))))))
                         .then(literal("marken").then(argument("name", StringArgumentType.word()).suggests(KUNDEN)
                                 .then(argument("anzahl", IntegerArgumentType.integer(0, 1000)).executes(c ->
-                                        CommandSupport.say(c, WerkstattService.adminTokens(StringArgumentType.getString(c, "name"),
+                                        CommandSupport.say(c, WerkstattAdmin.adminTokens(StringArgumentType.getString(c, "name"),
                                                 IntegerArgumentType.getInteger(c, "anzahl"))))))));
     }
 
