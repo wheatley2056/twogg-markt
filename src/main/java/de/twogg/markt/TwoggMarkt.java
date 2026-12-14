@@ -9,6 +9,7 @@ import de.twogg.markt.server.ActivityService;
 import de.twogg.markt.server.AdminService;
 import de.twogg.markt.server.BoardService;
 import de.twogg.markt.server.BuyerService;
+import de.twogg.markt.server.GuideService;
 import de.twogg.markt.server.Holograms;
 import de.twogg.markt.server.LadenService;
 import de.twogg.markt.server.MarktCommands;
@@ -44,7 +45,7 @@ public class TwoggMarkt implements ModInitializer {
     @Override
     public void onInitialize() {
         ModContent.init();
-        GuideBook.init();
+        GuideBook.init(GuideService::open);
         PayloadTypeRegistry.clientboundPlay().register(Payloads.View.TYPE, Payloads.View.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Payloads.Caps.TYPE, Payloads.Caps.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(Payloads.Action.TYPE, Payloads.Action.CODEC);

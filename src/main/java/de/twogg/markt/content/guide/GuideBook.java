@@ -1,21 +1,16 @@
 package de.twogg.markt.content.guide;
 
-import de.twogg.markt.MarktRuntime;
 import de.twogg.markt.TwoggMarkt;
 import de.twogg.markt.core.MarktConfig;
-import de.twogg.markt.net.Screens;
-import de.twogg.markt.net.Views;
-import de.twogg.markt.server.Send;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -43,7 +38,11 @@ public final class GuideBook {
     private GuideBook() {
     }
 
-    public static void init() {
+    /** Was ein Rechtsklick mit dem Buch auf dem Server tut (Ansicht schicken: {@code server/GuideService.open}). */
+    private static Consumer<ServerPlayer> onUse = p -> { };
+
+    public static void init(Consumer<ServerPlayer> open) {
+        onUse = open;
         ITEM = Registry.register(BuiltInRegistries.ITEM, KEY,
                 new HandbookItem(new Item.Properties().setId(KEY).stacksTo(1).rarity(Rarity.UNCOMMON)));
     }
@@ -57,21 +56,10 @@ public final class GuideBook {
         @Override
         public InteractionResult use(Level level, Player player, InteractionHand hand) {
             if (!level.isClientSide() && player instanceof ServerPlayer sp) {
-                open(sp);
+                onUse.accept(sp);
             }
             return InteractionResult.SUCCESS;
         }
-    }
-
-    /** Buch beim Client öffnen (mit den Werten aus der Config). */
-    public static void open(ServerPlayer p) {
-        if (!Send.canOpen(p)) {
-            return;
-        }
-        Views.View v = Send.base(p, Screens.HANDBUCH, "", false);
-        v.guide = values(MarktRuntime.config());
-        Send.send(p, v);
-        p.level().playSound(null, p.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.8f, 1f);
     }
 
     /** Werte für die Platzhalter im Text. */

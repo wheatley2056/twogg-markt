@@ -63,7 +63,7 @@ de.twogg.markt
 │   ├── PlannerItem       Rechtsklick = Ecke 2 (Ecke 1 über AttackBlockCallback)
 │   ├── TierAussehen      Tierheim-Art und -Variante → Minecraft-Tier (Server und Vorschau)
 │   └── guide/
-│       ├── GuideBook     Item Markt-Handbuch, Werte für die Platzhalter, Öffnen beim Client
+│       ├── GuideBook     Item Markt-Handbuch, Werte für die Platzhalter (Rechtsklick ruft GuideService.open)
 │       └── HandbookLayout  Seitenaufteilung des Handbuchs (ohne Minecraft, getestet)
 ├── api/MarktWerkstatt     öffentliche Schnittstelle: Werkstattmarke gutschreiben (TwoGG Icebreaker per Reflection)
 ├── mixin/                DisplayAccessor/TextDisplayAccessor (Hologramme), PlayerListAccessor (Werkstatt),
@@ -97,7 +97,7 @@ de.twogg.markt
     ├── EventAnzeige      Event-Daten fürs Fenster, Bestenlisten, Text der Tafel
     ├── EventFinale       Siegerehrung: Losbude, Wichteln, Wettbewerbe, Feuerwerk
     ├── ActivityService   Fenster „lottery“ (Lose und Wichteln) und „advent“; versteckte Geschenke
-    ├── GuideService      Markt-Handbuch beim ersten Betreten verteilen
+    ├── GuideService      Markt-Handbuch: beim ersten Betreten verteilen, Ansicht beim Rechtsklick schicken
     ├── Levels            Dimension aus ID
     ├── LadenService      Fenster „laden“: Kauf/Verkauf an festen Zeilen und Waren mit Lager, Lieferungen
     ├── LadenVerwaltung   Läden verwalten: anlegen, Zeilen aus der Hand, Waren mit Lager, Import aus Datei
